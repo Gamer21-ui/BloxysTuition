@@ -5,7 +5,7 @@ import { Confetti } from "@/components/confetti";
 import { sfx } from "@/lib/battle-audio";
 import { cn } from "@/lib/utils";
 import type { Task, Viz } from "@/lib/viz/types";
-import { SCENES } from "./scenes";
+import { SCENES } from "./registry";
 
 export type Result = { correct: boolean; xp?: number; coins?: number; already?: boolean } | null;
 

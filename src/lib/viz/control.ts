@@ -32,6 +32,7 @@ export const CONTROL_VIZ: Viz<ControlScene> = {
   id: "control-lab",
   course: "o-computer-science",
   chapter: "3",
+  alsoChapters: ["6"],   // automated systems use the same sensor → microprocessor → actuator loop
   title: "Control Lab: Sensors, Microprocessors & Actuators",
   emoji: "🎛️",
   blurb: "Drive a greenhouse, street lights and a burglar alarm: sensor → ADC → microprocessor → actuator → feedback.",

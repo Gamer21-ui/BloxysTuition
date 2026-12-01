@@ -15,7 +15,7 @@ export type SceneProps<S> = {
 };
 
 /* ------------------------------------------------------------------ helpers */
-function Tappable({ id, tap, className, children }: { id: string; tap?: SceneProps<unknown>["tap"]; className?: string; children: React.ReactNode }) {
+export function Tappable({ id, tap, className, children }: { id: string; tap?: SceneProps<unknown>["tap"]; className?: string; children: React.ReactNode }) {
   const can = !!tap?.onTap && tap.targets.includes(id);
   const picked = tap?.picked === id, right = tap?.correct === id, wrongPick = !!tap?.correct && picked && !right;
   const Comp = can ? "button" : "div";
@@ -248,9 +248,3 @@ export function ControlView({ scene, shared, setShared, sandbox, tap }: ScenePro
     </div>
   );
 }
-
-/** Scene picture for each viz id. */
-export const SCENES: Record<string, (p: SceneProps<never>) => React.ReactNode> = {
-  "cpu-fde": CpuView as never,
-  "control-lab": ControlView as never,
-};

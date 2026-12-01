@@ -21,6 +21,7 @@ export type Viz<S = Record<string, unknown>> = {
   id: string;
   course: string;           // course slug, e.g. "o-computer-science"
   chapter: string;          // chapter number as on the site
+  alsoChapters?: string[];  // other chapters it's useful for (shown there too)
   title: string;
   emoji: string;
   blurb: string;
