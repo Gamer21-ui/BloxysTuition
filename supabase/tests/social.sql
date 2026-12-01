@@ -600,3 +600,26 @@ do $$ begin
   insert into bm_grudges(user_id) values (auth.uid()); raise exception 'student wrote a grudge row';
 exception when insufficient_privilege then null; end $$;
 reset role;
+-- 2v1 solo boost: alone on a 2v2 team = double points
+reset role;
+do $$ declare b uuid; k int; pa int; pb int;
+begin
+  insert into battles(code, mode, host_id, status, style, course_id, current_round, round_count, phase, phase_started_at)
+  values ('SOLO1', '2v2', '00000000-0000-0000-0000-000000000002', 'live', 'classic', (select id from courses where slug = 'o-computer-science'), 1, 1, 'question', now())
+  returning id into b;
+  insert into battle_players(battle_id, user_id, team) values (b, '00000000-0000-0000-0000-000000000002', 1),
+    (b, '00000000-0000-0000-0000-000000000003', 2), (b, '00000000-0000-0000-0000-000000000004', 2);
+  insert into battle_rounds(battle_id, round_no, question_id) select b, 1, q.id from questions q join question_keys k on k.question_id = q.id where q.source = 'quiz' limit 1;
+  select qk.correct into k from battle_rounds r join question_keys qk on qk.question_id = r.question_id where r.battle_id = b;
+  insert into battle_answers(battle_id, round_no, user_id, choice, correct, ms, points) values
+    (b, 1, '00000000-0000-0000-0000-000000000002', k, true, 1000, 150),
+    (b, 1, '00000000-0000-0000-0000-000000000003', k, true, 1000, 150),
+    (b, 1, '00000000-0000-0000-0000-000000000004', k, true, 1000, 150);
+  perform battle_reveal(b);
+  select score into pa from battle_players where battle_id = b and team = 1;
+  select sum(score) into pb from battle_players where battle_id = b and team = 2;
+  if pa <> 300 or pb <> 300 then raise exception 'solo boost wrong: solo % vs pair %', pa, pb; end if;
+  perform battle_reveal(b);   -- a second reveal must not double again
+  if (select score from battle_players where battle_id = b and team = 1) <> 300 then raise exception 'boost applied twice'; end if;
+  raise notice 'ok: 2v1 solo boost, solo % vs pair %', pa, pb;
+end $$;

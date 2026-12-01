@@ -262,6 +262,8 @@ export function Arena({ battleId, code, mode, courseTitle, meId }: { battleId: s
   };
   const mvp = b.status === "finished" && players.length > 2 ? [...players].sort((x, y) => y.score - x.score)[0]?.user_id : null;
 
+  // 2 vs 1 in a 2v2 lobby: the lone player's points count double (done on the server at each reveal)
+  const soloTeam = mode === "2v2" && team(1).length + team(2).length === 3 ? (team(1).length === 1 ? 1 : 2) : 0;
   const PlayerTile = ({ p, side }: { p: Player; side: 1 | 2 }) => {
     const c = cards[p.user_id];
     const a = curAnswers.find((x) => x.user_id === p.user_id);
@@ -291,6 +293,9 @@ export function Arena({ battleId, code, mode, courseTitle, meId }: { battleId: s
                 {style === "ranked" && c?.rating !== undefined ? <span className="font-bold" style={{ color: rankOf(c.rating).color }}>{rankOf(c.rating).emoji} {c.rating}</span> : <><PrestigeBadge n={c?.prestige} /> Lv {c?.level ?? "?"}</>}
                 {p.user_id === b.host_id && " · host"}{mvp === p.user_id && " · ⭐ MVP"}
               </div>
+              {soloTeam === p.team && (
+                <span className="mr-1 mt-0.5 inline-block rounded bg-accent px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-white" title="Playing alone against two: every correct answer scores double">x2 SOLO</span>
+              )}
               {(streaks[p.user_id] ?? 0) >= WANTED_AT && b.status !== "finished" && (
                 <span className="mt-0.5 inline-block rounded bg-warn px-1.5 py-0.5 text-[10px] font-bold leading-none text-white" title={`Beat them for +${bountyOf(streaks[p.user_id]).pct}% XP${bountyOf(streaks[p.user_id]).coins ? ` and ${bountyOf(streaks[p.user_id]).coins} coins` : ""}`}>
                   🎯 WANTED · {streaks[p.user_id]}🔥
@@ -436,7 +441,7 @@ export function Arena({ battleId, code, mode, courseTitle, meId }: { battleId: s
                 </motion.div>
               );
             })}
-            <p className="text-muted">Share the code <b className="text-ink">{code}</b> in Discord. {mode === "2v2" ? "Up to 2 per team." : "One each."} The host starts when both sides have someone.</p>
+            <p className="text-muted">Share the code <b className="text-ink">{code}</b> in Discord. {mode === "2v2" ? "Up to 2 per team. 2 vs 1 works too: the solo player scores double." : "One each."} The host starts when both sides have someone.</p>
             <div className="mt-4 flex justify-center gap-3">
               {b.host_id === meId && <button className="btn btn-primary" disabled={team(1).length === 0 || team(2).length === 0} onClick={() => rpc("start_battle", { p_battle: battleId })}>Start battle</button>}
               {amPlayer && <button className="btn btn-accent" disabled={shared} onClick={async () => {
