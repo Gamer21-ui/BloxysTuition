@@ -3,7 +3,7 @@
 // (no audio files, nothing copyrighted). Browsers only allow sound after a tap, so call unlock()
 // from a click handler first. The mute setting is remembered on this device.
 
-type Track = "lobby" | "battle" | "final";
+type Track = "lobby" | "battle" | "final" | "study";
 
 const KEY = "fb-sound";
 let ctx: AudioContext | null = null;
@@ -87,6 +87,23 @@ const SONGS: Record<Track, { bpm: number; play: (at: number, s: number, bar: num
       tone(at, root + 12 + arp[s % 8], 0.09, "square", 0.035, out);
     },
   },
+  // lo-fi revision loop for Past-paper Duels: slow, soft 7th chords, gentle beat, no lead line
+  study: {
+    bpm: 76,
+    play(at, s, bar, out) {
+      const STUDY = [53, 57, 50, 55]; // Fmaj7, Am7, Dm7, G7 (all original)
+      const root = STUDY[bar % 4];
+      const shape = bar % 4 === 0 ? [0, 4, 7, 11] : bar % 4 === 3 ? [0, 4, 7, 10] : [0, 3, 7, 10];
+      if (s === 0) shape.forEach((iv, i) => tone(at + i * 0.025, root + 12 + iv, 2.6, "sine", 0.05, out));
+      if (s === 10) shape.slice(1).forEach((iv) => tone(at, root + 12 + iv, 0.9, "triangle", 0.018, out));
+      if (s === 0 || s === 7 || s === 10) tone(at, root - 12, 0.45, "sine", 0.22, out);
+      if (s === 0 || s === 10) kick(at, out, 0.4);
+      if (s === 4 || s === 12) noise(at, 0.09, 0.05, out, 2500);
+      if (s % 2 === 0) noise(at + (s % 4 === 2 ? 0.03 : 0), 0.02, 0.018, out, 9000); // lazy swung hats
+      const twinkle = [7, 12, 14, 11];
+      if (bar % 2 === 1 && s === 14) tone(at, root + 24 + twinkle[(bar >> 1) % 4], 0.6, "sine", 0.02, out);
+    },
+  },
   final: {
     bpm: 172,
     play(at, s, bar, out) {
@@ -127,7 +144,7 @@ export function stopMusic(keepTrack = false) {
 }
 
 // ---------------------------------------------------------------- sound effects
-export type Sfx = "cut" | "tick" | "lock" | "correct" | "wrong" | "round" | "final" | "victory" | "defeat" | "draw" | "emote" | "join";
+export type Sfx = "cut" | "tick" | "lock" | "correct" | "wrong" | "round" | "final" | "victory" | "defeat" | "draw" | "emote" | "join" | "bounty";
 export function sfx(name: Sfx) {
   const c = audio(); if (!c || !soundOn()) return;
   const t = c.currentTime + 0.01; const out = master!;
@@ -143,6 +160,10 @@ export function sfx(name: Sfx) {
     case "final": noise(t, 0.5, 0.22, out, 700); [60, 63, 67, 72].forEach((n, i) => tone(t + i * 0.09, n, 0.22, "sawtooth", 0.1, out)); break;
     case "victory": stopMusic(); [72, 76, 79, 84, 79, 84, 88].forEach((n, i) => tone(t + i * 0.12, n, i === 6 ? 0.9 : 0.16, "square", 0.13, out)); kick(t, out); kick(t + 0.72, out); break;
     case "defeat": stopMusic(); [67, 63, 60, 55].forEach((n, i) => tone(t + i * 0.22, n, 0.3, "triangle", 0.14, out)); break;
+    case "bounty": stopMusic(); kick(t, out, 1); noise(t, 0.4, 0.2, out, 1200);
+      [60, 64, 67, 72, 76, 79, 84].forEach((n, i) => tone(t + 0.1 + i * 0.07, n, 0.14, "square", 0.11, out));
+      [88, 91, 96].forEach((n, i) => tone(t + 0.7 + i * 0.09, n, 0.08, "sine", 0.1, out)); // coins
+      tone(t + 1, 84, 1.1, "triangle", 0.12, out); break;
     case "draw": stopMusic(); [72, 72, 76].forEach((n, i) => tone(t + i * 0.15, n, 0.2, "triangle", 0.12, out)); break;
   }
 }

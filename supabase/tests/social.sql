@@ -623,3 +623,84 @@ begin
   if (select score from battle_players where battle_id = b and team = 1) <> 300 then raise exception 'boost applied twice'; end if;
   raise notice 'ok: 2v1 solo boost, solo % vs pair %', pa, pb;
 end $$;
+-- Bounty v2: survivor bonus once a day, wanted clock set and cleared, "you survived" notice
+reset role;
+do $$
+declare ava uuid := '00000000-0000-0000-0000-000000000002'; ben uuid := '00000000-0000-0000-0000-000000000003';
+        cara uuid := '00000000-0000-0000-0000-000000000004'; b uuid; sv record;
+begin
+  delete from bounty_events; delete from xp_events where reason in ('battle', 'bounty');
+  update profiles set win_streak = 3, best_win_streak = 3, wanted_since = now() - interval '2 days 5 hours' where id = ben;
+  update profiles set win_streak = 0, wanted_since = null where id in (ava, cara);
+  insert into battles(code, mode, host_id, status, style) values ('SURV1', '1v1', ben, 'live', 'classic') returning id into b;
+  insert into battle_players(battle_id, user_id, team, score) values (b, ben, 1, 500), (b, cara, 2, 100);
+  perform battle_finish(b);
+  select * into sv from bounty_events where battle_id = b and kind = 'survivor';
+  if sv is null or sv.user_id <> ben or sv.coins <> 25 or sv.xp <= 0 then raise exception 'survivor bonus wrong: %', sv; end if;
+  if (select win_streak from profiles where id = ben) <> 4 then raise exception 'streak did not grow'; end if;
+  if (select wanted_since from profiles where id = ben) > now() - interval '2 days' then raise exception 'wanted clock restarted'; end if;
+  -- a second win today pays no second survivor bonus
+  insert into battles(code, mode, host_id, status, style) values ('SURV2', '1v1', ben, 'live', 'classic') returning id into b;
+  insert into battle_players(battle_id, user_id, team, score) values (b, ben, 1, 500), (b, ava, 2, 100);
+  perform battle_finish(b);
+  if (select count(*) from bounty_events where kind = 'survivor') <> 1 then raise exception 'survivor paid twice in a day'; end if;
+  -- Cara becomes wanted at 3 and gets a clock; Ava ends Ben's run and he hears how long he lasted
+  update profiles set win_streak = 2 where id = cara;
+  insert into battles(code, mode, host_id, status, style) values ('SURV3', '1v1', cara, 'live', 'classic') returning id into b;
+  insert into battle_players(battle_id, user_id, team, score) values (b, cara, 1, 500), (b, ava, 2, 100);
+  perform battle_finish(b);
+  if (select wanted_since from profiles where id = cara) is null then raise exception 'wanted clock not started at 3'; end if;
+  update profiles set win_streak = 0 where id = cara;
+  insert into battles(code, mode, host_id, status, style) values ('SURV4', '1v1', cara, 'live', 'classic') returning id into b;
+  insert into battle_players(battle_id, user_id, team, score) values (b, cara, 1, 500), (b, ben, 2, 100);
+  perform battle_finish(b);
+  if (select wanted_since from profiles where id = ben) is not null or (select win_streak from profiles where id = ben) <> 0 then raise exception 'loser clock not cleared'; end if;
+  if not exists (select 1 from notifications where user_id = ben and body like '%You survived 2d 5h on the Most Wanted board%') then
+    raise exception 'survived notice missing: %', (select body from notifications where user_id = ben order by created_at desc limit 1); end if;
+  raise notice 'ok: survivor bonus +% XP +25 coins once a day, wanted clock, survived notice', sv.xp;
+end $$;
+-- Vote to skip: one vote waits, all votes move on; on the last round it finishes the battle
+reset role;
+create temp table skipb(id uuid);
+grant all on skipb to authenticated;
+do $$ declare b uuid; begin
+  insert into battles(code, mode, host_id, status, style, current_round, round_count, phase, phase_started_at)
+  values ('SKIP1', '1v1', '00000000-0000-0000-0000-000000000002', 'live', 'duel', 1, 2, 'reveal', now()) returning id into b;
+  insert into battle_players(battle_id, user_id, team, score) values (b, '00000000-0000-0000-0000-000000000002', 1, 10), (b, '00000000-0000-0000-0000-000000000003', 2, 0);
+  insert into skipb values (b);
+end $$;
+set role authenticated;
+select pg_temp.as_user(:'ava');
+do $$ declare r jsonb; b uuid := (select id from skipb);
+begin
+  r := vote_skip(b);
+  if (r->>'skipped')::boolean or (r->>'voted')::int <> 1 then raise exception 'one vote should not skip: %', r; end if;
+  r := vote_skip(b);  -- voting twice still counts once
+  if (r->>'voted')::int <> 1 then raise exception 'double vote counted: %', r; end if;
+end $$;
+select pg_temp.as_user(:'cara');
+do $$ begin perform vote_skip((select id from skipb)); raise exception 'outsider could vote';
+exception when others then if sqlerrm not like '%not in this battle%' then raise; end if; end $$;
+select pg_temp.as_user(:'ben');
+do $$ declare r jsonb; b uuid := (select id from skipb);
+begin
+  r := vote_skip(b);
+  if not (r->>'skipped')::boolean then raise exception 'all votes should skip: %', r; end if;
+  if (select current_round from battles where id = b) <> 2 or (select phase from battles where id = b) <> 'question' then raise exception 'did not advance'; end if;
+  r := vote_skip(b);  -- not in reveal any more
+  if (r->>'skipped')::boolean then raise exception 'skipped outside reveal'; end if;
+end $$;
+reset role;
+update battles set phase = 'reveal', phase_started_at = now() where id = (select id from skipb);
+set role authenticated;
+select pg_temp.as_user(:'ava'); select vote_skip((select id from skipb)) is not null as ava_voted;
+select pg_temp.as_user(:'ben'); select vote_skip((select id from skipb)) is not null as ben_voted;
+reset role;
+do $$ begin
+  if (select status from battles where id = (select id from skipb)) <> 'finished' then raise exception 'last-round skip did not finish'; end if;
+  raise notice 'ok: vote to skip (waits for everyone, moves on, finishes on the last round)';
+end $$;
+set role anon;
+do $$ begin perform vote_skip(gen_random_uuid()); raise exception 'anon can vote_skip';
+exception when insufficient_privilege then null; end $$;
+reset role;

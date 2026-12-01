@@ -4,7 +4,15 @@ import { bountyOf, hotPct, WANTED_AT } from "@/lib/bounty";
 import { cn } from "@/lib/utils";
 
 export type WantedRow = { id: string; display_name: string; avatar_mode: string; discord_avatar_url: string | null; roblox_headshot_url: string | null;
-  blocky: unknown; name_style: string | null; frame: string | null; tier: string; win_streak: number; best_win_streak: number };
+  blocky: unknown; name_style: string | null; frame: string | null; tier: string; win_streak: number; best_win_streak: number; wanted_since?: string | null };
+
+/** "2d 5h" / "3h" / "under 1h" since the poster went up. */
+export function wantedFor(since?: string | null) {
+  if (!since) return null;
+  const h = Math.floor((Date.now() - new Date(since).getTime()) / 3600000);
+  if (h < 1) return "under 1h";
+  return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : `${h}h`;
+}
 
 /** Wanted posters for everyone on a 3+ win streak, plus your own streak. */
 export function MostWanted({ rows, meId, myStreak }: { rows: WantedRow[]; meId: string; myStreak: number }) {
@@ -16,7 +24,8 @@ export function MostWanted({ rows, meId, myStreak }: { rows: WantedRow[]; meId: 
           {myStreak >= WANTED_AT ? ` · you get +${hotPct(myStreak)}% XP per win (and you're being hunted)` : ` · ${WANTED_AT - myStreak} more to get a bounty`}</span>
       </div>
       <p className="mt-1 text-sm text-muted">Win 3 battles in a row (any style, different opponents each day) and a bounty goes on your head. End someone&apos;s streak to claim it:
-        <b className="text-ink"> +2.5% XP per streak win</b> (max +50%) and <b className="text-ink">250 coins for every 5</b>.</p>
+        <b className="text-ink"> +2.5% XP per streak win</b> (max +50%) and <b className="text-ink">250 coins for every 5</b>. Stay Wanted and keep winning for a
+        <b className="text-ink"> survivor bonus</b> (+25 XP and 25 coins, once a day).</p>
       {rows.length === 0 ? (
         <p className="mt-3 rounded bg-surface2 p-3 text-center text-sm text-muted">Nobody is wanted right now. Win 3 in a row to be the first. 🤠</p>
       ) : (
@@ -29,10 +38,11 @@ export function MostWanted({ rows, meId, myStreak }: { rows: WantedRow[]; meId: 
                 <div className="mt-2 flex justify-center"><Avatar name={r.display_name} mode={(r.avatar_mode as "discord") || "discord"} discordUrl={r.discord_avatar_url} robloxUrl={r.roblox_headshot_url} blocky={r.blocky as never} size={56} frame={r.frame} /></div>
                 <div className="mt-1 truncate font-bold"><NameTag name={r.display_name} style={r.name_style} /></div>
                 <div className="text-xs text-muted">{r.tier} Level · {r.win_streak}-win streak 🔥</div>
+                {wantedFor(r.wanted_since) && <div className="mt-0.5 font-mono text-[11px] text-warn">on the run for {wantedFor(r.wanted_since)}</div>}
                 <div className="mt-2 rounded bg-surface px-2 py-1 text-sm font-bold">
                   Bounty: <span className="text-xp">+{b.pct}% XP</span>{b.coins > 0 && <> · <span className="text-warn">{b.coins} coins</span></>}
                 </div>
-                {b.coins === 0 && <div className="mt-1 text-[11px] text-muted">{5 - (r.win_streak % 5)} more wins until 250 coins</div>}
+                {b.coins === 0 && <div className="mt-1 text-[11px] text-muted">{5 - (r.win_streak % 5)} more {5 - (r.win_streak % 5) === 1 ? "win" : "wins"} until 250 coins</div>}
               </div>
             );
           })}

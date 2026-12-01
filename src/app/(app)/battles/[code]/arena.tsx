@@ -25,7 +25,7 @@ type Battle = {
   round_seconds: number; phase_started_at: string | null; winner_team: number | null; host_id: string;
   style?: "classic" | "ranked" | "pressure" | "duel" | "race"; phase_ends_at?: string | null;
 };
-type Player = { user_id: string; team: number; score: number; rating_delta?: number | null; reward_xp?: number | null };
+type Player = { user_id: string; team: number; score: number; rating_delta?: number | null; reward_xp?: number | null; skip_round?: number | null };
 type Answer = { round_no: number; user_id: string; choice: number | null; correct: boolean | null; points: number; order_given?: number[] | null };
 type Q = { round: number; id: string; prompt: string; options: string[]; correct: number | null; ref?: string | null; guide?: string | null; explanation?: string | null; order?: number[] | null };
 
@@ -41,6 +41,8 @@ export function Arena({ battleId, code, mode, courseTitle, meId }: { battleId: s
   const [q, setQ] = useState<Q | null>(null);
   const [streaks, setStreaks] = useState<Record<string, number>>({});   // 🎯 win streaks (bounties)
   const [bounty, setBounty] = useState<{ user_id: string; kind: string; streak: number; xp: number; coins: number; other_id: string | null }[]>([]);
+  const [skipping, setSkipping] = useState(false);
+  const [stamp, setStamp] = useState<{ name: string; streak: number; xp: number; coins: number } | null>(null);
   const [picked, setPicked] = useState<number[]>([]);   // Order Race: the order tapped so far
   useEffect(() => { setPicked([]); }, [q?.round, q?.id]);
   const [err, setErr] = useState<string | null>(null);
@@ -92,7 +94,8 @@ export function Arena({ battleId, code, mode, courseTitle, meId }: { battleId: s
       // newer columns (style, rating) need the ranked database update; fall back so battles still work without it
       sb.from("battles").select("status, phase, current_round, round_count, round_seconds, phase_started_at, winner_team, host_id, style, phase_ends_at").eq("id", battleId).single()
         .then(async (r) => (r.error ? await sb.from("battles").select("status, phase, current_round, round_count, round_seconds, phase_started_at, winner_team, host_id").eq("id", battleId).single() as unknown as typeof r : r)),
-      sb.from("battle_players").select("user_id, team, score, rating_delta, reward_xp").eq("battle_id", battleId).order("joined_at")
+      sb.from("battle_players").select("user_id, team, score, rating_delta, reward_xp, skip_round").eq("battle_id", battleId).order("joined_at")
+        .then(async (r) => (r.error ? await sb.from("battle_players").select("user_id, team, score, rating_delta, reward_xp").eq("battle_id", battleId).order("joined_at") as unknown as typeof r : r))
         .then(async (r) => (r.error ? await sb.from("battle_players").select("user_id, team, score, rating_delta").eq("battle_id", battleId).order("joined_at") as unknown as typeof r : r))
         .then(async (r) => (r.error ? await sb.from("battle_players").select("user_id, team, score").eq("battle_id", battleId).order("joined_at") as unknown as typeof r : r)),
       sb.from("battle_answers").select("round_no, user_id, choice, correct, points, order_given").eq("battle_id", battleId)
@@ -173,10 +176,11 @@ export function Arena({ battleId, code, mode, courseTitle, meId }: { battleId: s
   useEffect(() => { setSound(soundOn()); return () => stopMusic(); }, []);
   useEffect(() => {
     if (!b) return;
-    if (b.status === "lobby") playMusic("lobby");
+    if (b.style === "duel" && b.status !== "finished") playMusic("study"); // revision mood: chill lo-fi
+    else if (b.status === "lobby") playMusic("lobby");
     else if (b.status === "live") playMusic(b.current_round >= b.round_count ? "final" : "battle");
     else stopMusic();
-  }, [b?.status, b?.current_round, b?.round_count]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [b?.status, b?.current_round, b?.round_count, b?.style]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!b || b.status !== "live" || !b.current_round) return;
@@ -217,6 +221,17 @@ export function Arena({ battleId, code, mode, courseTitle, meId }: { battleId: s
     endSeen.current = true;
     if (b.winner_team === 0) sfx("draw"); else if (myTeam && b.winner_team === myTeam) sfx("victory"); else if (myTeam) sfx("defeat");
   }, [b, myTeam]);
+
+  // I ended someone's streak: big BOUNTY CLAIMED stamp, coins sound, confetti
+  const stampSeen = useRef(false);
+  useEffect(() => {
+    const e = bounty.find((x) => x.user_id === meId && x.kind === "claim");
+    if (!e || stampSeen.current) return;
+    stampSeen.current = true;
+    setStamp({ name: cards[e.other_id || ""]?.display_name || "the streaker", streak: e.streak, xp: e.xp, coins: e.coins });
+    sfx("bounty");
+    setTimeout(() => setStamp(null), 4200);
+  }, [bounty, meId, cards]);
 
   async function rpc(fn: string, args: Record<string, unknown>) {
     setErr(null);
@@ -348,6 +363,24 @@ export function Arena({ battleId, code, mode, courseTitle, meId }: { battleId: s
   return (
     <motion.div className="mx-auto max-w-5xl" onPointerDown={unlock} animate={shaker}>
       {b.status === "finished" && myTeam && b.winner_team === myTeam && <><Confetti count={90} /><Confetti count={60} /></>}
+      <AnimatePresence>
+        {stamp && (
+          <motion.div key="stamp" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setStamp(null)}
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4" role="alert">
+            <Confetti count={120} />
+            <motion.div initial={{ scale: 3, rotate: -14, opacity: 0 }} animate={{ scale: 1, rotate: -4, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 14 }}
+              className="max-w-sm rounded-lg border-4 border-warn bg-surface px-6 py-5 text-center shadow-2xl">
+              <div className="font-mono text-xs tracking-[0.3em] text-warn">[ WANTED ] &gt;&gt; CAUGHT</div>
+              <div className="mt-1 font-display text-4xl text-warn">BOUNTY CLAIMED</div>
+              <p className="mt-2 font-bold">You ended {stamp.name}&apos;s {stamp.streak}-win streak.</p>
+              <motion.div initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.6 }} className="mt-3 flex justify-center gap-4 font-display text-2xl">
+                <span className="text-xp">+{stamp.xp} XP</span>{stamp.coins > 0 && <span className="text-warn">+{stamp.coins} coins</span>}
+              </motion.div>
+              <p className="mt-3 text-xs text-muted">Your name is on their notification. Tap to close.</p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {flash && <motion.div key={flash} initial={{ opacity: 0.45 }} animate={{ opacity: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}
           className={cn("pointer-events-none fixed inset-0 z-40", flash === "good" ? "bg-good" : "bg-bad")} />}
@@ -552,6 +585,19 @@ export function Arena({ battleId, code, mode, courseTitle, meId }: { battleId: s
                     {q.guide && <p className="mt-2"><b>📝 How to score it in the exam:</b> {q.guide}</p>}
                   </motion.div>
                 )}
+                {reveal && (style === "duel" || style === "race") && players.some((p) => "skip_round" in p) && (() => {
+                  const voted = players.filter((p) => p.skip_round === b.current_round);
+                  const mineVoted = voted.some((p) => p.user_id === meId);
+                  return (
+                    <div className="mt-3 flex items-center justify-center gap-2">
+                      <button className={cn("btn", mineVoted ? "btn-ghost" : "btn-primary")} disabled={mineVoted || skipping}
+                        onClick={async () => { setSkipping(true); await rpc("vote_skip", { p_battle: battleId }); setSkipping(false); }}>
+                        {mineVoted ? "[OK] Voted to skip" : b.current_round >= b.round_count ? ">> Skip to results" : ">> Skip to next question"}
+                      </button>
+                      <span className="text-sm text-muted">{voted.length}/{players.length} voted</span>
+                    </div>
+                  );
+                })()}
               </motion.div>
             </AnimatePresence>
           </div>
@@ -578,9 +624,10 @@ export function Arena({ battleId, code, mode, courseTitle, meId }: { battleId: s
             })()}
             {bounty.filter((e) => e.user_id === meId && e.kind !== "streak").map((e) => (
               <motion.div key={e.kind} initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.8 }}
-                className={cn("mx-auto mt-2 max-w-md rounded border-2 p-2 text-sm font-bold", e.kind === "claim" ? "border-warn bg-warn/15" : e.kind === "hot" ? "border-xp bg-xp/10" : "border-bad bg-bad/10")}>
+                className={cn("mx-auto mt-2 max-w-md rounded border-2 p-2 text-sm font-bold", e.kind === "claim" ? "border-warn bg-warn/15" : e.kind === "hot" || e.kind === "survivor" ? "border-xp bg-xp/10" : "border-bad bg-bad/10")}>
                 {e.kind === "claim" && <>🎯 BOUNTY CLAIMED! You ended {name(e.other_id || "")}&apos;s {e.streak}-win streak: +{e.xp} XP{e.coins > 0 && ` and +${e.coins} coins`}</>}
                 {e.kind === "hot" && <>🔥 {e.streak}-win streak! +{e.xp} bonus XP. There&apos;s a bounty on you now.</>}
+                {e.kind === "survivor" && <>[!] Still Wanted and still winning: +{e.xp} XP and +{e.coins} coins survivor bonus (once a day).</>}
                 {e.kind === "ended" && <>💔 Your {e.streak}-win streak is over. {name(e.other_id || "")} took the bounty.</>}
               </motion.div>
             ))}
