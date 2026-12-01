@@ -52,14 +52,21 @@ export function TraceMaster({ sets, defaultKey }: { sets: TraceSet[]; defaultKey
     if (si >= prog.steps.length) {
       setCleared(true); setClearedWith({ slips, asks: prog.steps.filter((x) => x.ask).length });
       sfx(slips === 0 ? "final" : "tick");
-      const t = setTimeout(() => {
-        setCleared(false); setShowVb(false); setSlips(0);
-        if (pi + 1 >= run.length) setPhase("done"); else { setPi(pi + 1); setSi(0); sfx("round"); }
-      }, slips === 0 ? 1500 : 2600);
-      return () => clearTimeout(t);
+      return;
     }
     if (!step.ask) { const t = setTimeout(() => { setSi((n) => n + 1); sfx("tick"); }, 420); return () => clearTimeout(t); }
   }, [phase, prog, step, si, pi, run.length, feedback, cleared, slips]);
+
+  // move on after the "cleared" banner. This lives in its own effect: when it shared the effect above,
+  // setting `cleared` re-ran that effect and its cleanup cancelled this timer, so the game got stuck.
+  useEffect(() => {
+    if (!cleared) return;
+    const t = setTimeout(() => {
+      setCleared(false); setShowVb(false); setSlips(0);
+      if (pi + 1 >= run.length) setPhase("done"); else { setPi(pi + 1); setSi(0); sfx("round"); }
+    }, (clearedWith?.slips ?? 0) === 0 ? 1500 : 2600);
+    return () => clearTimeout(t);
+  }, [cleared]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const options = useMemo(() => (prog && step?.ask ? optionsFor(prog.steps, si, seed + pi * 31) : []), [prog, step, si, seed, pi]);
 
