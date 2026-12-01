@@ -6,14 +6,13 @@ import { AnimatePresence, motion } from "framer-motion";
  * "What's new" note shown once per update when someone opens the app again.
  * Bump UPDATE_ID and edit CHANGES for the next one. Seen-state is kept on the device.
  */
-const UPDATE_ID = "2026-11-28";
+const UPDATE_ID = "2026-12-01-season-1";
 const CHANGES: { title: string; text: string }[] = [
-  { title: "Past-paper Duels", text: "1v1 on a chapter with exam-style questions. After each one you see how to score it in the real paper. Open now for CS Hardware and Software." },
-  { title: "Order Race 1v1", text: "In the Arcade: put the steps in order (PC > MAR > MDR > CIR and more). Fastest correct order wins. Challenge people from chat." },
-  { title: "Bounties", text: "Win 3 battles in a row and you're Wanted. End someone's streak for bonus XP and up to 250 coins per 5 wins. Check Most Wanted on Battles." },
-  { title: "Live lessons", text: "Some classes now run live on the site: follow along, answer checkpoints, then replay the lesson later." },
-  { title: "Fairer questions", text: "535 quiz and battle questions rewritten: no more guessing by picking the longest answer." },
-  { title: "Fixes from your feedback", text: "Smoother emotes, clearer recursion in Trace Master, honest results, CPU Commander fix, cleaner friends list, and the phone bars now match your theme." },
+  { title: "Season 1 is live", text: "Runs until 30 December, 23:59. Every bit of XP you earn from now counts on the Season XP leaderboard." },
+  { title: "Ranked starts fresh", text: "Everyone is back to 1000. Climb the Ranked ladder before the season ends." },
+  { title: "Rewards", text: "Top 10 on Season XP and on Ranked: #1 gets 1000 coins, a Champion title and the Season Champion name style. Top 3 get the Season Frame. Top 10 get 150+ coins and a Season 1 title." },
+  { title: "Bounty claimed", text: "End a Wanted player's streak and you get the full BOUNTY CLAIMED moment. Stay Wanted and keep winning for a daily survivor bonus." },
+  { title: "Vote to skip", text: "In Past-paper Duels and Order Races, skip the answer screen once everyone is ready. Duels also have their own chill revision music now." },
 ];
 
 export function WhatsNew({ skip = false }: { skip?: boolean }) {
@@ -36,11 +35,11 @@ export function WhatsNew({ skip = false }: { skip?: boolean }) {
           onClick={close} role="dialog" aria-modal="true" aria-labelledby="whats-new-title">
           <motion.div className="card max-h-[85dvh] w-full max-w-lg overflow-y-auto p-5" initial={{ y: 24, scale: 0.96 }} animate={{ y: 0, scale: 1 }} exit={{ y: 24, opacity: 0 }}
             onClick={(e) => e.stopPropagation()}>
-            <div className="font-mono text-xs font-bold uppercase tracking-[0.25em] text-muted">[ update · 28 Nov ]</div>
-            <h2 id="whats-new-title" className="mt-1 font-display text-2xl">A big thank you</h2>
+            <div className="font-mono text-xs font-bold uppercase tracking-[0.25em] text-muted">[ season 1 · 1 Dec ]</div>
+            <h2 id="whats-new-title" className="mt-1 font-display text-2xl">Season 1 starts now</h2>
             <p className="mt-2 text-sm leading-relaxed">
-              Thank you for your commitment to learning with me. You&apos;re giving up part of your holidays to get a head start on next year, and that takes real discipline.
-              I&apos;ll do the best on my part to help you succeed.
+              Thank you for showing up through the holidays. This month every quiz, battle and homework counts towards Season 1.
+              Small steps every day beat one big cram. I&apos;ll keep doing my part to help you succeed.
             </p>
             <div className="mt-4 font-mono text-xs font-bold uppercase tracking-wider text-muted">What&apos;s new</div>
             <ul className="mt-2 space-y-2">
