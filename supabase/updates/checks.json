@@ -1,0 +1,4 @@
+{
+  "2026-12-01-bounty-v2-skip": "exists (select 1 from pg_proc where proname = 'vote_skip')",
+  "2026-12-01-season-start-fix": "pg_get_functiondef('season_tick()'::regprocedure) like '%is distinct from 1000%'"
+}
