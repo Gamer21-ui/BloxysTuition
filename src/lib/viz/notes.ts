@@ -6,6 +6,19 @@ import "server-only";
 export type Note = { say: string[]; ask?: string[]; watch?: string };
 
 export const NOTES: Record<string, Note[]> = {
+  "motivation-factory": [
+    { say: ["Motivation = the reasons someone wants to work well.", "Benefits: productivity up, absenteeism down, labour turnover down (saves recruiting and training)."], ask: ["What makes YOU work harder: money, friends, or being trusted?"] },
+    { say: ["Taylor: money is the main motivator, so pay piece rate.", "Watch the bar jump +40 and speed almost double."], ask: ["Which jobs can you NOT pay by piece rate? (teacher, receptionist: output hard to count)"] },
+    { say: ["Same pay, but 4.5 hours of the same task: boredom.", "Piece rate: quantity up, quality can fall. Needs quality checks."], watch: "Students who think more money always fixes motivation." },
+    { say: ["Job rotation = swap tasks (variety), NOT more responsibility.", "Team working is examined. Mayo is an extra only: don't name him in the exam."], ask: ["What's the difference between rotation and enrichment?"] },
+    { say: ["Maslow order: physiological, safety, social, esteem, self-actualisation.", "A lower unmet need blocks the higher ones: Kai's contract ends next week."], ask: ["Name a way the studio could meet Kai's safety need. (permanent contract)"] },
+    { say: ["Hygiene factors stop dissatisfaction but don't motivate.", "Motivators: achievement, recognition, responsibility, promotion.", "Fix hygiene first, then add motivators."], watch: "Pay is HYGIENE for Herzberg, not a motivator. Very common mistake." },
+    { say: ["Financial = money: wage, salary, piece rate, commission, bonus, profit sharing, fringe benefits.", "Non-financial: rotation, enlargement, enrichment, team working, training, promotion."], ask: ["Why commission for sellers but not for washers?"] },
+    { say: ["Hierarchy = levels of authority. Chain of command = route orders travel.", "Span of control = direct reports. Tall = many levels, narrow spans. Flat = few levels, wide spans."], ask: ["Which structure gets messages to the washers faster?"] },
+    { say: ["Delegation passes AUTHORITY down; the manager keeps RESPONSIBILITY.", "Kai's bar rises: responsibility is a Herzberg motivator."], ask: ["Give one risk of delegating. (worker not trained, mistakes)"] },
+    { say: ["Autocratic: fast, good in a crisis, demotivating long-term.", "Democratic: better ideas and motivation, slower.", "Laissez-faire: skilled, self-motivated staff (the dev team)."], ask: ["Which style suits the game studio day to day? Why?"] },
+    { say: ["Sandbox: let them try to beat the challenge (8h, bar over 65%, under R$20/hr).", "Point out: piece rate gives the highest bar but the highest cost. Managers balance motivation against cost."], ask: ["Which combo did you use, and which theory explains each part?"] },
+  ],
   "cpu-fde": [
     { say: ["CPU = the brain that runs every program.", "Point at each part: CU (boss), ALU (calculator), registers (tiny, super-fast storage).", "Buses = the roads between the CPU and RAM."], ask: ["Where have you heard 'CPU' before? Phone, laptop, console…"] },
     { say: ["Von Neumann = stored program concept.", "Instructions (0–3) and data (4–5) sit in the SAME memory.", "The CPU fetches them one at a time."], ask: ["Why is it useful that programs live in memory? (load a different program = new job)"], watch: "Students who think the program lives inside the CPU." },

@@ -10,6 +10,7 @@ Never push without Fun's go-ahead. Style: few emoji, ASCII markers ([x] [OK] [!]
 - `node scripts/dev/check-query.mjs [n]`: one SELECT Fun pastes in Supabase to see which updates are installed.
 - `bash scripts/dev/preview.sh <page.tsx> [query ...]`: builds a throwaway /login/zz-preview page, screenshots each variant to /tmp/preview-N.png, cleans up.
 - `CLAUDE_SESSION_URL=<session url> bash scripts/dev/ship.sh "message"`: typecheck, commit with attribution, push, wait for Vercel.
+- Every ship.sh push is logged in docs/DEV-LOG.md (date, message, SQL files to run).
 - `bash scripts/dev/pg.sh`: just (re)start local Postgres at /tmp/pgt:54329 (rebuilds `up2` if the machine was reset).
 
 ## Gotchas
