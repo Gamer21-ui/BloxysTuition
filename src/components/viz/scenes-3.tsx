@@ -2,7 +2,8 @@
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Tappable, type SceneProps } from "./scenes";
-import { MASLOW, PAY, PERKS, STYLES, motivate, type MotivScene, type Pay, type Perk, type Style } from "@/lib/viz/motivation";
+import { useState } from "react";
+import { JOBS, MASLOW, MGR_ISSUES, PAY, PERKS, STYLES, jobOf, manager, motivate, teamAfterManager, type Job, type MgrIssue, type MotivScene, type Pay, type Perk, type Style } from "@/lib/viz/motivation";
 
 /* ------------------------------------------------------------------ Business: motivation */
 const SUIT = { body: "#2b2f3a", legs: "#1d2028", tag: "#f5b301" };
@@ -47,8 +48,9 @@ const MOOD_TXT = { happy: "motivated", meh: "okay", angry: "fed up" };
 /** One worker at a station: bar on top, mood, and a conveyor that runs at their speed. */
 function Station({ s, tap, label }: { s: MotivScene; tap?: SceneProps<unknown>["tap"]; label?: string }) {
   const r = motivate(s);
-  const games = s.division === "games";
-  const item = games ? "[game]" : "[car]";
+  const job = JOBS[jobOf(s)];
+  const games = job.division === "games";
+  const item = job.item;
   const hi = new Set(s.hi || []);
   return (
     <div className="rounded-xl border-2 border-line bg-surface p-3">
@@ -60,8 +62,8 @@ function Station({ s, tap, label }: { s: MotivScene; tap?: SceneProps<unknown>["
       </div>
       <div className="mt-2 flex items-end gap-3">
         <div className="text-center">
-          <Blocky role="employee" division={s.division} mood={r.mood} speed={r.speed} working size={88} />
-          <div className="font-mono text-[10px] text-muted">{label || (games ? "Kai, tester" : "Washer")}</div>
+          <Blocky role="employee" division={job.division} mood={r.mood} speed={r.speed} working size={88} />
+          <div className="font-mono text-[10px] text-muted">{label || job.name}</div>
         </div>
         <div className="relative h-16 flex-1 overflow-hidden rounded-lg border-2 border-dashed border-line bg-surface2">
           <div className="absolute inset-x-0 bottom-3 h-1 bg-line" />
@@ -70,7 +72,7 @@ function Station({ s, tap, label }: { s: MotivScene; tap?: SceneProps<unknown>["
               initial={{ left: "-15%" }} animate={{ left: "105%" }}
               transition={{ duration: 6 / Math.max(r.speed, 0.2), repeat: Infinity, ease: "linear", delay: (i * 6) / Math.max(r.speed, 0.2) / 3 }}>{item}</motion.span>
           ))}
-          <span className="absolute right-1 top-1 font-mono text-[10px] text-muted">{r.unitsPerHour} {games ? "builds" : "cars"}/hr</span>
+          <span className="absolute right-1 top-1 font-mono text-[10px] text-muted">{r.unitsPerHour} {job.unit}/hr</span>
         </div>
       </div>
       <div className="mt-2 flex flex-wrap gap-1 text-[11px]">
@@ -87,12 +89,12 @@ function Station({ s, tap, label }: { s: MotivScene; tap?: SceneProps<unknown>["
 }
 
 /* org chart */
-type Node = { id: string; name: string; role: "manager" | "employee"; division?: "cars" | "games"; kids?: Node[] };
-const emp = (id: string, name: string, division: "cars" | "games"): Node => ({ id, name, role: "employee", division });
+type Node = { id: string; name: string; role: "manager" | "employee"; division?: "cars" | "games"; job?: Job; kids?: Node[] };
+const emp = (id: string, name: string, job: Job): Node => ({ id, name, role: "employee", division: JOBS[job].division, job });
 function chart(tall: boolean): Node {
-  const washers = [emp("w1", "Washer", "cars"), emp("w2", "Washer", "cars")];
-  const sellers = [emp("s1", "Seller", "cars"), emp("s2", "Seller", "cars")];
-  const devs = [emp("kai", "Kai", "games"), emp("d2", "Dev", "games"), emp("d3", "Artist", "games"), emp("d4", "Tester", "games")];
+  const washers = [emp("w1", "Washer", "washer"), emp("w2", "Washer", "washer")];
+  const sellers = [emp("s1", "Seller", "seller"), emp("s2", "Seller", "seller")];
+  const devs = [emp("kai", "Kai", "dev"), emp("d2", "Dev", "dev"), emp("d3", "Artist", "dev"), emp("d4", "Tester", "dev")];
   return {
     id: "ceo", name: "CEO Bloxy", role: "manager", kids: [
       { id: "carsMgr", name: "Cars Mgr", role: "manager", division: "cars",
@@ -102,18 +104,26 @@ function chart(tall: boolean): Node {
     ],
   };
 }
-function OrgNode({ n, s, tap, depth, boss }: { n: Node; s: MotivScene; tap?: SceneProps<unknown>["tap"]; depth: number; boss: number }) {
-  const division = n.division || (n.id === "ceo" ? "cars" : (s.division ?? "cars"));
-  const mine = motivate({ ...s, division, pay: n.role === "manager" ? "salary" : s.pay, perks: n.role === "manager" ? ["enrichment", "promotion"] : s.perks, delegate: s.delegate && n.id === "kai", style: n.role === "manager" ? undefined : s.style });
-  // orders come from above: a manager's low bar slows everyone below (never faster than boss + 25)
-  const bar = Math.min(mine.bar, boss + 25);
+type BossM = { bar: number; lost: number; draining: boolean };
+function OrgNode({ n, s, tap, depth, boss }: { n: Node; s: MotivScene; tap?: SceneProps<unknown>["tap"]; depth: number; boss: BossM }) {
+  const division = n.division || (s.division ?? "cars");
+  let bar: number, me: BossM;
+  if (n.id === "ceo") { bar = 85; me = { bar, lost: 0, draining: false }; }
+  else if (n.role === "manager") {
+    // managers drain hour by hour from their own problems (Fun's rule); the CEO doesn't
+    const m = manager(s);
+    bar = m.bar; me = m;
+  } else {
+    const own = motivate({ ...s, division, job: n.job, pay: s.pay, delegate: s.delegate && n.id === "kai", mgrIssues: undefined }).bar;
+    bar = Math.max(5, teamAfterManager(own, boss).bar); me = { bar, lost: 0, draining: false };
+  }
   const mood = bar >= 65 ? "happy" : bar >= 40 ? "meh" : "angry";
   const hi = new Set(s.hi || []);
   const kids = n.kids || [];
   return (
     <div className="flex flex-col items-center">
       <Tappable id={n.id} tap={tap} className={cn("w-[74px] rounded-lg border-2 bg-surface p-1 text-center", hi.has(n.id) ? "border-accent bg-accent/10" : "border-line")}>
-        <Bar value={bar} thin />
+        <Bar value={bar} thin /><div className="font-mono text-[9px] leading-none">{bar}%</div>
         <div className="flex justify-center"><Blocky role={n.role} division={n.division || division} mood={mood} size={44} /></div>
         <div className="truncate text-[10px] font-bold leading-tight">{n.name}</div>
         {kids.length > 0 && <div className="font-mono text-[9px] text-muted">span {kids.length}</div>}
@@ -122,7 +132,7 @@ function OrgNode({ n, s, tap, depth, boss }: { n: Node; s: MotivScene; tap?: Sce
         <>
           <div className="h-3 w-0.5 bg-line" />
           <div className="flex gap-1 border-t-2 border-line pt-2">
-            {kids.map((k) => <OrgNode key={k.id} n={k} s={s} tap={tap} depth={depth + 1} boss={bar} />)}
+            {kids.map((k) => <OrgNode key={k.id} n={k} s={s} tap={tap} depth={depth + 1} boss={me} />)}
           </div>
         </>
       )}
@@ -132,7 +142,42 @@ function OrgNode({ n, s, tap, depth, boss }: { n: Node; s: MotivScene; tap?: Sce
 
 const chip = (on: boolean) => cn("rounded-lg border-2 px-2 py-1 text-xs font-bold transition", on ? "border-accent bg-accent/15" : "border-line bg-surface hover:border-accent/50");
 
-export function MotivView({ scene, shared, setShared, sandbox, tap }: SceneProps<MotivScene>) {
+const THEORY: { t: string; b: string; extra?: boolean }[] = [
+  { t: "Why motivate?", b: "Motivated staff: higher productivity, less absence, lower labour turnover (saves recruiting and training)." },
+  { t: "Taylor", b: "Money is the main motivator. Pay by results (piece rate). Weakness: ignores other needs; quality can fall; boring jobs." },
+  { t: "Maslow", b: "Needs, bottom to top: physiological, safety, social, esteem, self-actualisation. A lower need must be met before the next one motivates." },
+  { t: "Herzberg", b: "Hygiene factors (pay, conditions, security, supervision) stop dissatisfaction but don't motivate. Motivators (achievement, recognition, responsibility, promotion) do." },
+  { t: "Financial methods", b: "Wage (time rate), salary, piece rate, commission, bonus, profit sharing, fringe benefits." },
+  { t: "Non-financial methods", b: "Job rotation (swap tasks), job enlargement (more tasks, same level), job enrichment (more responsibility), team working, training, promotion chances." },
+  { t: "Hierarchy", b: "Levels of authority. Chain of command = route orders travel. Span of control = direct reports. Tall: many levels, narrow spans. Flat: few levels, wide spans." },
+  { t: "Delegation", b: "Passing authority for a task down. Saves the manager's time, motivates staff. The manager keeps the responsibility." },
+  { t: "Leadership styles", b: "Autocratic: decides alone (fast, crises). Democratic: involves staff (ideas, motivation, slower). Laissez-faire: staff decide (skilled, self-motivated teams)." },
+  { t: "Mayo", b: "Hawthorne studies: attention and good team relationships raise output.", extra: true },
+];
+
+export function MotivView(props: SceneProps<MotivScene>) {
+  const [hint, setHint] = useState(false);
+  return (
+    <div className="space-y-2">
+      <div className="flex justify-end">
+        <button className={cn("btn btn-sm", hint ? "btn-accent" : "btn-ghost")} onClick={() => setHint((h) => !h)}>{hint ? "[x] Hide theory" : "[?] Theory"}</button>
+      </div>
+      {hint && (
+        <div className="grid gap-1.5 rounded-xl border-2 border-accent/50 bg-accent/5 p-2 sm:grid-cols-2">
+          {THEORY.map((x) => (
+            <div key={x.t} className="rounded-lg bg-surface p-2 text-xs">
+              <div className="font-bold">{x.t}{x.extra && <span className="ml-1 font-mono text-[10px] text-muted">(extra, not in your exam)</span>}</div>
+              <div className="text-muted">{x.b}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {MotivBody(props)}
+    </div>
+  );
+}
+
+function MotivBody({ scene, shared, setShared, sandbox, tap }: SceneProps<MotivScene>) {
   const s: MotivScene = sandbox ? { ...scene, ...((shared.s as Partial<MotivScene>) || {}) } : scene;
   const set = (p: Partial<MotivScene>) => setShared?.({ s: { ...((shared.s as Partial<MotivScene>) || {}), ...p } });
 
@@ -203,8 +248,14 @@ export function MotivView({ scene, shared, setShared, sandbox, tap }: SceneProps
           {s.delegate && <span className="text-accent">· task delegated to Kai</span>}
           <span className="ml-auto text-muted">suit + gold tag = manager · uniform + blue tag = employee</span>
         </div>
-        <div className="overflow-x-auto pb-1"><div className="mx-auto w-max"><OrgNode n={chart(s.structure === "tall")} s={s} tap={tap} depth={0} boss={75} /></div></div>
-        <p className="font-mono text-[11px] text-muted">&gt; orders flow down the chain of command. A manager&apos;s bar caps the team below them (boss + 25).</p>
+        <div className="overflow-x-auto pb-1"><div className="mx-auto w-max"><OrgNode n={chart(s.structure === "tall")} s={s} tap={tap} depth={0} boss={{ bar: 85, lost: 0, draining: false }} /></div></div>
+        {(() => { const m = manager(s); return m.draining ? (
+          <div className="rounded-lg border-2 border-bad/50 bg-bad/5 p-2 font-mono text-[11px]">
+            <div className="font-bold">[!] {s.hours}h into the shift: managers lose {m.perHour}%/hr, now at {m.bar}%</div>
+            {m.issues.map((i) => <div key={i}>&gt; {MGR_ISSUES[i].name}: {MGR_ISSUES[i].theory}</div>)}
+            <div className="text-muted">&gt; their teams drain by the same amount, down to manager - {Math.round(5 + 10 * (1 - m.bar / 100))}%</div>
+          </div>
+        ) : <p className="font-mono text-[11px] text-muted">&gt; orders flow down the chain of command. If a manager starts draining, their team drains with them.</p>; })()}
       </div>
     );
   }
@@ -213,18 +264,22 @@ export function MotivView({ scene, shared, setShared, sandbox, tap }: SceneProps
   return (
     <div className="space-y-3">
       <div className="grid gap-3 md:grid-cols-[110px_1fr]">
-        <div className="hidden text-center md:block">
-          <Blocky role="manager" mood={motivate(s).bar >= 40 ? "happy" : "meh"} size={96} />
-          <div className="font-mono text-[10px] text-muted">{s.division === "games" ? "Studio Mgr" : "Dealership Mgr"}</div>
-          {s.style && <div className="font-mono text-[10px]">{STYLES[s.style].name}</div>}
-        </div>
+        {(() => { const m = manager(s); const mood = m.bar >= 65 ? "happy" : m.bar >= 40 ? "meh" : "angry"; return (
+          <div className="flex items-center gap-2 rounded-xl border-2 border-line bg-surface p-2 md:block md:text-center">
+            <div className="w-full"><div className="font-mono text-[10px] font-bold">MANAGER {m.bar}%</div><Bar value={m.bar} thin /></div>
+            <Blocky role="manager" mood={mood} size={80} />
+            <div><div className="font-mono text-[10px] text-muted">{JOBS[jobOf(s)].division === "games" ? "Studio Mgr" : "Cars Mgr"}</div>
+            {s.style && <div className="font-mono text-[10px]">{STYLES[s.style].name}</div>}
+            {m.draining && <div className="font-mono text-[10px] text-bad">-{m.perHour}%/hr</div>}</div>
+          </div>
+        ); })()}
         <Station s={s} tap={tap} />
       </div>
       {sandbox && (
         <div className="space-y-2 rounded-xl border-2 border-line bg-surface2 p-3">
           {!setShared && <div className="text-xs font-bold text-muted">[locked] Your tutor controls this</div>}
           <fieldset disabled={!setShared} className="space-y-2">
-            <Row label="Division">{(["cars", "games"] as const).map((d) => <button key={d} className={chip(s.division === d)} onClick={() => set({ division: d })}>{d === "cars" ? "Car wash" : "Game studio"}</button>)}</Row>
+            <Row label="Job">{(Object.keys(JOBS) as Job[]).map((j) => <button key={j} className={chip(jobOf(s) === j)} onClick={() => set({ job: j, division: JOBS[j].division })}>{JOBS[j].name}</button>)}</Row>
             <Row label="Pay">{(Object.keys(PAY) as Pay[]).map((p) => <button key={p} className={chip(s.pay === p)} onClick={() => set({ pay: p })}>{PAY[p].name}</button>)}</Row>
             <Row label="Extras">{(Object.keys(PERKS) as Perk[]).map((p) => {
               const on = !!s.perks?.includes(p);
@@ -232,12 +287,16 @@ export function MotivView({ scene, shared, setShared, sandbox, tap }: SceneProps
             })}</Row>
             <Row label="Leader">{(Object.keys(STYLES) as Style[]).map((st) => <button key={st} className={chip(s.style === st)} onClick={() => set({ style: st })}>{STYLES[st].name}</button>)}
               <button className={chip(!!s.delegate)} onClick={() => set({ delegate: !s.delegate })}>{s.delegate ? "[x]" : "[ ]"} Delegate a task</button></Row>
+            <Row label="Manager">{(Object.keys(MGR_ISSUES) as MgrIssue[]).map((i) => {
+              const on = !!s.mgrIssues?.includes(i);
+              return <button key={i} className={chip(on)} onClick={() => set({ mgrIssues: on ? s.mgrIssues!.filter((x) => x !== i) : [...(s.mgrIssues || []), i] })}>{on ? "[x] " : "[ ] "}{MGR_ISSUES[i].name}</button>;
+            })}</Row>
             <Row label="Hygiene"><button className={chip(s.hygiene !== false)} onClick={() => set({ hygiene: s.hygiene === false })}>{s.hygiene === false ? "[x] Bad pay and conditions" : "[OK] Fair pay and conditions"}</button></Row>
             <Row label={`Shift: ${s.hours ?? 1}h`}>
               <input type="range" min={1} max={8} step={0.5} value={s.hours ?? 1} onChange={(e) => set({ hours: Number(e.target.value) })} className="w-full accent-[rgb(var(--accent))]" aria-label="Hours into shift" />
             </Row>
           </fieldset>
-          <p className="font-mono text-[11px] text-muted">&gt; challenge: reach 8 hours on the car wash with the bar above 65% and cost under R$20/hr.</p>
+          <p className="font-mono text-[11px] text-muted">&gt; challenge 1: 8 hours as a washer, bar above 65%, cost under R$20/hr.<br />&gt; challenge 2: give the manager 2 problems. How much does the team lose by hour 6? Fix one problem and compare.</p>
         </div>
       )}
     </div>

@@ -4,6 +4,10 @@ Every push to the site, newest first. Written automatically by `scripts/dev/ship
 Lines starting "run in Supabase" are SQL updates to paste in the Supabase SQL Editor.
 
 <!-- entries -->
+## 2026-12-03 14:10 · Motivation Factory v2: job types, manager drain (Fun's rule), new step, theory hint mode, rule checks
+- 11 files changed, 396 insertions(+), 38 deletions(-)
+  - run in Supabase: `supabase/updates/2026-12-03-motivation-lesson-v2.sql`
+
 ## 2026-12-03 13:33 · Business ch2 interactive lesson: Motivation Factory (Taylor, Maslow, Herzberg, rewards, hierarchy, delegation, leadership); dev log
 - 13 files changed, 748 insertions(+), 6 deletions(-)
   - run in Supabase: `supabase/updates/2026-12-03-motivation-lesson.sql`

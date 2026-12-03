@@ -2,6 +2,7 @@
 # Screenshot a throwaway preview page, then clean up (no matter what).
 # Usage: bash scripts/dev/preview.sh <page.tsx> [variant ...]   variant = query string, e.g. "v=stamp" ("" = no query)
 #   PREVIEW_W=420 PREVIEW_H=860 PREVIEW_FULL=1 to change the viewport / take full-page shots
+#   a variant may end with "#click=Button text" to click something before the screenshot
 #   page.tsx should be a client page; read variants with new URLSearchParams(location.search)
 #   → /tmp/preview-<n>.png, one per variant
 set -e
@@ -23,7 +24,9 @@ w, h = int(os.environ.get("PREVIEW_W", 420)), int(os.environ.get("PREVIEW_H", 86
 with sync_playwright() as pw:
     b = pw.chromium.launch(); p = b.new_page(viewport={"width": w, "height": h}, device_scale_factor=2)
     for n, v in enumerate(sys.argv[1:], 1):
-        p.goto("http://localhost:3123/login/zz-preview" + ("?" + v if v else "")); p.wait_for_timeout(1800)
+        q, _, click = v.partition("#click=")
+        p.goto("http://localhost:3123/login/zz-preview" + ("?" + q if q else "")); p.wait_for_timeout(1800)
+        if click: p.get_by_text(click, exact=False).first.click(); p.wait_for_timeout(700)
         p.screenshot(path=f"/tmp/preview-{n}.png", full_page=os.environ.get("PREVIEW_FULL") == "1"); print(f"/tmp/preview-{n}.png  {v or '(default)'}")
     b.close()
 PY

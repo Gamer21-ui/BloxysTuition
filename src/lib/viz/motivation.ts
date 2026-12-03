@@ -4,6 +4,9 @@ import type { Viz } from "./types";
 export type Pay = "time" | "salary" | "piece" | "commission" | "bonus" | "profit";
 export type Perk = "rotation" | "enlargement" | "enrichment" | "team" | "training" | "promotion" | "fringe";
 export type Style = "autocratic" | "democratic" | "laissez";
+export type Job = "washer" | "seller" | "dev";
+/** Things that drain a MANAGER's motivation, hour by hour (Fun's rule). */
+export type MgrIssue = "noPromotion" | "noProfit" | "notHeard" | "mistake";
 export type MotivScene = {
   mode: "floor" | "maslow" | "herzberg" | "board" | "org" | "sandbox";
   division?: "cars" | "games";
@@ -15,8 +18,44 @@ export type MotivScene = {
   structure?: "tall" | "flat";
   style?: Style;
   delegate?: boolean;
+  job?: Job;               // default: washer in the car division, dev in the game studio
+  mgrIssues?: MgrIssue[];  // what's demotivating the manager (drains them every hour of the shift)
   hi?: string[];
 };
+
+export const JOBS: Record<Job, { name: string; division: "cars" | "games"; unit: string; item: string }> = {
+  washer: { name: "Car washer", division: "cars", unit: "cars", item: "[car]" },
+  seller: { name: "Car seller", division: "cars", unit: "sales", item: "[sale]" },
+  dev: { name: "Game developer", division: "games", unit: "builds", item: "[game]" },
+};
+export const jobOf = (s: MotivScene): Job => s.job || (s.division === "games" ? "dev" : "washer");
+
+export const MGR_ISSUES: Record<MgrIssue, { name: string; theory: string }> = {
+  noPromotion: { name: "No promotion chances", theory: "no achievement to aim for (Herzberg motivator missing)" },
+  noProfit: { name: "Owner keeps all the profit", theory: "no profit sharing: effort isn't rewarded (financial)" },
+  notHeard: { name: "Bosses never listen to them", theory: "autocratic top: no say, no esteem (Maslow esteem)" },
+  mistake: { name: "Delegated task went wrong", theory: "a worker messed up, and the manager is still responsible (delegation)" },
+};
+export const MGR_START = 70;   // same as a manager on salary with enrichment and promotion chances
+export const DRAIN_PER_ISSUE = 4;   // bar points per hour, per issue
+/** The manager's bar after `hours`, and how much it fell. */
+export function manager(s: MotivScene) {
+  const issues = s.mgrIssues || [];
+  const perHour = issues.length * DRAIN_PER_ISSUE;
+  const hours = s.hours || 0;
+  const bar = Math.max(10, Math.round(MGR_START - perHour * hours));
+  return { bar, perHour, lost: MGR_START - bar, draining: perHour > 0 && hours > 0, issues };
+}
+/** Fun's rule: while the manager drains, the team drains by the same amount,
+ *  but never below (manager bar - gap). gap grows from 5 (motivated manager) to 15 (fully demotivated).
+ *  Only while draining: a stable manager doesn't cap anyone, people recover. Never RAISES a bar. */
+export function teamAfterManager(teamBar: number, m: { bar: number; lost: number; draining: boolean }) {
+  if (!m.draining) return { bar: teamBar, gap: 0, floor: 0, drop: 0 };
+  const gap = Math.round(5 + 10 * (1 - m.bar / 100));
+  const floor = m.bar - gap;
+  const bar = teamBar > floor ? Math.max(floor, teamBar - m.lost) : teamBar;
+  return { bar, gap, floor, drop: teamBar - bar };
+}
 
 export const PAY: Record<Pay, { name: string; note: string }> = {
   time: { name: "Time rate (wage)", note: "paid per hour worked" },
@@ -54,11 +93,19 @@ export type Result = { bar: number; speed: number; mood: "happy" | "meh" | "angr
 export function motivate(s: MotivScene): Result {
   const why: string[] = [];
   const perks = new Set(s.perks || []);
-  const repetitive = s.division !== "games";        // washing cars is repetitive; game dev is creative
+  const job = jobOf(s);
+  const repetitive = job === "washer";               // washing cars is repetitive; selling and game dev are varied
   let bar = 45;
   const pay = s.pay || "time";
-  if (pay === "piece") { bar += 40; why.push("+40 piece rate: paid per car, so faster = more R$ (Taylor)"); }
-  if (pay === "commission") { bar += 30; why.push("+30 commission: every sale earns them a %"); }
+  if (pay === "piece") {
+    if (job === "washer") { bar += 40; why.push("+40 piece rate: paid per car, so faster = more R$ (Taylor)"); }
+    else if (job === "seller") { bar += 25; why.push("+25 piece rate per car sold: works, but commission fits sellers better"); }
+    else { bar += 5; why.push("+5 piece rate: creative work is hard to count, so it fits badly"); }
+  }
+  if (pay === "commission") {
+    if (job === "seller") { bar += 30; why.push("+30 commission: every sale earns them a %"); }
+    else { bar -= 15; why.push(`-15 commission for a ${JOBS[job].name.toLowerCase()}: they make no sales, so it's a pay cut (Herzberg hygiene)`); }
+  }
   if (pay === "bonus") { bar += 15; why.push("+15 bonus for hitting the target"); }
   if (pay === "profit") { bar += 10; why.push("+10 profit sharing: they gain when the company does"); }
   if (perks.has("fringe")) { bar += 6; why.push("+6 fringe benefits"); }
@@ -84,14 +131,17 @@ export function motivate(s: MotivScene): Result {
   if (s.style === "democratic") { bar += 8; why.push("+8 democratic leader: their ideas are heard"); }
   if (s.style === "autocratic") { bar -= 10; why.push("-10 autocratic leader: told what to do, no say"); }
   if (s.style === "laissez") {
-    if (s.division === "games") { bar += 8; why.push("+8 laissez-faire suits skilled, self-motivated developers"); }
-    else { bar -= 12; why.push("-12 laissez-faire on a line: no direction, work drifts"); }
+    if (job === "dev") { bar += 8; why.push("+8 laissez-faire suits skilled, self-motivated developers"); }
+    else { bar -= 12; why.push("-12 laissez-faire: no direction, work drifts"); }
   }
   if (typeof s.maslow === "number" && s.maslow < 5) {
     const cap = 20 + s.maslow * 16;
     if (bar > cap) { bar = cap; why.push(`capped at ${cap}: an unmet lower need blocks the higher ones (Maslow)`); }
   }
   bar = Math.max(5, Math.min(100, bar));
+  const m = manager(s);
+  const t = teamAfterManager(bar, m);
+  if (t.drop > 0) { bar = Math.max(5, t.bar); why.push(`-${t.drop} their manager is draining (${m.bar}%): the team drains too, down to ${t.floor}% (manager - ${t.gap})`); }
   let speed = bar / 45;
   if (s.structure === "tall") { speed *= 0.85; why.push("x0.85 speed: orders pass through many levels (tall structure)"); }
   speed = Math.round(speed * 10) / 10;
@@ -173,6 +223,13 @@ export const MOTIVATION_VIZ: Viz<MotivScene> = {
       why: "Delegation passes AUTHORITY to do a task down, but the manager keeps the RESPONSIBILITY. Benefits: manager saves time; workers feel trusted and motivated.",
     },
     {
+      title: "When the manager stops trying",
+      caption: "Five hours into a bad day for the managers: the CEO never listens to them, and a task they delegated went wrong (they're still responsible). Their bars drain every hour. The teams' pay hasn't changed and they rotate jobs as a team, but their bars drain WITH their manager, down to just below the manager's. Managers motivate the people under them, so a demotivated manager drags the whole chain of command down.",
+      scene: { mode: "org", structure: "flat", hours: 5, perks: ["rotation", "team"], mgrIssues: ["notHeard", "mistake"], hi: ["carsMgr", "gamesMgr"] },
+      task: { kind: "choice", prompt: "The washers' pay didn't change. Why did their motivation fall?", options: ["Their manager is demotivated, so the support and direction coming down the chain of command got worse", "Washers are always paid too little", "Flat structures always demotivate workers", "The CEO cut their wages"], answer: 0 },
+      why: "Motivation flows down the hierarchy. A demotivated manager gives less direction, praise and support, so the team's motivation falls too. Fix the manager's problems (listen to them, promotion chances, profit sharing) and the team recovers.",
+    },
+    {
       title: "Leadership styles",
       caption: "A car recall: faulty brakes on 40 cars sold this month. The Dealership Manager must act in minutes. AUTOCRATIC leaders decide alone (fast). DEMOCRATIC leaders involve staff (better ideas, slower). LAISSEZ-FAIRE leaders let staff decide (suits skilled, self-motivated teams, like game developers).",
       scene: { mode: "org", structure: "flat", style: "autocratic", hi: ["carsMgr"] },
@@ -181,7 +238,7 @@ export const MOTIVATION_VIZ: Viz<MotivScene> = {
     },
     {
       title: "Run the Motivation Factory",
-      caption: "Your turn. Pick a division, a pay method, non-financial methods, hygiene and a leadership style. Watch the bar, the speed, the output AND the cost per hour. The best manager gets high output without wasting R$.",
+      caption: "Your turn. Pick a job, a pay method, non-financial methods, hygiene, a leadership style and the manager's problems. Watch the bar, the speed, the output AND the cost per hour. Tap [?] Theory if you need a reminder. The best manager gets high output without wasting R$.",
       scene: { mode: "sandbox", division: "cars", pay: "time", hours: 1, hygiene: true, style: "democratic" },
       sandbox: true,
     },

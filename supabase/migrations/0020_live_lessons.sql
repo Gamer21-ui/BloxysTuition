@@ -219,5 +219,6 @@ insert into live_keys(viz, step, answer) values
   ('motivation-factory', 6, '"commission"'::jsonb),
   ('motivation-factory', 7, '"devLead"'::jsonb),
   ('motivation-factory', 8, '0'::jsonb),
-  ('motivation-factory', 9, '0'::jsonb);
+  ('motivation-factory', 9, '0'::jsonb),
+  ('motivation-factory', 10, '0'::jsonb);
 -- @@END-KEYS@@
