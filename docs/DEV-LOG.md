@@ -4,6 +4,9 @@ Every push to the site, newest first. Written automatically by `scripts/dev/ship
 Lines starting "run in Supabase" are SQL updates to paste in the Supabase SQL Editor.
 
 <!-- entries -->
+## 2026-12-03 14:21 · Lessons: shuffle multiple-choice options on screen; fix shuffle that always moved the first item last
+- 1 file changed, 8 insertions(+), 3 deletions(-)
+
 ## 2026-12-03 14:10 · Motivation Factory v2: job types, manager drain (Fun's rule), new step, theory hint mode, rule checks
 - 11 files changed, 396 insertions(+), 38 deletions(-)
   - run in Supabase: `supabase/updates/2026-12-03-motivation-lesson-v2.sql`

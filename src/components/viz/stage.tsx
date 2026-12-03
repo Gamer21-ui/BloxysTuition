@@ -13,7 +13,9 @@ export type Result = { correct: boolean; xp?: number; coins?: number; already?: 
 function orderView(items: string[], seed: string) {
   const idx = items.map((_, i) => i);
   let h = 0; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  for (let i = idx.length - 1; i > 0; i--) { h = (h * 1103515245 + 12345) >>> 0; const j = h % (i + 1); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  // mulberry32: the old LCG's low bits repeat, which put the first item last every time
+  const rand = () => { h = (h + 0x6d2b79f5) >>> 0; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
   if (idx.every((v, i) => v === i)) idx.reverse();   // never show it already solved
   return idx;
 }
@@ -25,6 +27,8 @@ export function TaskPanel({ task, seed, pick, setPick, onSubmit, result, reveal,
 }) {
   const done = !!result || reveal || closed;
   const order = useMemo(() => (task.kind === "order" ? orderView(task.items, seed) : []), [task, seed]);
+  // choices are written with the right answer first, so shuffle what's SHOWN (the value sent is still the original index)
+  const choiceOrder = useMemo(() => (task.kind === "choice" ? orderView(task.options, `${seed}:choice`) : []), [task, seed]);
   const seq = (Array.isArray(pick) ? pick : []) as number[];
   const ready = task.kind === "order" ? seq.length === task.items.length : pick !== null && pick !== undefined;
 
@@ -37,14 +41,15 @@ export function TaskPanel({ task, seed, pick, setPick, onSubmit, result, reveal,
 
       {task.kind === "choice" && (
         <div className="grid gap-2 sm:grid-cols-2">
-          {task.options.map((o, i) => {
+          {choiceOrder.map((i, pos) => {
+            const o = task.options[i];
             const right = (reveal || result) && i === task.answer && (reveal || result?.correct);
             const mine = pick === i;
             return (
               <button key={o} disabled={done} onClick={() => { setPick(i); sfx("tick"); }}
                 className={cn("btn h-auto min-h-12 justify-start whitespace-normal border-2 bg-surface py-2 text-left",
                   mine && "border-accent bg-accent/15", right && "!border-good !bg-good/20", done && mine && result && !result.correct && "!border-bad !bg-bad/15")}>
-                <span className="mr-2 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface2 text-xs">{"ABCDEF"[i]}</span>{o}
+                <span className="mr-2 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface2 text-xs">{"ABCDEF"[pos]}</span>{o}
               </button>
             );
           })}
