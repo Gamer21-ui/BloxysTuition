@@ -8,7 +8,7 @@ export function takes(me: { role: string; subjects?: string[] | null }, slug: st
 }
 
 export const SUBJECT_NAMES: Record<string, string> = {
-  accounting: "Accounting", business: "Business", economics: "Economics", "computer-science": "Computer Science",
+  accounting: "Accounting", business: "Business", economics: "Economics", "computer-science": "Computer Science", "microsoft-office": "Microsoft Office",
 };
 export const subjectName = (key: string) => SUBJECT_NAMES[key] || key.replace(/-/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
 

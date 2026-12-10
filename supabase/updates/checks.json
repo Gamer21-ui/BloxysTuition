@@ -2,5 +2,6 @@
   "2026-12-01-bounty-v2-skip": "exists (select 1 from pg_proc where proname = 'vote_skip')",
   "2026-12-01-season-start-fix": "pg_get_functiondef('season_tick()'::regprocedure) like '%is distinct from 1000%'",
   "2026-12-03-motivation-lesson": "exists (select 1 from live_keys where viz = 'motivation-factory')",
-  "2026-12-03-motivation-lesson-v2": "exists (select 1 from live_keys where viz = 'motivation-factory' and step = 10)"
+  "2026-12-03-motivation-lesson-v2": "exists (select 1 from live_keys where viz = 'motivation-factory' and step = 10)",
+  "2026-12-10-microsoft-office-course": "(select count(*) from parts p join chapters c on c.id = p.chapter_id join courses o on o.id = c.course_id where o.slug = 'o-microsoft-office' and p.body is not null) = 50"
 }

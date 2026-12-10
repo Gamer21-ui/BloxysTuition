@@ -1,12 +1,12 @@
 import {
   Award, Book, BookOpen, Brain, Briefcase, Calculator, CalendarCheck, Cpu, Crown, Flame, Footprints, Gem,
-  NotebookPen, Shield, Star, Swords, Target, Timer, TrendingUp, Trophy, Zap, type LucideIcon,
+  NotebookPen, Shield, Sheet, Star, Swords, Target, Timer, TrendingUp, Trophy, Zap, type LucideIcon,
 } from "lucide-react";
 
 const MAP: Record<string, LucideIcon> = {
   award: Award, book: Book, "book-open": BookOpen, brain: Brain, briefcase: Briefcase, calculator: Calculator,
   "calendar-check": CalendarCheck, cpu: Cpu, crown: Crown, flame: Flame, footprints: Footprints, gem: Gem,
-  "notebook-pen": NotebookPen, shield: Shield, star: Star, swords: Swords, target: Target, timer: Timer,
+  "notebook-pen": NotebookPen, shield: Shield, table: Sheet, star: Star, swords: Swords, target: Target, timer: Timer,
   "trending-up": TrendingUp, trophy: Trophy, zap: Zap,
 };
 

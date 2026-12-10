@@ -32,7 +32,8 @@ const files = [];
 if (Buffer.byteLength(sql) + head.length < MAX) {
   files.push([`supabase/updates/${name}.sql`, `${head}\n${sql}`]);
 } else {
-  const st = statements(sql); const chunks = []; let cur = [], size = 0;
+  // a transaction can't span separate pastes, so drop bare begin/commit when splitting
+  const st = statements(sql).filter((x) => !/^(begin|commit);$/i.test(x.replace(/^(--[^\n]*\n\s*)*/, ""))); const chunks = []; let cur = [], size = 0;
   for (const s of st) { const b = Buffer.byteLength(s) + 2; if (size + b > MAX && cur.length) { chunks.push(cur); cur = []; size = 0; } cur.push(s); size += b; }
   if (cur.length) chunks.push(cur);
   mkdirSync(`supabase/updates/${name}`, { recursive: true });
