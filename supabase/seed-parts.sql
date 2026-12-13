@@ -4745,6 +4745,674 @@ except FileNotFoundError:
 ```
 
 > Exam tip: always explain *why* an exception might occur in the context given.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('5f4914e6-bb2b-525a-ad38-5e245550a00c', '95d2ec24-7f4e-58f9-ae3a-9022fdae0ab4', '1.1', 'The microscope in cell studies', 0, '## Light vs electron microscopes
+| | Light | Electron (TEM / SEM) |
+|---|---|---|
+| Uses | Light | Beam of electrons |
+| Max resolution | ~200 nm | ~0.5 nm (TEM) |
+| Max useful magnification | ~×1500 | ~×500 000 |
+| Specimens | Living or dead, colour | Dead only, in a vacuum, black and white |
+
+**Magnification** = how many times bigger the image is. **Resolution** = the smallest distance between two points that still look separate. More magnification without more resolution just gives a bigger blur.
+
+## Calculations
+**M = I ÷ A** (image ÷ actual). Convert units first: 1 mm = 1000 µm, 1 µm = 1000 nm.
+With a **scale bar**: measure the bar in mm, convert to µm, divide by the length it represents → magnification.
+
+## Graticule and stage micrometer
+1. Line the eyepiece graticule up with the stage micrometer.
+2. Count how many graticule divisions match a known micrometer length.
+3. One division = known length ÷ divisions (e.g. 100 µm ÷ 40 = 2.5 µm).
+4. Recalibrate for every objective lens.
+
+## Drawing rules
+Sharp pencil, clear continuous lines, no shading, label lines with a ruler that touch the structure, use most of the space, only draw what you can see.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('98608c61-1637-5401-ab43-224157b9d337', '95d2ec24-7f4e-58f9-ae3a-9022fdae0ab4', '1.2', 'Cells as the basic units of living organisms', 1, '## Eukaryotic organelles
+| Structure | Function |
+|---|---|
+| Nucleus (envelope, pores, nucleolus) | Holds DNA; nucleolus makes ribosomes |
+| Rough ER | Ribosomes on surface; makes and transports proteins |
+| Smooth ER | Makes lipids and steroids |
+| Golgi body | Modifies and packages proteins into vesicles |
+| Mitochondria | Aerobic respiration → ATP; own circular DNA and 70S ribosomes |
+| Ribosomes (80S) | Protein synthesis |
+| Lysosomes | Hydrolytic enzymes; break down old organelles |
+| Centrioles | Organise the spindle (animal cells) |
+| Microvilli / cilia | Increase surface area / move fluid along a surface |
+| Chloroplasts (plants) | Photosynthesis; own DNA and 70S ribosomes |
+| Cell wall, plasmodesmata, large vacuole with tonoplast | Plant cells only |
+
+**ATP** is made in respiration and used for energy-requiring processes (active transport, muscle contraction, synthesis).
+
+## Prokaryotes
+1–5 µm, **peptidoglycan** cell wall, **circular DNA** free in the cytoplasm, **plasmids**, **70S ribosomes**, no membrane-bound organelles. Some have a capsule or flagellum.
+
+## Viruses
+Not cells: nucleic acid (DNA **or** RNA) in a protein **capsid**, sometimes a lipid **envelope**. They only replicate inside host cells.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('c309d900-a2f9-5332-ab45-ea1c088e34d9', '88273c39-2749-5c27-ace8-9bc9b3c0496f', '2.1', 'Testing for biological molecules', 0, '## The food tests
+| Test for | Method | Positive |
+|---|---|---|
+| Reducing sugars | Benedict''s, heat in a water bath | Blue → green → yellow → orange → **brick-red** |
+| Non-reducing sugars | Negative Benedict''s first; boil with dilute HCl, neutralise with NaHCO₃, Benedict''s again | Brick-red after hydrolysis |
+| Starch | Iodine solution | Orange-brown → **blue-black** |
+| Lipids | **Emulsion test**: dissolve in ethanol, pour into water | **White, cloudy** emulsion |
+| Proteins | **Biuret** reagent | Blue → **purple/lilac** |
+
+## Semi-quantitative Benedict''s
+Make standards of known concentration, compare the colour (or use a **colorimeter**, or filter and weigh the precipitate). Keep volume, temperature and heating time the same.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('f010cced-9546-5496-af10-cf39f0fc97a4', '88273c39-2749-5c27-ace8-9bc9b3c0496f', '2.2', 'Carbohydrates and lipids', 1, '## Carbohydrates
+- **Monosaccharides**: glucose (α and β differ at carbon 1), fructose, galactose.
+- **Disaccharides** by **condensation** → **glycosidic bond**: maltose (glucose + glucose), sucrose (glucose + fructose), lactose (glucose + galactose). **Hydrolysis** breaks them.
+- **Polysaccharides**:
+
+| | Monomer | Bonds | Shape | Role |
+|---|---|---|---|---|
+| Amylose | α-glucose | 1,4 | Helix, compact | Energy store (plants) |
+| Amylopectin | α-glucose | 1,4 and 1,6 | Branched, fast release | Energy store (plants) |
+| Glycogen | α-glucose | 1,4 and many 1,6 | Very branched | Energy store (animals) |
+| Cellulose | β-glucose | 1,4 (alternate flipped) | Straight chains → microfibrils | Strong cell walls |
+
+## Lipids
+- **Triglyceride** = glycerol + 3 fatty acids by **ester bonds**. Energy store, insulation, buoyancy, protection. Insoluble, so doesn''t affect water potential.
+- **Saturated** = no C=C double bonds; **unsaturated** = one or more (kinks, liquid at room temperature).
+- **Phospholipid**: one fatty acid replaced by phosphate → **hydrophilic head**, **hydrophobic tails** → forms bilayers.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('6eb50a95-b694-532d-aede-25633df49663', '88273c39-2749-5c27-ace8-9bc9b3c0496f', '2.3', 'Proteins', 2, '## Building proteins
+- Amino acid: amine group, carboxyl group, R group. Joined by **peptide bonds** (condensation) → polypeptide.
+- **Primary** = sequence of amino acids.
+- **Secondary** = α-helix and β-pleated sheet, held by **hydrogen bonds**.
+- **Tertiary** = overall 3D folding: hydrogen, **ionic** and **disulfide** bonds, **hydrophobic interactions**.
+- **Quaternary** = more than one polypeptide (and sometimes a prosthetic group).
+
+## Globular vs fibrous
+| Globular | Fibrous |
+|---|---|
+| Round, soluble | Long, insoluble |
+| Metabolic roles (enzymes, haemoglobin) | Structural (collagen, keratin) |
+
+**Haemoglobin**: 2 α + 2 β chains, each with a **haem** group containing **Fe²⁺** that binds O₂. Hydrophilic R groups outside make it soluble.
+**Collagen**: three polypeptides wound into a triple helix (every third amino acid is glycine), cross-linked into fibrils and fibres → huge tensile strength (tendons, skin, bone).') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('3e72ece9-96a2-5492-ac38-72933067b081', '88273c39-2749-5c27-ace8-9bc9b3c0496f', '2.4', 'Water', 3, '## Water
+Water is **polar** (δ− oxygen, δ+ hydrogens), so molecules form **hydrogen bonds**. That gives:
+- **Solvent**: ions and polar molecules dissolve → transport in blood, xylem; reactions in cytoplasm.
+- **High specific heat capacity**: temperature changes slowly → stable habitats and body temperature.
+- **High latent heat of vaporisation**: evaporation (sweating, transpiration) removes a lot of heat → cooling.
+
+> Exam tip: always link the property → the hydrogen bonds → why it matters to living things.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('a19c7826-dc06-5403-ae04-b41e6b16d175', '1c84d053-1d63-5f80-ad64-f7903217e10c', '3.1', 'Mode of action of enzymes', 0, '## How enzymes work
+- Globular proteins with an **active site** complementary to a specific substrate → **specificity**.
+- Form an **enzyme–substrate complex** → **lower activation energy** → products released, enzyme unchanged.
+- **Lock and key**: rigid active site, exact fit. **Induced fit**: the active site changes shape slightly as the substrate binds (better model).
+- Intracellular (e.g. catalase) and extracellular (e.g. amylase in saliva).
+
+## Measuring rate
+- **Product appearing**: catalase → volume of O₂ collected per minute.
+- **Substrate disappearing**: amylase → starch–iodine colour fading, timed or with a **colorimeter**.
+- Rate = 1 ÷ time, or the **initial rate** = gradient of the tangent at time 0.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('80fb893b-c1bd-5997-ab22-b915dc2adca2', '1c84d053-1d63-5f80-ad64-f7903217e10c', '3.2', 'Factors that affect enzyme action', 1, '## Factors
+| Factor | Effect |
+|---|---|
+| Temperature | Rises to an **optimum** (more kinetic energy, more collisions), then falls sharply as the enzyme **denatures** |
+| pH | Optimum pH; away from it, ionic and hydrogen bonds break → active site changes. Use **buffers** to control pH |
+| Enzyme concentration | Rate rises in proportion (if substrate is in excess) |
+| Substrate concentration | Rate rises then levels off at **Vmax** (all active sites occupied) |
+
+## Vmax and Km
+- **Vmax** = maximum rate. **Km** (Michaelis–Menten constant) = substrate concentration at **½ Vmax**.
+- **Low Km = high affinity** for the substrate.
+
+## Inhibitors
+| | Competitive | Non-competitive |
+|---|---|---|
+| Binds | Active site (similar shape to substrate) | Elsewhere, changing the active site |
+| More substrate | Overcomes it | Doesn''t help |
+| Vmax | Unchanged | Lower |
+| Km | Higher | Unchanged |
+
+## Immobilised enzymes
+Trapped in **alginate** beads: reusable, product not contaminated, often more stable. Used e.g. in lactose-free milk (lactase).') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('9c20e3d6-df5e-5dc7-ae38-d5235371d79b', '6545e77a-f0cd-5eb2-ae3b-9e223194f893', '4.1', 'Fluid mosaic membranes', 0, '## The fluid mosaic model
+- **Phospholipid bilayer**: hydrophilic heads outward, hydrophobic tails inside → a barrier to polar molecules and ions.
+- **Proteins**: **channel** proteins (pores for ions), **carrier** proteins (change shape), **receptors**, enzymes.
+- **Cholesterol**: regulates **fluidity** and stability.
+- **Glycolipids and glycoproteins**: carbohydrate chains on the outside for **cell recognition**, receptors and cell adhesion.
+
+## Cell signalling
+1. A **ligand** (e.g. a hormone) binds to a specific **receptor**.
+2. This triggers a change inside the cell, often via a **second messenger** (e.g. cAMP), causing an amplified response.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('fd892f27-0e5c-54bf-a2bd-dc997cd01de1', '6545e77a-f0cd-5eb2-ae3b-9e223194f893', '4.2', 'Movement into and out of cells', 1, '## Movement across membranes
+| Process | Gradient | Energy | Proteins |
+|---|---|---|---|
+| Diffusion | Down | Passive | None (small, non-polar, e.g. O₂, CO₂) |
+| Facilitated diffusion | Down | Passive | Channel or carrier |
+| Osmosis | Water, high → low water potential | Passive | (aquaporins) |
+| Active transport | **Against** | **ATP** | Carrier proteins (pumps) |
+| Endocytosis / exocytosis | Bulk | **ATP** | Vesicles |
+
+## Osmosis and water potential (ψ)
+- Pure water ψ = 0; solutions are **negative**. Water moves from **higher** (less negative) to **lower** (more negative) ψ.
+- Animal cells in a low ψ solution shrink (crenate); in high ψ they burst (**lysis**).
+- Plant cells: in high ψ become **turgid** (wall stops bursting); in low ψ → **plasmolysis**.
+- **Estimate ψ of a tissue**: potato pieces in a range of sucrose solutions, % change in mass vs concentration; where the line crosses 0 = no net movement.
+
+## Surface area : volume
+Bigger cells have a **smaller SA:V**, so diffusion is too slow for their needs. Practical: agar cubes with indicator in acid; calculate SA:V for each cube.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('d978eb6d-09fd-5b55-a7b1-5102283cc553', '7ca42e49-403c-5def-a0a7-46bdf220510f', '5.1', 'Replication and division of nuclei and cells', 0, '## Chromosome structure
+DNA wound around **histone** proteins (chromatin). After replication, a chromosome is two identical **sister chromatids** joined at the **centromere**. **Telomeres** at the ends protect genes from being lost each division.
+
+## The cell cycle
+| Stage | What happens |
+|---|---|
+| **G1** | Cell grows, makes organelles and proteins |
+| **S** | DNA replicated |
+| **G2** | Grows further, checks DNA, prepares to divide |
+| **Mitosis** | Nucleus divides |
+| **Cytokinesis** | Cytoplasm divides |
+
+G1 + S + G2 = **interphase** (most of the cycle).
+
+## Why mitosis matters
+Growth, repair, replacement of cells, asexual reproduction, and making the immune system''s clones. It keeps the chromosome number the same and the cells **genetically identical**.
+
+## Stem cells and cancer
+- **Stem cells** divide by mitosis and can **differentiate** → replace damaged tissues.
+- **Tumours**: uncontrolled mitosis, often after mutations in genes that regulate the cycle (more in chapter 6).') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('96c47610-b04c-5e10-a948-f9b5c7ae1dea', '7ca42e49-403c-5def-a0a7-46bdf220510f', '5.2', 'Chromosome behaviour in mitosis', 1, '## Stages of mitosis (animal cell)
+| Stage | Key events |
+|---|---|
+| **Prophase** | Chromosomes condense (visible as two chromatids); centrioles move to poles; spindle forms; nuclear envelope breaks down |
+| **Metaphase** | Chromosomes line up on the **equator**, centromeres attached to spindle fibres |
+| **Anaphase** | Centromeres divide; sister chromatids pulled to **opposite poles** (V-shapes) |
+| **Telophase** | Chromatids reach poles, uncoil; nuclear envelopes reform |
+| **Cytokinesis** | Animal: membrane pinches in (cleavage furrow). Plant: **cell plate** forms |
+
+Plant cells have **no centrioles** and form a cell plate instead of a furrow.
+
+## In the practical
+Root tip squash (e.g. onion or garlic), stained; identify stages from photomicrographs. **Mitotic index** = cells in mitosis ÷ total cells.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('aeee81fa-ae90-5e7b-a9a5-8e164e8d9d36', '8d95fcf4-94a7-5fb8-ae9e-cdfea593bddc', '6.1', 'Structure of nucleic acids and replication of DNA', 0, '## Nucleotides
+Phosphate + pentose sugar + nitrogenous base. **DNA**: deoxyribose, bases A, T, C, G. **RNA**: ribose, A, U, C, G. **ATP** is a nucleotide too (adenine + ribose + 3 phosphates).
+- **Purines** (2 rings): adenine, guanine. **Pyrimidines** (1 ring): cytosine, thymine, uracil.
+
+## DNA structure
+- Two **antiparallel** strands (one 5''→3'', the other 3''→5''), sugar–phosphate backbone with **phosphodiester bonds**.
+- Bases pair by **hydrogen bonds**: **A–T (2)**, **C–G (3)**. A **double helix**.
+
+## Semi-conservative replication
+1. **DNA helicase** breaks the hydrogen bonds → strands separate.
+2. Free nucleotides pair with complementary bases on each template strand.
+3. **DNA polymerase** joins them in the **5''→3''** direction.
+4. **Leading strand**: continuous. **Lagging strand**: short fragments (Okazaki), joined by **DNA ligase**.
+5. Each new molecule = one old strand + one new strand.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('7b3a49e1-6b11-5ed1-a0bb-80577e12d25a', '8d95fcf4-94a7-5fb8-ae9e-cdfea593bddc', '6.2', 'Protein synthesis', 1, '## The genetic code
+- A **gene** is a sequence of DNA that codes for a polypeptide.
+- **Triplet** code (3 bases = 1 amino acid), **universal**, **degenerate** (several codons per amino acid), **non-overlapping**. **Start** codon AUG; **stop** codons end translation.
+
+## Transcription (nucleus)
+1. A gene unwinds; **RNA polymerase** pairs free RNA nucleotides with the **template strand**.
+2. Makes **pre-mRNA**; **introns** (non-coding) are removed and **exons** joined (splicing) → mRNA leaves via a nuclear pore.
+
+## Translation (ribosome)
+1. mRNA binds to a ribosome; tRNA with a complementary **anticodon** brings each amino acid.
+2. **Peptide bonds** form between adjacent amino acids; the ribosome moves along one codon at a time.
+3. Ends at a **stop codon**.
+
+## Gene mutations
+| Type | Effect |
+|---|---|
+| **Substitution** | One codon changes: no change (degenerate), one amino acid changes (e.g. sickle cell), or a stop codon |
+| **Insertion / deletion** | **Frameshift**: every codon after it is changed → usually a non-functional protein |') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('12e713f5-0ae0-5c39-ae70-5ca8b9541d0f', '04848ac8-c698-53fb-adde-8783debf3252', '7.1', 'Structure of transport tissues', 0, '## Plan diagrams
+Draw **tissue layers only** (no individual cells) for transverse sections of a herbaceous dicot **stem**, **root** and **leaf**. In the stem, vascular bundles form a ring; in the root, xylem forms a central star with phloem between its arms.
+
+## Xylem
+- **Vessel elements**: dead, no end walls or cytoplasm → continuous tube; walls thickened with **lignin** (strength, waterproof); **pits** let water move sideways.
+- Carries water and mineral ions **upwards**.
+
+## Phloem
+- **Sieve tube elements**: living, little cytoplasm, no nucleus; **sieve plates** between them.
+- **Companion cells**: nucleus, many **mitochondria**, linked by **plasmodesmata** → provide ATP for loading.
+- Carries assimilates (mainly **sucrose**, amino acids) **up or down**.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('539cf3a7-1c84-5f97-a359-f82df913a967', '04848ac8-c698-53fb-adde-8783debf3252', '7.2', 'Transport mechanisms', 1, '## Water from soil to leaf
+1. Root hairs take in water by **osmosis** (high SA).
+2. Across the root by the **apoplast** (cell walls) or **symplast** (cytoplasm via plasmodesmata) pathways.
+3. At the **endodermis**, the **Casparian strip** (suberin) blocks the apoplast → water enters the symplast, so the plant controls mineral entry.
+4. Into the xylem, then up by **cohesion–tension**: evaporation from leaves (**transpiration**) pulls a continuous water column, held by **hydrogen bonds** (cohesion) and adhesion to walls.
+
+## Transpiration
+Evaporation from mesophyll cell surfaces, diffusion of water vapour out through **stomata**.
+Increased by: higher temperature, light (stomata open), wind; decreased by: high humidity. Measured with a **potometer** (measures water **uptake**).
+
+## Xerophytes
+Thick waxy cuticle, sunken stomata, rolled leaves, hairs, fewer/smaller leaves (spines), deep or wide roots: all reduce water loss.
+
+## Translocation (mass flow)
+1. At the **source**, H⁺ is actively pumped out of companion cells (ATP); H⁺ flows back with sucrose through **co-transporters**.
+2. Sucrose moves into sieve tubes → **low water potential** → water enters by osmosis → **high hydrostatic pressure**.
+3. At the **sink**, sucrose is removed (used or stored) → pressure falls.
+4. Sap flows down the **pressure gradient** from source to sink.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('e49fd0ef-bc86-5f23-a968-59e7f491a066', '53c1819d-1174-5c4a-a222-ea518d8619f5', '8.1', 'The circulatory system', 0, '## Closed double circulation
+- **Pulmonary**: heart → lungs → heart. **Systemic**: heart → body → heart.
+- Keeps high pressure to the body while the lungs get gentler flow.
+
+## Blood vessels
+| | Artery | Vein | Capillary |
+|---|---|---|---|
+| Wall | Thick, elastic + smooth muscle | Thin, little elastic | One cell thick (endothelium) |
+| Lumen | Narrow | Wide | Just fits a red blood cell |
+| Valves | No (except aorta/pulmonary base) | Yes | No |
+| Pressure | High, pulsing | Low | Falling |
+
+## Blood
+Red blood cells (no nucleus, biconcave, haemoglobin), neutrophils (lobed nucleus, phagocytes), lymphocytes (large round nucleus), monocytes (become macrophages), plasma.
+
+## Tissue fluid
+At the **arterial end**, hydrostatic pressure > osmotic effect → plasma (minus large proteins) is forced out. At the **venous end**, pressure is lower and water returns by osmosis. Extra fluid drains into **lymph**.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('29080f5b-f646-558b-ab60-2c774fdaa669', '53c1819d-1174-5c4a-a222-ea518d8619f5', '8.2', 'Transport of oxygen and carbon dioxide', 1, '## Oxygen transport
+Haemoglobin + O₂ ⇌ oxyhaemoglobin (each Hb carries up to 4 O₂).
+**Oxygen dissociation curve** is **S-shaped**: once one O₂ binds, the shape changes and the next bind more easily (cooperative binding). Loads in the lungs (high pO₂), unloads in tissues (low pO₂).
+
+## Carbon dioxide transport
+- ~85% as **HCO₃⁻** in plasma; some as **carbaminohaemoglobin**; a little dissolved.
+- In red cells, **carbonic anhydrase**: CO₂ + H₂O → H₂CO₃ → H⁺ + HCO₃⁻.
+- HCO₃⁻ diffuses out; **Cl⁻ moves in** (the **chloride shift**).
+- H⁺ binds to haemoglobin → **haemoglobinic acid** → buffers the blood **and** makes Hb release O₂.
+
+## The Bohr shift
+More CO₂ (respiring tissue) → curve moves **right** → lower affinity → **more O₂ released** where it''s needed most.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('b37a7039-7096-5a50-a7a4-e4053a01360f', '53c1819d-1174-5c4a-a222-ea518d8619f5', '8.3', 'The heart', 2, '## Structure
+Right side: deoxygenated blood (vena cava → right atrium → right ventricle → pulmonary artery). Left side: oxygenated (pulmonary vein → left atrium → left ventricle → **aorta**). **Atrioventricular valves** (tricuspid, bicuspid) and **semilunar valves** stop backflow. The septum separates the sides.
+**Left ventricle** wall is thickest: it pumps blood around the whole body.
+
+## Cardiac cycle (~0.8 s)
+1. **Atrial systole**: atria contract → blood into ventricles.
+2. **Ventricular systole**: ventricles contract → pressure closes AV valves, opens semilunar valves → blood into arteries.
+3. **Diastole**: muscle relaxes, semilunar valves close, heart refills.
+Valves open and close because of **pressure differences**. Learn to read the pressure graphs: where the lines cross = a valve opens or closes.
+
+## Control (myogenic)
+1. **SAN** (pacemaker) sends a wave of excitation across the atria → they contract.
+2. Non-conducting tissue stops it reaching the ventricles directly; the **AVN** delays it (~0.1 s) so atria finish emptying.
+3. Through the **Purkyne tissue** in the septum to the **apex**, then upwards → ventricles contract from the bottom up.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('dfb0fc4b-5d82-5238-a9c5-0ad3391dda37', 'd39cc8bd-2222-5a99-a428-f230b9ea1643', '9.1', 'The gas exchange system', 0, '## The airways
+Trachea → bronchi → bronchioles → **alveoli**.
+
+| Tissue | Trachea | Bronchi | Bronchioles | Alveoli |
+|---|---|---|---|---|
+| Cartilage | C-shaped rings | Plates | None | None |
+| Ciliated epithelium | Yes | Yes | Yes (larger ones) | No |
+| Goblet cells | Yes | Yes | Few/none | No |
+| Smooth muscle | Yes | Yes | Yes | No |
+| Elastic fibres | Yes | Yes | Yes | Yes |
+
+**Functions**: cartilage holds airways open · goblet cells make mucus to trap particles · cilia sweep mucus up · smooth muscle controls diameter · elastic fibres stretch and recoil.
+You need to recognise these in photomicrographs.
+
+## Alveoli and gas exchange
+- **Large surface area** (millions of alveoli), **thin** squamous epithelium + capillary wall (short diffusion distance), dense **capillary network**, **ventilation** keeps fresh air coming → steep concentration gradients.
+- O₂ diffuses into the blood; CO₂ diffuses out into the alveolus.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('df65a669-7b8a-5084-a08e-ec1b976b8b82', '264e1aa1-7c10-5f48-ab3f-56c47f2eb1de', '10.1', 'Infectious diseases', 0, '## Four diseases
+| Disease | Pathogen | Transmission | Prevention and control |
+|---|---|---|---|
+| **Cholera** | *Vibrio cholerae* (bacterium) | Water/food contaminated with faeces | Clean water, sewage treatment, hygiene, oral rehydration, vaccine |
+| **Malaria** | *Plasmodium* (protoctist) | **Female Anopheles mosquito** (vector) | Nets, insecticides, draining standing water, antimalarial drugs |
+| **TB** | *Mycobacterium tuberculosis* / *M. bovis* | Airborne droplets; unpasteurised milk | **BCG** vaccine, contact tracing, isolation, long antibiotic courses (DOTS), pasteurisation |
+| **HIV/AIDS** | Human immunodeficiency virus | Sexual fluids, blood (needles, transfusion), mother to baby | Condoms, screening blood, clean needles, antiretroviral drugs |
+
+**Infectious** disease = caused by a pathogen and passed between people.
+You don''t need the malaria life cycle in detail. Know why these diseases are hard to control (e.g. malaria parasite inside red blood cells and liver; TB in poor housing with HIV).') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('7dcb2365-9035-5b92-a2c3-924edf1fad8b', '264e1aa1-7c10-5f48-ab3f-56c47f2eb1de', '10.2', 'Antibiotics', 1, '## How penicillin works
+Bacteria build their **peptidoglycan** cell walls with cross-links. Penicillin **inhibits the enzymes** that make the cross-links, so as bacteria grow, the walls are weak and the cells **burst by osmosis**. Works only on growing bacteria.
+
+## Why not viruses?
+Viruses have no cell wall, no ribosomes and no metabolism of their own, so there is nothing for antibiotics to target.
+
+## Antibiotic resistance
+1. A random **mutation** gives one bacterium resistance (e.g. an enzyme that breaks down penicillin).
+2. Antibiotics kill the others → **selection pressure**.
+3. Resistant bacteria survive and reproduce → the allele becomes common.
+4. Genes on **plasmids** can pass to other bacteria (horizontal transmission).
+
+**Reduce it**: only prescribe when needed, finish the full course, don''t use in animal feed routinely, hygiene in hospitals.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('8dd67466-5841-59b7-a3d3-3d8dc8becd21', '5a6fcd9f-1d96-5c0a-ac72-d6e9b6c967d8', '11.1', 'The immune system', 0, '## Self and non-self
+Every cell has **antigens** (glycoproteins) on its surface. The immune system recognises **non-self** antigens (pathogens, transplants, toxins).
+
+## Phagocytes (non-specific)
+- **Neutrophils**: arrive first, engulf (phagocytosis), digest with lysosome enzymes, die.
+- **Macrophages**: longer-lived; engulf and **present antigens** to lymphocytes.
+
+## Lymphocytes (specific)
+| Cell | Role |
+|---|---|
+| **B lymphocytes** | Clonal selection and expansion → **plasma cells** (secrete antibodies) and **memory B cells** |
+| **T-helper** | Release **cytokines** that stimulate B cells, T-killers and macrophages |
+| **T-killer** | Destroy infected or cancerous body cells |
+| **Memory cells** | Stay in the blood for years |
+
+## Primary vs secondary response
+First exposure: slow, few antibodies (days). Second exposure: memory cells → **faster, larger, longer** response, often before symptoms = **immunity**.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('8868d966-fbfd-5906-a3e1-552c49af8454', '5a6fcd9f-1d96-5c0a-ac72-d6e9b6c967d8', '11.2', 'Antibodies and vaccination', 1, '## Antibody structure
+Y-shaped protein: 2 heavy + 2 light chains held by **disulfide bonds**. **Variable regions** (tips) form two identical **antigen-binding sites**; **constant region** binds to phagocytes; **hinge** gives flexibility. Antibodies agglutinate pathogens, neutralise toxins and mark cells for phagocytes.
+
+## Monoclonal antibodies
+1. Inject a mouse with the antigen → B cells make the antibody.
+2. Fuse B cells with **myeloma** cells → **hybridoma** (divides forever).
+3. Select the hybridoma making the right antibody; clone it.
+Uses: **diagnosis** (pregnancy tests, locating tumours with a label) and **treatment** (carry drugs to cancer cells; block receptors).
+
+## Types of immunity
+| | Natural | Artificial |
+|---|---|---|
+| **Active** (memory cells, long-lasting) | Catching the disease | **Vaccination** |
+| **Passive** (antibodies given, short-lived) | Across placenta, breast milk | Injected antibodies (e.g. antitoxin) |
+
+## Vaccination programmes
+A vaccine contains antigens (dead/weakened pathogen, toxoid, or parts) → memory cells. **Herd immunity**: vaccinating enough people stops the pathogen spreading. Problems: antigenic variation, pathogens hiding inside cells, poor storage, many strains. Smallpox was **eradicated** by a worldwide programme.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('267dc93e-7d0e-51e0-ae54-b22fa034eb6c', 'b490bada-6e0d-5d88-a19e-6f01da3e78f8', '12.1', 'Energy', 0, '## Why organisms need energy
+Active transport, anabolic reactions (making proteins, DNA), movement, nerve impulses, keeping body temperature.
+
+## ATP
+Adenine + ribose + 3 phosphates. **ATP → ADP + Pi** releases energy in small manageable amounts; it''s soluble, moves easily in the cell, and is quickly regenerated.
+Made by:
+- **Substrate-linked phosphorylation** (in glycolysis and Krebs cycle, directly).
+- **Chemiosmosis** (ATP synthase, using a proton gradient): in mitochondria and chloroplasts.
+
+## Respiratory substrates
+| Substrate | Energy (kJ g⁻¹) | RQ |
+|---|---|---|
+| Carbohydrate | ~16 | 1.0 |
+| Lipid | ~39 | ~0.7 |
+| Protein | ~17 | ~0.9 |
+Lipids release most energy because they contain more **hydrogen** → more reduced NAD → more ATP.
+
+**RQ = CO₂ produced ÷ O₂ used**. Measure with a **respirometer** (KOH/soda lime absorbs CO₂; the bead moves as O₂ is used).') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('6427e0da-ef10-565d-a030-4075b7e4c899', 'b490bada-6e0d-5d88-a19e-6f01da3e78f8', '12.2', 'Respiration', 1, '## Stages of aerobic respiration
+| Stage | Where | Main products per glucose |
+|---|---|---|
+| **Glycolysis** | Cytoplasm | Glucose phosphorylated (2 ATP used) → split into 2 triose phosphate → 2 **pyruvate**; net **2 ATP**, **2 reduced NAD** |
+| **Link reaction** | Matrix | Pyruvate → **acetyl CoA** + CO₂ + reduced NAD (×2) |
+| **Krebs cycle** | Matrix | Acetyl (2C) + oxaloacetate (4C) → citrate (6C) → back to 4C; per turn: 2 CO₂, 3 reduced NAD, 1 reduced FAD, 1 ATP |
+| **Oxidative phosphorylation** | Inner membrane (cristae) | Most ATP |
+
+## Oxidative phosphorylation
+1. Reduced NAD and FAD give **electrons** to the **electron transport chain**.
+2. Energy released pumps **H⁺** into the intermembrane space → proton gradient.
+3. H⁺ diffuse back through **ATP synthase** → ADP + Pi → ATP (**chemiosmosis**).
+4. **Oxygen** is the final electron acceptor → water.
+Mitochondria: folded **cristae** (large surface for ETC and ATP synthase).
+
+## Anaerobic respiration
+No O₂ → ETC stops → reduced NAD builds up. NAD is regenerated so glycolysis can continue (2 ATP only):
+- **Mammals**: pyruvate → **lactate** (oxygen debt later).
+- **Yeast/plants**: pyruvate → **ethanol** + CO₂.
+**Rice** in flooded fields: **aerenchyma** (air spaces) carry O₂ to roots; roots tolerate ethanol (more alcohol dehydrogenase).
+
+## Practicals
+Redox indicators **DCPIP** or **methylene blue** (decolourise when reduced) show the rate of respiration in yeast at different temperatures or substrates.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('65c5b480-72e1-533d-a0e5-d39be6d4ad19', '2e07f409-818a-5cde-aa62-66affeb26ad3', '13.1', 'Photosynthesis as an energy transfer process', 0, '## Chloroplast
+Double membrane; **thylakoids** stacked in **grana** (light-dependent reactions: pigments, ETC, ATP synthase); **stroma** (Calvin cycle enzymes, starch grains, lipid droplets, circular DNA, 70S ribosomes).
+
+## Pigments
+Chlorophyll a and b, carotene and xanthophyll arranged in **photosystems** (light-harvesting clusters, with chlorophyll a at the **reaction centre**). Separate them by **chromatography**: **Rf = distance by pigment ÷ distance by solvent**.
+**Absorption spectrum** = light absorbed per wavelength; **action spectrum** = rate of photosynthesis per wavelength (peaks in blue and red).
+
+## Light-dependent reactions (thylakoids)
+**Non-cyclic photophosphorylation** (PSII and PSI):
+1. Light excites electrons in **PSII** → electron transport chain → energy pumps H⁺ → **ATP** by chemiosmosis.
+2. **Photolysis**: H₂O → 2H⁺ + 2e⁻ + ½O₂ replaces PSII''s electrons. O₂ is the by-product.
+3. Light excites electrons in **PSI** → used with H⁺ to reduce **NADP** → **reduced NADP**.
+**Cyclic** (PSI only): electrons return to PSI → **ATP only**, no NADP reduced, no O₂.
+
+## Light-independent reactions: Calvin cycle (stroma)
+1. **Rubisco** fixes CO₂ to **RuBP** (5C) → 2 **GP** (3C).
+2. GP is reduced to **triose phosphate (TP)** using ATP and reduced NADP.
+3. Most TP regenerates RuBP (using ATP); some makes glucose, sucrose, starch, cellulose, amino acids and lipids.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('a06135a0-8685-5aa1-ab16-bff6ae5e10e6', '2e07f409-818a-5cde-aa62-66affeb26ad3', '13.2', 'Investigation of limiting factors', 1, '## Limiting factors
+Rate depends on **light intensity**, **CO₂ concentration** and **temperature**. The factor in shortest supply limits the rate; on a graph, where the line levels off another factor has become limiting.
+Growers use this: greenhouses with extra lighting, paraffin heaters (CO₂ + heat), keeping temperature near the optimum.
+
+## Investigations
+- **Aquatic plants** (e.g. *Elodea*/*Cabomba*): count bubbles or measure O₂ volume (photosynthometer) at different light intensities (lamp distance; light intensity ∝ 1/d²), CO₂ (NaHCO₃) or temperatures. Control the other factors.
+- **DCPIP + chloroplast suspension**: DCPIP is blue and turns colourless when reduced by electrons from the light-dependent reactions (the **Hill reaction**). Faster decolourisation = faster light-dependent reactions. Use a colorimeter for numbers.
+- Leaf discs that float as they photosynthesise.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('383f5531-6ff0-5490-a814-80c345e24816', '6860691a-b59c-57e5-a2bf-74123deab10c', '14.1', 'Homeostasis in mammals', 0, '## Homeostasis
+Keeping the internal environment (temperature, blood glucose, water potential, pH) within narrow limits. **Negative feedback**: receptor detects a change → coordinator → effector reverses it.
+
+## Excretion and the kidney
+- Excess amino acids are **deaminated** in the liver → ammonia → **urea**. Urea and CO₂ are the main excretory products.
+- Kidney: cortex, medulla, pelvis, ureter. **Nephron**: Bowman''s capsule, glomerulus, proximal convoluted tubule (PCT), loop of Henle, distal convoluted tubule (DCT), collecting duct.
+
+## Making urine
+1. **Ultrafiltration** (glomerulus): afferent arteriole wider than efferent → high pressure; filtrate passes capillary endothelium pores, **basement membrane** (the filter) and **podocytes**. Proteins and cells stay in the blood.
+2. **Selective reabsorption** (PCT): **all glucose and amino acids** (co-transport with Na⁺), most water and ions. Cells have **microvilli** and many **mitochondria**.
+3. Loop of Henle makes the medulla''s water potential very low so water can be reabsorbed from the collecting duct.
+
+## Osmoregulation (ADH)
+Low blood water potential detected by **osmoreceptors** in the hypothalamus → posterior pituitary releases **ADH** → collecting duct cells insert **aquaporins** → more water reabsorbed → small volume of concentrated urine.
+
+## Blood glucose
+| High glucose | Low glucose |
+|---|---|
+| β cells release **insulin** | α cells release **glucagon** |
+| More GLUT4 transporters → uptake into muscle/liver; **glycogenesis**; respiration | **Glycogenolysis**, **gluconeogenesis** |
+**Glucagon** binds a receptor → G protein → adenylyl cyclase → **cAMP** (second messenger) → protein kinase **cascade** → amplified response.
+**Test strips** and **biosensors** use glucose oxidase to measure glucose in urine/blood.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('e7332056-e706-5fe8-a6d7-7b39ee8baab2', '6860691a-b59c-57e5-a2bf-74123deab10c', '14.2', 'Homeostasis in plants', 1, '## Stomata
+Open when **guard cells** take in water and become turgid; close when they lose it. Usually open by day (light) and close at night: a balance between taking in CO₂ and losing water.
+
+## Opening
+K⁺ ions pumped into guard cells (driven by a proton pump using ATP) → lower water potential → water enters → turgid → pore opens (thicker inner wall makes them bend).
+
+## Abscisic acid (ABA): closing in drought
+1. Water stress → ABA made.
+2. ABA binds guard cell receptors → **Ca²⁺** enters (second messenger).
+3. Ion channels open → K⁺ and other ions leave → water potential rises → water leaves → guard cells flaccid → **stomata close** → less water lost.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('cd562a40-9fd1-509b-a195-3cbc8e1ed638', 'f9e7b036-3ee8-594d-a5c4-67818b0f9b41', '15.1', 'Control and coordination in mammals', 0, '## Nervous vs endocrine
+| Nervous | Endocrine |
+|---|---|
+| Electrical impulses along neurones | Hormones in the blood |
+| Fast, short-lived, localised | Slower, longer-lasting, widespread |
+
+## Neurones
+**Sensory**, **relay** (intermediate) and **motor** neurones. A **reflex arc**: receptor → sensory → relay → motor → effector. **Myelin sheath** (Schwann cells) with **nodes of Ranvier**.
+
+## Resting and action potentials
+- **Resting potential** (−70 mV): Na⁺/K⁺ pump (3 Na⁺ out, 2 K⁺ in); more K⁺ channels open, so K⁺ leaks out.
+- **Depolarisation**: stimulus reaches **threshold** → voltage-gated **Na⁺** channels open → Na⁺ rushes in → +30 mV.
+- **Repolarisation**: Na⁺ channels close, **K⁺** channels open → K⁺ out.
+- **Hyperpolarisation** then back to resting. **Refractory period**: no new action potential → impulses travel one way and are separate.
+- **All-or-nothing**: stronger stimuli = **more frequent** impulses, not bigger ones.
+- **Saltatory conduction**: impulses jump node to node → much faster. Larger diameter is also faster.
+
+## Cholinergic synapse
+1. Action potential arrives → voltage-gated **Ca²⁺** channels open → Ca²⁺ in.
+2. Vesicles release **acetylcholine (ACh)** by exocytosis.
+3. ACh diffuses across the cleft, binds receptors → Na⁺ channels open → postsynaptic depolarisation.
+4. **Acetylcholinesterase** breaks ACh down; products recycled.
+Synapses make transmission one-way and allow integration (summation).
+
+## Muscle
+**Neuromuscular junction** works like a synapse → action potential spreads along the sarcolemma and T-tubules → **Ca²⁺ released** from the sarcoplasmic reticulum → binds troponin → tropomyosin moves → **myosin heads bind actin**, pivot, pull (power stroke), ATP detaches them → **sarcomere shortens** (sliding filament model).') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('4593e5c9-c24e-57ea-ac2b-aae6acc84ab8', 'f9e7b036-3ee8-594d-a5c4-67818b0f9b41', '15.2', 'Control and coordination in plants', 1, '## Fast plant responses: Venus fly trap
+Prey touches **sensitive hairs** twice → action potentials (electrical signals) → H⁺ pumped and water moves → the lobes change shape rapidly and snap shut. Digestive enzymes then break down the prey.
+
+## Auxin and elongation
+**Auxin (IAA)** is made in shoot tips → stimulates **proton pumps** → H⁺ into the cell wall → low pH activates **expansins** → loosen the wall → the cell takes in water and **elongates** (the **acid growth** hypothesis).
+
+## Gibberellin and germination (barley)
+1. Seed absorbs water → embryo releases **gibberellin**.
+2. Gibberellin causes **DELLA proteins** to be broken down, so transcription factors are free.
+3. The **aleurone layer** makes **amylase** → starch in the endosperm → maltose → glucose → energy for the growing embryo.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('fdb130b5-d307-5801-a2da-cc2165dda88b', 'a69ef518-fa08-5908-a514-cdcb20a75128', '16.1', 'Passage of information from parent to offspring', 0, '## Why meiosis
+Halves the chromosome number (**diploid → haploid**) for gametes, so fertilisation restores it, and produces **genetic variation**.
+
+## Stages (two divisions)
+- **Meiosis I**: homologous chromosomes pair up (bivalents) → **crossing over** at **chiasmata** (prophase I) → pairs line up on the equator (metaphase I) → **homologous chromosomes** separate (anaphase I).
+- **Meiosis II**: like mitosis: **sister chromatids** separate → **4 haploid**, genetically different cells.
+
+## Sources of variation
+1. **Crossing over** (new allele combinations on a chromosome).
+2. **Independent assortment** of homologous pairs at metaphase I (and of chromatids at metaphase II).
+3. **Random fertilisation** of gametes.
+Plus mutation.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('e7f63b8b-3ae6-5102-a86b-62aa29dcc868', 'a69ef518-fa08-5908-a514-cdcb20a75128', '16.2', 'The roles of genes in determining the phenotype', 1, '## Key terms
+Gene, **allele**, locus, **dominant**, **recessive**, **codominant**, homozygous, heterozygous, genotype, phenotype, F1, F2, **test cross**.
+
+## Types of cross
+| Type | Example | Watch for |
+|---|---|---|
+| Monohybrid | Tall × dwarf (Le/le, gibberellin) | 3 : 1 |
+| Codominance | Sickle cell (HBB): Hᴬ Hᴬ, Hᴬ Hˢ, Hˢ Hˢ | 1 : 2 : 1 |
+| Multiple alleles | ABO blood groups | Iᴬ and Iᴮ codominant, i recessive |
+| Sex linkage | Haemophilia (F8 on X) | Write Xᴴ Xʰ; males hemizygous |
+| Dihybrid | Two genes | 9 : 3 : 3 : 1 if unlinked |
+| **Autosomal linkage** | Genes on the same chromosome | Mostly parental types; recombinants from crossing over |
+| **Epistasis** | One gene masks another | Ratios like 9 : 3 : 4 or 12 : 3 : 1 |
+
+Named genes: **TYR** (albinism, tyrosinase), **HBB** (sickle cell), **F8** (haemophilia), **HTT** (Huntington''s, dominant), **Le/le** (gibberellin, stem height).
+
+## Chi-squared (χ²)
+χ² = Σ (O − E)² ÷ E; degrees of freedom = number of classes − 1. If χ² < critical value at **p = 0.05**, the difference is due to chance (accept the null hypothesis).') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('46df9701-755f-5645-af69-8a4cb8ef25a1', 'a69ef518-fa08-5908-a514-cdcb20a75128', '16.3', 'Gene control', 2, '## Gene control in prokaryotes: the lac operon
+**Structural genes** code for enzymes (lacZ = β-galactosidase, lacY = permease); a **regulatory gene** codes for the **repressor**.
+- **No lactose**: repressor binds the **operator** → RNA polymerase can''t transcribe.
+- **Lactose present**: lactose binds the repressor → changes its shape → it leaves the operator → **transcription** → enzymes made.
+An inducible system: enzymes only when needed.
+
+## Eukaryotes
+**Transcription factors** bind to DNA near genes (promoters) to switch transcription on or off.
+**Gibberellin**: breaks down **DELLA proteins**, which normally block a transcription factor → growth genes (e.g. for stem elongation, amylase in germination) expressed.
+
+Structural vs regulatory genes; repressible vs inducible enzymes.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('faa71a4e-9527-5a31-ab29-d19dac5bc75c', 'c9a8ed44-ddc5-5bca-a81e-62f63ab38b1a', '17.1', 'Variation', 0, '## Variation
+| Continuous | Discontinuous |
+|---|---|
+| Any value in a range (height, mass) | Distinct categories (blood group) |
+| Many genes (polygenic) + environment | One or a few genes, little environmental effect |
+| Histogram, normal distribution | Bar chart |
+
+## The t-test
+Compares the **means** of two samples (e.g. leaf length in sun vs shade).
+Null hypothesis: no significant difference. Degrees of freedom = n₁ + n₂ − 2. If t > critical value at **p = 0.05** → significant difference.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('f8ad57dc-917e-551c-a4dc-48df4b458303', 'c9a8ed44-ddc5-5bca-a81e-62f63ab38b1a', '17.2', 'Natural and artificial selection', 1, '## Natural selection
+Overproduction → variation (mutation, meiosis) → **selection pressure** (predation, disease, competition) → individuals with advantageous alleles survive and reproduce → allele frequency changes.
+
+| Type | Favours | Example |
+|---|---|---|
+| **Stabilising** | The average | Human birth mass |
+| **Directional** | One extreme | Antibiotic resistance |
+| **Disruptive** | Both extremes | Two beak sizes for two food types |
+
+## Chance effects
+- **Genetic drift**: random changes in small populations.
+- **Founder effect**: a few individuals start a new population with only some alleles.
+- **Bottleneck**: a population crashes, losing variation.
+
+## Hardy–Weinberg
+p + q = 1; **p² + 2pq + q² = 1** (p = dominant allele, q = recessive; q² = homozygous recessive frequency). Assumes a large population, random mating, no selection, migration or mutation.
+
+## Artificial selection
+Humans choose parents with the desired traits over many generations:
+- Disease-resistant varieties of **wheat and rice**.
+- **Inbreeding and hybridisation** in **maize** (hybrid vigour: uniform, high-yield F1).
+- **Dairy cattle** for high milk yield (bulls judged by their daughters'' yields).') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('f32721fc-bb4b-57e4-a030-a764310788d1', 'c9a8ed44-ddc5-5bca-a81e-62f63ab38b1a', '17.3', 'Evolution', 2, '## Evidence from DNA
+Species that are more closely related have more similar **DNA** (and protein) sequences. Mutations accumulate at a fairly steady rate → the number of differences estimates how long ago two species diverged.
+
+## Speciation
+A **species** = organisms that can interbreed to produce fertile offspring. New species form when populations become **reproductively isolated**:
+- **Allopatric**: geographical barrier (river, mountain, sea) → different selection pressures and drift → can no longer interbreed.
+- **Sympatric**: same area: **polyploidy** (common in plants), behavioural or ecological isolation (different flowering times, mating behaviour).') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('e44481b2-8ef3-5621-a27e-9fdbcc13e572', '6c1d3f06-274f-5abf-ac9c-e5fe2577fdd9', '18.1', 'Classification', 0, '## Classification
+- **Species**: interbreed to produce fertile offspring (biological concept); also morphological and ecological species concepts.
+- **Taxonomic hierarchy**: domain, kingdom, phylum, class, order, family, genus, species. Binomial names: *Homo sapiens*.
+
+## Three domains
+| | Bacteria | Archaea | Eukarya |
+|---|---|---|---|
+| Cell type | Prokaryotic | Prokaryotic | Eukaryotic |
+| Cell wall | Peptidoglycan | No peptidoglycan | Varies |
+| Membrane lipids | Ester-linked | **Ether-linked**, branched | Ester-linked |
+| Ribosomes | 70S | 70S (different proteins) | 80S |
+
+**Eukarya kingdoms**: Protoctista, Fungi, Plantae, Animalia. Know their key features.
+
+## Viruses
+Not in the three domains (not cells). Classified by **nucleic acid** type (DNA or RNA) and whether it is single- or double-stranded.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('953d7d61-5191-505a-a515-9139e4baebef', '6c1d3f06-274f-5abf-ac9c-e5fe2577fdd9', '18.2', 'Biodiversity', 1, '## Key terms
+**Ecosystem**, **niche**, **biodiversity** at three levels: ecosystems/habitats, **species** (richness + evenness), **genetic** diversity.
+
+## Sampling
+- **Random sampling** with **quadrats** (frame, point): species frequency, density, % cover (or ACFOR scale).
+- **Transects** (line, belt) to show change across a gradient.
+- **Mark–release–recapture** for mobile animals: **Lincoln index** N = (n₁ × n₂) ÷ m₂. Assumes marks don''t affect survival or wear off, a closed population and time to mix.
+
+## Statistics
+- **Simpson''s index**: D = 1 − Σ(n/N)². Near 1 = high diversity; near 0 = low.
+- **Correlation**: Pearson''s r (normal data, linear) or **Spearman''s rₛ** (ranked/not normal). Values from −1 to +1. Correlation is not causation.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('522b5de5-0c94-5aee-ad85-54c5fd256154', '6c1d3f06-274f-5abf-ac9c-e5fe2577fdd9', '18.3', 'Conservation', 2, '## Why species become endangered
+Habitat loss, climate change, overhunting/overfishing, pollution, **invasive alien species** (outcompete, prey on, or bring disease to native species).
+
+## Protecting them
+- **National parks / marine parks**: protect whole habitats.
+- **Zoos**: captive breeding, education, research, reintroduction.
+- **Frozen zoos**: store sperm, eggs, embryos.
+- **Assisted reproduction**: **IVF**, **embryo transfer**, **surrogacy** (a related species can carry the embryo).
+- **Botanic gardens and seed banks**: store seeds (dried, cold), test germination regularly.
+- **Culling or controlling** invasive species.
+
+## International organisations
+- **IUCN**: Red List of threatened species.
+- **CITES**: controls international **trade** in endangered species and their products.
+
+Restoring degraded habitats (e.g. replanting mangroves) also counts.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('afaeec97-5263-5c03-a4bc-1e24d095f3d9', '6f692df2-25d7-5bb1-a6a2-a0426c580949', '19.1', 'Principles of genetic technology', 0, '## Recombinant DNA: the toolkit
+| Tool | Job |
+|---|---|
+| **Restriction enzymes** | Cut DNA at specific sequences, leaving **sticky ends** |
+| **DNA ligase** | Joins sticky ends (phosphodiester bonds) |
+| **Plasmids** | Vectors that carry the gene into bacteria |
+| **Reverse transcriptase** | mRNA → **cDNA** (no introns) |
+| **Promoter** | Must be added so the gene is transcribed in the host |
+| **Marker genes** (fluorescence, e.g. GFP) | Show which cells took up the gene |
+
+**Gene editing** (e.g. CRISPR–Cas9) changes a specific sequence in a genome.
+
+## PCR (copies DNA)
+1. **95 °C**: strands separate (denature).
+2. **~55 °C**: **primers** anneal.
+3. **72 °C**: **Taq polymerase** extends new strands.
+Each cycle doubles the DNA.
+
+## Gel electrophoresis
+DNA (negative) moves to the **positive** electrode; **smaller fragments move further**. Used in genetic fingerprinting and checking PCR products.
+
+## Microarrays and databases
+**Microarrays** detect which genes are present or **expressed** in a sample (thousands at once). **Bioinformatics databases** store and compare sequences.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('7887c0ba-cb75-5552-a3b5-156aed8b0048', '6f692df2-25d7-5bb1-a6a2-a0426c580949', '19.2', 'Genetic technology applied to medicine', 1, '## Making human proteins
+GM organisms make **insulin**, **factor VIII** (haemophilia) and **adenosine deaminase (ADA)**: pure, identical to human, large quantities, fewer ethical/allergy problems.
+
+## Genetic screening
+Testing for alleles: **BRCA1/BRCA2** (breast cancer risk), **Huntington''s**, **cystic fibrosis**. Helps decisions (preventive treatment, embryo screening in IVF), but raises ethical issues: anxiety, insurance, choosing embryos, what to tell relatives.
+
+## Gene therapy
+Inserting a working allele into cells using a **vector** (viruses, liposomes):
+- **SCID**: ADA gene into white blood cells.
+- **Inherited eye diseases**: gene delivered into retinal cells.
+Problems: temporary effects, immune reactions to vectors, the gene inserting in the wrong place.
+Somatic cells only (germ-line therapy is not allowed in humans).
+
+## Ethics
+Who decides? Safety, consent, cost, access, "designer babies".') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
+insert into parts (id, chapter_id, number, title, sort, body) values ('dbe94688-ad74-5ff4-a647-31e96c33a426', '6f692df2-25d7-5bb1-a6a2-a0426c580949', '19.3', 'Genetically modified organisms in agriculture', 2, '## GM crops and animals
+| Organism | Modification | Benefit |
+|---|---|---|
+| **GM salmon** | Growth hormone gene + promoter | Grows to market size faster |
+| **Herbicide-resistant soybean** | Survives glyphosate | Spray weeds without harming the crop |
+| **Insect-resistant (Bt) cotton** | Makes Bt toxin | Fewer insecticide sprays, higher yields |
+
+## Arguments
+**For**: higher yields, less pesticide, food security, less land needed.
+**Against**: gene flow to wild relatives ("superweeds"), resistant pests, harm to non-target species, reduced biodiversity, seed costs and dependence on companies, GM salmon escaping. Social and ethical concerns about food labelling and choice.') on conflict (id) do update set body = coalesce(parts.body, excluded.body);
 insert into parts (id, chapter_id, number, title, sort, body) values ('6eeb5485-c44c-5520-a69b-8f090c48c56c', 'bf2dec0a-598c-504b-a2e6-06723b57cfe9', '1.1', 'Files, saving and OneDrive', 0, '## Files and versions
 - **Excel** files: `.xlsx` (normal), `.xlsm` (with macros), `.csv` (plain data, no formatting, one sheet only).
 - **Word** files: `.docx`; export to **PDF** when sending something that must not change (File > Save As > PDF).

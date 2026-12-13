@@ -4,6 +4,20 @@ Every push to the site, newest first. Written automatically by `scripts/dev/ship
 Lines starting "run in Supabase" are SQL updates to paste in the Supabase SQL Editor.
 
 <!-- entries -->
+## 2026-12-13 23:19 · AS & A Level Biology 9700: 19 chapters, full notes, 152 questions; per-course SQL files
+- 38 files changed, 14331 insertions(+), 11 deletions(-)
+  - run in Supabase: `supabase/updates/2026-12-13-biology-as-a-level/part-1-of-11.sql`
+  - run in Supabase: `supabase/updates/2026-12-13-biology-as-a-level/part-10-of-11.sql`
+  - run in Supabase: `supabase/updates/2026-12-13-biology-as-a-level/part-11-of-11.sql`
+  - run in Supabase: `supabase/updates/2026-12-13-biology-as-a-level/part-2-of-11.sql`
+  - run in Supabase: `supabase/updates/2026-12-13-biology-as-a-level/part-3-of-11.sql`
+  - run in Supabase: `supabase/updates/2026-12-13-biology-as-a-level/part-4-of-11.sql`
+  - run in Supabase: `supabase/updates/2026-12-13-biology-as-a-level/part-5-of-11.sql`
+  - run in Supabase: `supabase/updates/2026-12-13-biology-as-a-level/part-6-of-11.sql`
+  - run in Supabase: `supabase/updates/2026-12-13-biology-as-a-level/part-7-of-11.sql`
+  - run in Supabase: `supabase/updates/2026-12-13-biology-as-a-level/part-8-of-11.sql`
+  - run in Supabase: `supabase/updates/2026-12-13-biology-as-a-level/part-9-of-11.sql`
+
 ## 2026-12-10 17:27 · Microsoft Office course (Excel then Word): 17 chapters, notes only; update.mjs drops begin/commit when splitting
 - 13 files changed, 3554 insertions(+), 8 deletions(-)
   - run in Supabase: `supabase/updates/2026-12-10-microsoft-office-course/part-1-of-3.sql`
