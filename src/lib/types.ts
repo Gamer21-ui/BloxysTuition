@@ -37,6 +37,8 @@ export interface Profile {
   name_style: string | null;
   frame: string | null;
   streak_freezes: number;
+  game_roblox_id?: number | null;
+  game_linked_at?: string | null;
   created_at: string;
 }
 

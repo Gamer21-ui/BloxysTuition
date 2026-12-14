@@ -45,6 +45,7 @@ In your Discord server:
 | `DISCORD_WEBHOOK_URL` | `#bot-feed` webhook |
 | `DISCORD_ANNOUNCE_WEBHOOK_URL` | `#announcements` webhook (optional) |
 | `NEXT_PUBLIC_DISCORD_INVITE` | your invite link |
+| `ROBLOX_GAME_KEY` | long random text (32+ characters) shared with the Roblox game's server scripts; see docs/ROBLOX-GAME.md (optional until the game exists) |
 
 3. **Deploy**. When it finishes you get a URL like `https://bloxys-tuition.vercel.app`.
 4. Set `NEXT_PUBLIC_SITE_URL` to that URL (Settings → Environment Variables), then **Deployments → ⋯ → Redeploy**.

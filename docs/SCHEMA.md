@@ -23,7 +23,7 @@ Source of truth: `supabase/migrations/`. 0001 = tables, 0002 = game logic functi
 | `questions` | Prompt + options (no answer!) |
 | `question_keys` | The correct option index. Tutor-only. |
 | `quiz_attempts` | One per play: questions served, answers, score, time, XP, flagged |
-| `review_items` | Mistakes deck: a question a student got wrong, its box (0/1/2) and when it's next due |
+| `review_items` | Mistakes deck: a question a student got wrong (quiz, exam, battle or Roblox game), its box (0/1/2) and when it's next due |
 
 ## Game
 
@@ -33,6 +33,8 @@ Source of truth: `supabase/migrations/`. 0001 = tables, 0002 = game logic functi
 | `achievements` / `user_achievements` | Badge definitions (criteria JSON) and who earned them |
 | `challenges` / `challenge_progress` | Daily/weekly/once quests and per-period progress |
 | `battles`, `battle_players`, `battle_rounds`, `battle_answers` | Live quiz battles |
+| `game_answers`, `game_matches` | Roblox game: every answer (checked on the website) and one reward row per student per match |
+| `game_link_codes` | 10-minute codes that link a Roblox account (`profiles.game_roblox_id`); server-only |
 | `friendships` | Friend requests (pending/accepted) between two students |
 | `parties` / `party_members` / `party_invites` | Up to 4 friends; when the leader creates or joins a battle, members are added to it |
 | `chat_messages` | Chat, including battle requests (`kind = 'battle'` with code, mode, level) |

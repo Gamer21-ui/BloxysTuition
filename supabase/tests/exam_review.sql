@@ -14,8 +14,10 @@ select jsonb_object_agg(k.question_id::text, (k.correct + 1) % 4) as wrong from 
 update quiz_attempts set started_at = now() - interval '20 minutes' where id = :'ex';
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+-- (battle mistakes from the smoke test are already in the deck; count only what this exam adds)
+select count(*) as deck_before from review_items \gset
 select submit_quiz(:'ex', :'wrong'::jsonb) - 'results' as exam_result;
-select count(*) as deck_size_should_be_40 from review_items;
+select count(*) - :deck_before as deck_size_should_be_40 from review_items;
 do $$ begin perform start_quiz((select id from quizzes where kind='review' and course_id=(select id from courses where slug='o-accounting'))); raise exception 'review started too early!'; exception when others then if sqlerrm like '%nothing to review%' then raise notice 'ok: nothing due yet'; else raise; end if; end $$;
 
 -- a day later: review 10 items, all right
@@ -45,7 +47,7 @@ do $$ declare i int; a uuid; ans jsonb; begin
     raise notice 'round % mastered: %', i, submit_quiz(a, ans)->'review_mastered';
   end loop;
 end $$;
-select count(*) as deck_after_mastery_should_be_30 from review_items;
+select count(*) - :deck_before as deck_after_mastery_should_be_30 from review_items;
 -- students can only see their own deck
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);

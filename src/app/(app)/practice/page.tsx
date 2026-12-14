@@ -69,7 +69,7 @@ export default async function Practice({ searchParams }: { searchParams: Promise
       {!cs.length && <LevelEmpty level={level} />}
       {cs.length > 0 && <>
       <SectionTitle>🔁 Fix my mistakes {dueTotal > 0 && <span className="chip ml-2 bg-warn text-white">{dueTotal} due</span>}</SectionTitle>
-      <p className="-mt-1 mb-3 text-sm text-muted">Every question you get wrong comes back the next day. Get it right and it returns after 3 days, then 7. Right three times in a row and it&apos;s mastered.</p>
+      <p className="-mt-1 mb-3 text-sm text-muted">Every question you get wrong comes back the next day. Get it right and it returns after 3 days, then 7. Right three times in a row and it&apos;s mastered. Battle mistakes land here too: <Link href="/mistakes" className="font-bold underline">see them all by chapter</Link>, with the right answers.</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {cs.map((c) => {
           const mine = items.filter((d) => d.course_id === c.id);

@@ -636,6 +636,7 @@ export function Arena({ battleId, code, mode, courseTitle, meId }: { battleId: s
             <p className="mt-1 text-muted">{teamScore(1)} – {teamScore(2)} · {style === "race" ? "Race XP: win 60, draw 35, lose 20 (5 rewarded races a day)" : style === "duel"
               ? "Duel XP: 15 per correct answer, winner doubled + 50 bonus (5 rewarded duels a day, 3 per opponent)"
               : "XP added to your profile (5 rewarded battles a day)"}</p>
+            {amPlayer && <p className="mt-2 text-sm"><Link href="/mistakes" className="font-bold text-accent underline">Review your mistakes</Link> with the right answers and the theory.</p>}
             <div className="mt-4 flex justify-center gap-3">
               <button className="btn btn-primary" onClick={rematch}>New lobby</button>
               <Link className="btn btn-ghost" href="/battles">Back</Link>

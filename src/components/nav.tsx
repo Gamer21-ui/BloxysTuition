@@ -34,7 +34,7 @@ export const studentItems = (special?: boolean) => (special ? STUDENT.flatMap((i
 /** New (default) menu: five hubs. Each hub "owns" the pages listed in `also`, so it lights up there too. */
 export const HUBS: Item[] = [
   { href: "/dashboard", label: "Home", icon: House },
-  { href: "/courses", label: "Courses", icon: BookOpen, also: ["/practice", "/quiz", "/viz", "/live"] },
+  { href: "/courses", label: "Courses", icon: BookOpen, also: ["/practice", "/mistakes", "/quiz", "/viz", "/live"] },
   { href: "/homework", label: "Homework", icon: NotebookPen },
   { href: "/play", label: "Play", icon: Gamepad2, also: ["/battles", "/arcade", "/challenges", "/shop", "/black-market"] },
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy },

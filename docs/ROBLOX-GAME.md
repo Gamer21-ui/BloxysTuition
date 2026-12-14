@@ -1,6 +1,6 @@
 # Roblox game: design notes
 
-Status: **design agreed with Fun on 2026-12-14, nothing built yet.** Items marked (proposal) still need Fun's OK.
+Status: **design agreed with Fun on 2026-12-14. Step 1 (website) built; the Roblox side starts at step 2.** Items marked (proposal) still need Fun's OK.
 
 The game is one hub where students build their own **tycoon** (a school) and leave it to **fight** in arenas and
 minigames. Fights and correct answers earn coins and XP that go back to the website, and the student's website level,
@@ -88,3 +88,19 @@ Built in steps, each previewed and pushed only after Fun says so:
 Tooling: Fun uses Roblox Studio. The game code will be a [Rojo](https://rojo.space) project in `roblox/`, so all
 scripts sync into Studio in one go instead of pasting each one; a setup guide comes with step 2. Maps, models and
 weapons are built in Studio.
+
+## 8. Game API (built in step 1)
+
+The Roblox **server** calls `POST https://<site>/api/game` with header `x-game-key: <ROBLOX_GAME_KEY>` and a JSON body.
+`roblox_id` is always `Player.UserId` read on the server. Never accept it, or answers' correctness, from a client.
+
+| `action` | Body | Returns |
+|---|---|---|
+| `profile` | `roblox_id` | `{linked:false}` or `{linked:true, name, tier, subjects, xp, level, prestige, xp_boost, coins, streak, title, name_style, frame, today:{xp_used, coins_used, xp_cap, coin_cap}}` |
+| `link` | `roblox_id, code` | `{ok:false, error}` or `{ok:true, ...profile}`. 5 tries a minute per player |
+| `questions` | `roblox_id, count` (1-20) | `[{id, prompt, options[], correct, course, chapter, number}]`: from the student's subjects and level (any course if unlinked). `correct` stays on the server |
+| `result` | `roblox_id, match_id, mode, won, answers:[{question_id, choice, ms}]` | `{linked, right, wrong, xp, coins, leveled_up, capped, today}`. Each `match_id` pays once per student |
+
+Rewards (in `game_record`, supabase/migrations/0036): 5 XP per right answer win or lose, +20 XP and 25 coins for a win
+(5 coins for a loss), times the prestige boost, cut to the tutor's daily cap (default 400 XP / 300 coins; Tutor HQ card).
+Game XP does not keep the study streak alive. Wrong answers appear on /mistakes and in the Fix my mistakes deck.

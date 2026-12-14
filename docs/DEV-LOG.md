@@ -4,6 +4,11 @@ Every push to the site, newest first. Written automatically by `scripts/dev/ship
 Lines starting "run in Supabase" are SQL updates to paste in the Supabase SQL Editor.
 
 <!-- entries -->
+## 2026-12-15 00:06 · Roblox game step 1: My mistakes page (all battles, by chapter), verified game link codes, game API with daily caps; battle mistakes join the Fix my mistakes deck
+- 22 files changed, 1491 insertions(+), 9 deletions(-)
+  - run in Supabase: `supabase/updates/2026-12-14-roblox-game-link/part-1-of-2.sql`
+  - run in Supabase: `supabase/updates/2026-12-14-roblox-game-link/part-2-of-2.sql`
+
 ## 2026-12-14 15:47 · Mobile/tablet scaling: header no longer wider than small phones; clip stray horizontal overflow; 16px form fields on touch screens
 - 2 files changed, 12 insertions(+), 5 deletions(-)
 

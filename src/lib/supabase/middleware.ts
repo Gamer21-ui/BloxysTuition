@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/", "/login", "/auth", "/offline", "/pending", "/api/keepalive"];
+// /api/game is called by the Roblox game server and checks its own secret key (ROBLOX_GAME_KEY)
+const PUBLIC_PATHS = ["/", "/login", "/auth", "/offline", "/pending", "/api/keepalive", "/api/game"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });

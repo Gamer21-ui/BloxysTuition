@@ -5,6 +5,7 @@ import { Avatar } from "@/components/avatar";
 import { NameTag } from "@/components/name-tag";
 import { HubTile } from "@/components/hub-tile";
 import { levelProgress, rankName } from "@/lib/xp";
+import { GameLink } from "./game-link";
 
 export const metadata: Metadata = { title: "Me" };
 
@@ -29,12 +30,14 @@ export default async function Me() {
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <HubTile href="/profile" emoji="⚙️" title="Profile" text="Avatar, theme, name, prestige" />
+        <HubTile href="/mistakes" emoji="📕" title="My mistakes" text="Every battle question you got wrong, by chapter" />
         <HubTile href="/achievements" emoji="🏅" title="Achievements" text="Badges, titles and what's next" />
         <HubTile href="/friends" emoji="👥" title="Friends" text="Friends, requests and party invites" badge={(fr || 0) + (inv || 0)} />
         <HubTile href="/chat" emoji="💬" title="Chat" text="Talk with your class" />
         <HubTile href="/notifications" emoji="🔔" title="Notifications" text="Everything you've been sent" badge={unread || 0} />
         {(me.role === "tutor" || me.special) && <HubTile href="/special" emoji="🌟" title="Special Training" text="Your exclusive exam guides and programming ladder" accent />}
       </div>
+      <GameLink linkedAt={me.game_roblox_id ? me.game_linked_at ?? null : null} />
       <form action="/auth/signout" method="post" className="mt-6 text-center"><button className="btn btn-ghost">Sign out</button></form>
     </div>
   );
