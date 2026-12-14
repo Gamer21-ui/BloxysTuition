@@ -35,6 +35,10 @@ Source of truth: `supabase/migrations/`. 0001 = tables, 0002 = game logic functi
 | `battles`, `battle_players`, `battle_rounds`, `battle_answers` | Live quiz battles |
 | `game_answers`, `game_matches` | Roblox game: every answer (checked on the website) and one reward row per student per match |
 | `game_link_codes` | 10-minute codes that link a Roblox account (`profiles.game_roblox_id`); server-only |
+| `token_ledger` | Study tokens (0037): one row per change, balance = sum of `amount`. `request_id` is unique per student so nothing pays twice; append-only (fix mistakes with a correcting row). Paid by triggers on quiz_attempts, submissions, attendance and battles, plus the streak day in `award_xp` |
+| `economy_rules` | Every token/coin number (rates, caps, Scholar threshold) as key + value; change a value to retune without code |
+| `study_days` | One row per day a student really studied (Streak Freeze days never get one); Scholar status counts these |
+| `comebacks` | When a student used a comeback (restarts their Scholar window, gives the title The Comeback Kid) |
 | `friendships` | Friend requests (pending/accepted) between two students |
 | `parties` / `party_members` / `party_invites` | Up to 4 friends; when the leader creates or joins a battle, members are added to it |
 | `chat_messages` | Chat, including battle requests (`kind = 'battle'` with code, mode, level) |
@@ -60,8 +64,11 @@ Source of truth: `supabase/migrations/`. 0001 = tables, 0002 = game logic functi
 | `post_chat(body, battle_code?)`, `delete_chat(id)` | student / tutor | Chat (rate-limited; tutor can delete anything) |
 | `buy_item(item)`, `equip_item(kind, code)` | student | Spend coins (checks level and balance) and equip/take off cosmetics |
 | `tutor_award`, `mark_attendance`, `grade_submission` | tutor | Award XP through the same ledger |
+| `my_tokens()`, `convert_tokens(tokens, request_id)` | student | Token balance, today's caps, weekly coin room; convert tokens to coins (steps of 2, 2.5 coins each, inside the weekly coin cap) |
+| `my_scholar()`, `use_comeback()` | student | Scholar status over the last 30 days; use a comeback (once per 30 days) |
+| `tutor_grant_tokens`, `tutor_remove_tokens`, `token_overview()` | tutor | Give or take tokens with a reason the student sees; every student's tokens and Scholar status (also works in the SQL editor) |
 
-Internal (not callable from the browser): `award_xp`, `bump_challenge`, `check_achievements`, `notify`, `battle_reveal`, `battle_finish`.
+Internal (not callable from the browser): `award_xp` (also applies the weekly coin cap and pays the streak token), `bump_challenge`, `check_achievements`, `notify`, `battle_reveal`, `battle_finish`, `token_earn`, `token_balance`, `scholar_status`, `econ`.
 
 ## Storage buckets (all private)
 
