@@ -4,6 +4,9 @@ Every push to the site, newest first. Written automatically by `scripts/dev/ship
 Lines starting "run in Supabase" are SQL updates to paste in the Supabase SQL Editor.
 
 <!-- entries -->
+## 2026-12-14 15:47 · Mobile/tablet scaling: header no longer wider than small phones; clip stray horizontal overflow; 16px form fields on touch screens
+- 2 files changed, 12 insertions(+), 5 deletions(-)
+
 ## 2026-12-13 23:19 · AS & A Level Biology 9700: 19 chapters, full notes, 152 questions; per-course SQL files
 - 38 files changed, 14331 insertions(+), 11 deletions(-)
   - run in Supabase: `supabase/updates/2026-12-13-biology-as-a-level/part-1-of-11.sql`

@@ -111,6 +111,13 @@
 
 /* ============================================================ base */
 html { -webkit-text-size-adjust: 100%; }
+/* nothing may widen the page past the screen: a phone would zoom the whole site out to fit it.
+   clip (not hidden) so the sticky header keeps working; wide tables/code scroll inside their own boxes */
+html, body { overflow-x: clip; }
+/* iPhones zoom in when a field under 16px is tapped, and stay zoomed: keep fields at 16px on touch screens */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea { font-size: max(16px, 1em) !important; }
+}
 body {
   background: rgb(var(--bg));
   background-image: var(--pattern);

@@ -67,13 +67,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Sidebar isTutor={tutor} badges={badges} special={tutor || !!me.special} style={style} />
       <div className="min-w-0 flex-1 pb-24 lg:pb-8">
         <header className="sticky top-0 z-30 border-b-2 border-line bg-surface/90 pt-[env(safe-area-inset-top)] backdrop-blur">
-          <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
+          <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
             <MobileMenu
               isTutor={tutor} special={tutor || !!me.special} style={style} badges={badges} avatar={avatar(60)} name={<NameTag name={me.display_name} style={me.name_style} />}
               handle={me.discord_username} level={lp.level} rank={(me.prestige ? `${emblem(me.prestige).label} · ` : "") + rankName(lp.level)} xpInto={lp.into} xpNeeded={lp.needed} xpPct={lp.pct}
               coins={me.coins} streak={me.streak} freezes={me.streak_freezes ?? 0}
             />
-            <Link href="/dashboard" className="font-display text-xl text-primary lg:hidden">{BRAND.short}</Link>
+            <Link href="/dashboard" className="min-w-0 truncate font-display text-lg text-primary sm:text-xl lg:hidden">{BRAND.short}</Link>
             <Link href="/profile" className="hidden min-w-0 items-center gap-2 lg:flex" aria-label="Your profile">
               {avatar(38)}
               <div className="min-w-0">
@@ -84,9 +84,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <div className="ml-1 hidden w-40 lg:block" title={`${lp.into} / ${lp.needed} XP to next level`}>
               <div className="bar h-2.5"><i style={{ width: `${lp.pct}%`, background: "rgb(var(--xp))" }} /></div>
             </div>
-            <div className="ml-auto flex items-center gap-2">
-              <span className="chip text-warn" title="Day streak"><Flame size={14} aria-hidden="true" /> {me.streak}</span>
-              <Link href="/shop" className="chip text-coin hover:underline" title="Coins: spend them in the shop"><Coins size={14} aria-hidden="true" /> {me.coins}</Link>
+            <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <span className="chip hidden whitespace-nowrap text-warn min-[380px]:inline-flex" title="Day streak"><Flame size={14} aria-hidden="true" /> {me.streak}</span>
+              <Link href="/shop" className="chip whitespace-nowrap text-coin hover:underline" title="Coins: spend them in the shop"><Coins size={14} aria-hidden="true" /> {me.coins}</Link>
               <NotificationBell userId={me.id} initial={count ?? 0} />
             </div>
           </div>
