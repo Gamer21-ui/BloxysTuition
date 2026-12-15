@@ -9,7 +9,7 @@ import { Avatar } from "@/components/avatar";
 import { NameTag } from "@/components/name-tag";
 import { Confetti } from "@/components/confetti";
 import type { Card as PCard } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, fmtDate } from "@/lib/utils";
 import { announceBattle } from "../actions";
 import { playMusic, sfx, setSoundOn, soundOn, stopMusic, unlock } from "@/lib/battle-audio";
 import { rankOf, STYLES } from "@/lib/ranks";
@@ -41,6 +41,7 @@ export function Arena({ battleId, code, mode, courseTitle, meId }: { battleId: s
   const [q, setQ] = useState<Q | null>(null);
   const [streaks, setStreaks] = useState<Record<string, number>>({});   // 🎯 win streaks (bounties)
   const [bounty, setBounty] = useState<{ user_id: string; kind: string; streak: number; xp: number; coins: number; other_id: string | null }[]>([]);
+  const [claimFrom, setClaimFrom] = useState<string | null>(null);   // 🎯 claim limit reached: when I can claim that bounty again
   const [skipping, setSkipping] = useState(false);
   const [stamp, setStamp] = useState<{ name: string; streak: number; xp: number; coins: number } | null>(null);
   const [picked, setPicked] = useState<number[]>([]);   // Order Race: the order tapped so far
@@ -171,6 +172,13 @@ export function Arena({ battleId, code, mode, courseTitle, meId }: { battleId: s
     load(); const t = setTimeout(load, 1500);
     return () => clearTimeout(t);
   }, [b?.status, sb, battleId]);
+  // I hit the claim limit on someone's bounty: find out when I can claim it again
+  useEffect(() => {
+    const e = bounty.find((x) => x.user_id === meId && x.kind === "paused");
+    if (!e?.other_id) return;
+    sb.from("bounty_claim_limits").select("paused_until").eq("claimer_id", meId).eq("owner_id", e.other_id).maybeSingle()
+      .then(({ data }) => { if (data?.paused_until) setClaimFrom(data.paused_until); });
+  }, [bounty, meId, sb]);
 
   // ---------------------------------------------------------------- music + effects
   useEffect(() => { setSound(soundOn()); return () => stopMusic(); }, []);
@@ -624,11 +632,16 @@ export function Arena({ battleId, code, mode, courseTitle, meId }: { battleId: s
             })()}
             {bounty.filter((e) => e.user_id === meId && e.kind !== "streak").map((e) => (
               <motion.div key={e.kind} initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.8 }}
-                className={cn("mx-auto mt-2 max-w-md rounded border-2 p-2 text-sm font-bold", e.kind === "claim" ? "border-warn bg-warn/15" : e.kind === "hot" || e.kind === "survivor" ? "border-xp bg-xp/10" : "border-bad bg-bad/10")}>
+                className={cn("mx-auto mt-2 max-w-md rounded border-2 p-2 text-sm font-bold", e.kind === "claim" ? "border-warn bg-warn/15" : e.kind === "hot" || e.kind === "survivor" ? "border-xp bg-xp/10" : e.kind === "paused" ? "border-line bg-surface2" : "border-bad bg-bad/10")}>
                 {e.kind === "claim" && <>🎯 BOUNTY CLAIMED! You ended {name(e.other_id || "")}&apos;s {e.streak}-win streak: +{e.xp} XP{e.coins > 0 && ` and +${e.coins} coins`}</>}
                 {e.kind === "hot" && <>🔥 {e.streak}-win streak! +{e.xp} bonus XP. There&apos;s a bounty on you now.</>}
                 {e.kind === "survivor" && <>[!] Still Wanted and still winning: +{e.xp} XP and +{e.coins} coins survivor bonus (once a day).</>}
-                {e.kind === "ended" && <>💔 Your {e.streak}-win streak is over. {name(e.other_id || "")} took the bounty.</>}
+                {e.kind === "paused" && <>🔒 No bounty this time: you&apos;ve reached the claim limit on {name(e.other_id || "")}&apos;s bounty.{claimFrom ? ` You can claim it again from ${fmtDate(claimFrom)}.` : ""}</>}
+                {e.kind === "ended" && (bounty.some((x) => x.kind === "claim" && x.other_id === meId)
+                  ? <>💔 Your {e.streak}-win streak is over. {name(e.other_id || "")} took the bounty{e.coins > 0 ? ` and it cost you ${e.coins} coins.` : "."}</>
+                  : bounty.some((x) => x.kind === "paused" && x.other_id === meId)
+                    ? <>💔 Your {e.streak}-win streak is over, but nobody could claim your bounty this time, so you kept your coins.</>
+                    : <>💔 Your {e.streak}-win streak is over. {name(e.other_id || "")} ended it.</>)}
               </motion.div>
             ))}
             {(() => { const rx = players.find((p) => p.user_id === meId)?.reward_xp; return typeof rx === "number" && rx > 0

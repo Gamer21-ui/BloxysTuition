@@ -1,7 +1,7 @@
 import { Avatar } from "@/components/avatar";
 import { NameTag } from "@/components/name-tag";
-import { bountyOf, hotPct, WANTED_AT } from "@/lib/bounty";
-import { cn } from "@/lib/utils";
+import { bountyOf, hotPct, lossText, pauseText, WANTED_AT, type ClaimRules } from "@/lib/bounty";
+import { cn, fmtDate } from "@/lib/utils";
 
 export type WantedRow = { id: string; display_name: string; avatar_mode: string; discord_avatar_url: string | null; roblox_headshot_url: string | null;
   blocky: unknown; name_style: string | null; frame: string | null; tier: string; win_streak: number; best_win_streak: number; wanted_since?: string | null };
@@ -14,8 +14,11 @@ export function wantedFor(since?: string | null) {
   return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : `${h}h`;
 }
 
-/** Wanted posters for everyone on a 3+ win streak, plus your own streak. */
-export function MostWanted({ rows, meId, myStreak }: { rows: WantedRow[]; meId: string; myStreak: number }) {
+/** Wanted posters for everyone on a 3+ win streak, plus your own streak.
+ *  rules: the claim rules (null until database update 0040); claimFrom: owner id -> when I can claim their bounty again. */
+export function MostWanted({ rows, meId, myStreak, rules, claimFrom }: {
+  rows: WantedRow[]; meId: string; myStreak: number; rules?: ClaimRules | null; claimFrom?: Record<string, string>;
+}) {
   return (
     <div className="card mt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -26,6 +29,11 @@ export function MostWanted({ rows, meId, myStreak }: { rows: WantedRow[]; meId: 
       <p className="mt-1 text-sm text-muted">Win 3 battles in a row (any style, different opponents each day) and a bounty goes on your head. End someone&apos;s streak to claim it:
         <b className="text-ink"> +2.5% XP per streak win</b> (max +50%) and <b className="text-ink">250 coins for every 5</b>. Stay Wanted and keep winning for a
         <b className="text-ink"> survivor bonus</b> (+25 XP and 25 coins, once a day).</p>
+      {rules && (rules.lossPct > 0 || rules.perOwner > 0) && (
+        <p className="mt-1 text-sm text-muted">
+          {rules.lossPct > 0 && <>When a bounty is paid, the Wanted player <b className="text-ink">loses {lossText(rules.lossPct)} of the coins paid out</b>. </>}
+          {rules.perOwner > 0 && <>You can claim the same player&apos;s bounty <b className="text-ink">{rules.perOwner} time{rules.perOwner === 1 ? "" : "s"}</b>, then not again for {pauseText(rules.pauseDays)} (everyone else still can).</>}</p>
+      )}
       {rows.length === 0 ? (
         <p className="mt-3 rounded bg-surface2 p-3 text-center text-sm text-muted">Nobody is wanted right now. Win 3 in a row to be the first. 🤠</p>
       ) : (
@@ -43,6 +51,7 @@ export function MostWanted({ rows, meId, myStreak }: { rows: WantedRow[]; meId: 
                   Bounty: <span className="text-xp">+{b.pct}% XP</span>{b.coins > 0 && <> · <span className="text-warn">{b.coins} coins</span></>}
                 </div>
                 {b.coins === 0 && <div className="mt-1 text-[11px] text-muted">{5 - (r.win_streak % 5)} more {5 - (r.win_streak % 5) === 1 ? "win" : "wins"} until 250 coins</div>}
+                {claimFrom?.[r.id] && <div className="mt-1 text-[11px] font-bold text-muted">🔒 You can claim it again from <span className="whitespace-nowrap">{fmtDate(claimFrom[r.id])}</span></div>}
               </div>
             );
           })}

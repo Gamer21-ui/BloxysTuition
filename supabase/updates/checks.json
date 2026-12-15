@@ -8,5 +8,6 @@
   "2026-12-14-roblox-game-link": "select exists (select 1 from pg_proc where proname = 'game_record')",
   "2026-12-15-tokens-scholar": "exists (select 1 from pg_proc where proname = 'token_overview') and not has_function_privilege('authenticated', 'token_earn(uuid,text,int,text,text)', 'execute')",
   "2026-12-15-shop-rules": "exists (select 1 from pg_constraint where conname = 'shop_items_price_tier') and exists (select 1 from information_schema.columns where table_name = 'assignment_overrides' and column_name = 'extended_at')",
-  "2026-12-15-game-api": "exists (select 1 from pg_proc where proname = 'minigame_start') and not has_function_privilege('authenticated', 'minigame_start(text,text,jsonb)', 'execute')"
+  "2026-12-15-game-api": "exists (select 1 from pg_proc where proname = 'minigame_start') and not has_function_privilege('authenticated', 'minigame_start(text,text,jsonb)', 'execute')",
+  "2026-12-15-bounty-rules": "exists (select 1 from pg_class where relname = 'bounty_claim_limits') and pg_get_functiondef('bounty_settle(uuid)'::regprocedure) like '%bounty_lost%'"
 }

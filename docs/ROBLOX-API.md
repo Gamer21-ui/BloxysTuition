@@ -162,6 +162,7 @@ Request `{"action": "minigame_finish", "match_id": "c0ffee...", "winners": [222,
 - The winners who paid share the pot equally. Each gets at most 10 (1v1), 15 (team) or 20 (free-for-all), and at
   most what's left of their 30 a day, but always at least their own entry back. What doesn't divide evenly or is
   over a cap is gone: prizes only ever come out of the pot, so mini-games never create tokens. Prizes are never boosted.
+  (Caps confirmed by Fun on 15 Dec 2026: at most 10 / 15 / 20 tokens a game and 30 a day in total, about 75 coins.)
 - Response: the match state with `won`, `payout` and the new `tokens` per player (`"draw": true` for a draw).
   Finishing again returns it with `"duplicate": true` and pays nothing more.
 

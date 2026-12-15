@@ -33,6 +33,8 @@ Source of truth: `supabase/migrations/`. 0001 = tables, 0002 = game logic functi
 | `achievements` / `user_achievements` | Badge definitions (criteria JSON) and who earned them |
 | `challenges` / `challenge_progress` | Daily/weekly/once quests and per-period progress |
 | `battles`, `battle_players`, `battle_rounds`, `battle_answers` | Live quiz battles |
+| `bounty_events` | Bounty history per battle: `streak`, `claim`, `hot`, `survivor`, `ended` (for the owner, `coins` = what the bounty cost them, 0040) and `paused` (a winner who had hit the claim limit, 0040) |
+| `bounty_claim_limits` | Anti-farming for bounties (0040): per claimer and bounty owner, claims since the last pause and `paused_until`. The claim that reaches `bounty_claims_per_owner` (3) starts a `bounty_claim_pause_days` (14) pause for that claimer only. Written only by `bounty_settle`; students read their own rows. The owner's loss (`bounty_owner_loss_percent`, 50% of each coin payout, never below 0) is an `xp_events` row with reason `bounty_lost` |
 | `game_answers`, `game_matches` | Roblox game: every answer (checked on the website) and one reward row per student per match |
 | `game_link_codes` | 10-minute codes that link a Roblox account (`profiles.game_roblox_id`); server-only |
 | `minigame_matches`, `minigame_players` | Roblox mini-games (0039): one row per match (mode, status, entry, pot) and per player (team, entry paid or why not, won, payout, refund). Written only by the game server through /api/game; students can read their own |

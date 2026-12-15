@@ -10,6 +10,7 @@ import { LEVELS, pickLevel, inLevel } from "@/lib/levels";
 import { battleLabel, chapterSuffix } from "@/lib/subjects";
 import { nextRank, rankOf, STYLES, type Style } from "@/lib/ranks";
 import { MostWanted, type WantedRow } from "@/components/most-wanted";
+import { CLAIM_RULE_KEYS, claimRules } from "@/lib/bounty";
 
 export const metadata: Metadata = { title: "Battles" };
 export const dynamic = "force-dynamic";
@@ -33,6 +34,12 @@ export default async function Battles({ searchParams }: { searchParams: Promise<
   // 🎯 bounties (empty until the bounty database update has been run)
   const { data: wanted, error: wantedErr } = await sb.rpc("most_wanted", { p_limit: 6 });
   const myStreak = (me as { win_streak?: number }).win_streak ?? 0;
+  // claim rules and my claim pauses (both empty until database update 0040 has been run)
+  const [{ data: ruleRows }, { data: pauses }] = await Promise.all([
+    sb.from("economy_rules").select("key, value").in("key", [...CLAIM_RULE_KEYS]),
+    sb.from("bounty_claim_limits").select("owner_id, paused_until").eq("claimer_id", me.id).gt("paused_until", new Date().toISOString()),
+  ]);
+  const claimFrom = Object.fromEntries(((pauses as { owner_id: string; paused_until: string }[] | null) || []).map((p) => [p.owner_id, p.paused_until]));
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -60,7 +67,7 @@ export default async function Battles({ searchParams }: { searchParams: Promise<
           </Card>
         );
       })()}
-      {!wantedErr && <MostWanted rows={(wanted as WantedRow[]) || []} meId={me.id} myStreak={myStreak} />}
+      {!wantedErr && <MostWanted rows={(wanted as WantedRow[]) || []} meId={me.id} myStreak={myStreak} rules={claimRules(ruleRows)} claimFrom={claimFrom} />}
       <BattleLobbyForms courses={courses || []} myTier={me.tier} />
 
       <SectionTitle action={
