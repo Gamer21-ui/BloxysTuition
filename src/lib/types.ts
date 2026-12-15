@@ -28,6 +28,8 @@ export interface Profile {
   blocky: BlockyConfig;
   title: string | null;
   theme: "bloxy" | "gamer" | "retro";
+  /** light/dark copy for the Roblox game (database update 0045; the site itself reads the fb_mode cookie) */
+  theme_mode?: "light" | "dark";
   xp: number;
   coins: number;
   streak: number;

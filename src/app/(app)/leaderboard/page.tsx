@@ -96,6 +96,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
           {me.tier === "A" ? " A Level students are on the fast track and aren't on this board." : ""}
         </p>
       )}
+      {k.k === "battles" && <p className="mt-3 text-sm text-muted">Wins in website battles, plus Duel Arena wins in the Roblox game (up to 5 duels a day, 3 against the same player).</p>}
       <div className="mt-6 space-y-2">
         {rows.length === 0 && <div className="card text-muted">{k.k === "season" && !active && upcoming
           ? `${upcoming.name} hasn't started yet. It begins on ${muDate(upcoming.starts_at)}: November is a warm-up, so practise now and be ready! 💪`

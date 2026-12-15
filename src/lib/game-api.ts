@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { gameTheme } from "./theme-color";
 
 /**
  * The Roblox game server's door into the website: POST /api/game (contract: docs/ROBLOX-API.md).
@@ -8,7 +9,7 @@ import { z } from "zod";
  * The database (service role) does the real work and checks; this layer authenticates, validates and rate-limits.
  * Kept free of Next.js and Supabase imports so scripts/dev/game-api-check.ts can test it against the test database.
  */
-export const GAME_API_VERSION = 5;
+export const GAME_API_VERSION = 6;
 
 type RpcResult = { data: unknown; error: { message: string; code?: string } | null };
 export type GameDeps = {
@@ -22,6 +23,8 @@ export type GameDeps = {
 
 const robloxId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const matchId = z.string().min(4).max(80);
+/** a mini-game's name, e.g. "quiz_battle" */
+const gameName = z.string().regex(/^[a-z0-9_]{1,30}$/);
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("ping") }),
   z.object({ action: z.literal("profile"), roblox_id: robloxId }),
@@ -35,7 +38,7 @@ const body = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("minigame_start"), match_id: matchId, mode: z.enum(["1v1", "team", "ffa"]),
     // which mini-game (e.g. "quiz_battle"): optional, for the game's own logs; every mini-game has the same entry, payouts and caps
-    game: z.string().regex(/^[a-z0-9_]{1,30}$/).optional(),
+    game: gameName.optional(),
     players: z.array(z.object({ roblox_id: robloxId, team: z.number().int().min(1).max(8).optional() })).min(2).max(16),
   }),
   z.object({ action: z.literal("minigame_finish"), match_id: matchId, winners: z.array(robloxId).max(16) }),
@@ -53,10 +56,21 @@ const body = z.discriminatedUnion("action", [
     action: z.literal("speedup"), roblox_id: robloxId, build_id: z.string().min(1).max(100), build_seconds: z.number().int().min(1).max(2_592_000),
     answers: z.array(z.object({ question_id: z.string().uuid(), choice: z.number().int().min(0).max(9).nullable() })).max(20).default([]),
   }),
-  // v5 (phase 9): boards, level track, tycoon completion
+  // v5 (phase 9): the all-time and weekly boards (the level track is in profile.track since v6)
   z.object({ action: z.literal("leaderboard"), board: z.enum(["alltime", "weekly"]), limit: z.number().int().min(1).max(50).default(10), roblox_id: robloxId.optional() }),
-  z.object({ action: z.literal("track"), roblox_id: robloxId }),
-  z.object({ action: z.literal("tycoon_complete"), roblox_id: robloxId }),
+  // v6: question rounds, Duel Arena results, milestone rewards, notes for the book
+  z.object({
+    action: z.literal("quiz_answers"), roblox_id: robloxId, match_id: matchId, game: gameName.optional(),
+    answers: z.array(z.object({ question_id: z.string().uuid(), choice: z.number().int().min(0).max(9).nullish(), ms: z.number().min(0).max(600000).nullish() })).max(60).default([]),
+  }),
+  z.object({
+    action: z.literal("duel_result"), match_id: matchId,
+    players: z.array(z.object({
+      roblox_id: robloxId, right: z.number().min(0).max(100).default(0), health_left: z.number().min(0).max(1_000_000).nullish(), won: z.boolean().default(false),
+    })).length(2),
+  }),
+  z.object({ action: z.literal("milestone"), roblox_id: robloxId, milestone: z.enum(["tycoon_complete", "as_one_year"]), request_id: z.string().min(4).max(100).optional() }),
+  z.object({ action: z.literal("notes"), roblox_id: robloxId, count: z.number().int().min(1).max(20).default(12) }),
 ]);
 type Body = z.infer<typeof body>;
 
@@ -80,6 +94,11 @@ function keyOk(got: string | null, keys: (string | undefined)[]) {
 /** rules zod can't express in a discriminated union */
 function shapeProblem(b: Body): string | null {
   if (b.action === "spend" && b.currency === "tokens") return "tokens are only spent as a mini-game entry: use minigame_start";
+  if (b.action === "duel_result") {
+    if (b.players[0].roblox_id === b.players[1].roblox_id) return "a duel needs two different players";
+    if (b.players[0].won && b.players[1].won) return "only one player can win a duel (both false = a draw)";
+    return null;
+  }
   if (b.action !== "minigame_start") return null;
   const ids = b.players.map((p) => p.roblox_id);
   if (new Set(ids).size !== ids.length) return "each player can be listed once";
@@ -107,8 +126,10 @@ function dbCall(b: Body): [string, Record<string, unknown>] {
     case "convert": return ["game_convert", { p_roblox: b.roblox_id, p_tokens: b.tokens, p_request_id: b.request_id }];
     case "boost": return ["game_set_boost", { p_roblox: b.roblox_id, p_stages: b.stages, p_pet: b.pet ?? "" }];
     case "leaderboard": return ["game_leaderboard", { p_board: b.board, p_limit: b.limit, ...(b.roblox_id === undefined ? {} : { p_roblox: b.roblox_id }) }];
-    case "track": return ["game_track", { p_roblox: b.roblox_id }];
-    case "tycoon_complete": return ["game_tycoon_complete", { p_roblox: b.roblox_id }];
+    case "quiz_answers": return ["game_quiz_answers", { p_roblox: b.roblox_id, p_match: b.match_id, p_answers: b.answers, ...(b.game === undefined ? {} : { p_game: b.game }) }];
+    case "duel_result": return ["game_duel_result", { p_match: b.match_id, p_players: b.players }];
+    case "milestone": return ["game_milestone", { p_roblox: b.roblox_id, p_milestone: b.milestone }];
+    case "notes": return ["game_notes", { p_roblox: b.roblox_id, p_count: b.count }];
     case "speedup_questions": return ["game_speedup_questions", { p_roblox: b.roblox_id, p_count: b.count }];
     case "speedup": return ["game_speedup", { p_roblox: b.roblox_id, p_build: b.build_id, p_build_seconds: b.build_seconds, p_answers: b.answers }];
   }
@@ -142,9 +163,14 @@ export async function handleGame(req: Request, deps: GameDeps): Promise<Response
   if (b.action === "link" && (data as { ok?: boolean } | null)?.ok === false) {
     return json({ ok: false, error: "bad_code", message: (data as { error?: string }).error ?? "That code is wrong or has expired." });
   }
-  // spend, convert, boost and speedup change things, so an unlinked player is a refusal (ok: false), not just { linked: false }
-  if ((b.action === "spend" || b.action === "convert" || b.action === "boost" || b.action === "speedup" || b.action === "tycoon_complete") && (data as { linked?: boolean } | null)?.linked === false) {
+  // spend, convert, boost, speedup and milestone change things, so an unlinked player is a refusal (ok: false), not just { linked: false }
+  if ((b.action === "spend" || b.action === "convert" || b.action === "boost" || b.action === "speedup" || b.action === "milestone") && (data as { linked?: boolean } | null)?.linked === false) {
     return json({ ok: false, linked: false, error: "not_linked", message: "This Roblox account isn't linked to a student on the website yet." });
+  }
+  // the profile's theme: the site theme's colours for the game's GUI ({name, background, surface, accent, text} or null)
+  if ((b.action === "profile" || b.action === "link") && data && typeof data === "object" && "theme" in data) {
+    const { theme, theme_mode, ...rest } = data as { theme?: string | null; theme_mode?: string | null };
+    return json({ ...rest, theme: gameTheme(theme, theme_mode) });
   }
   return json(data);
 }

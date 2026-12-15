@@ -6,16 +6,19 @@ import { NameTag } from "@/components/name-tag";
 import { HubTile } from "@/components/hub-tile";
 import { levelProgress, rankName } from "@/lib/xp";
 import { GameLink } from "./game-link";
+import { GameNotes, type BookNote } from "./game-notes";
 
 export const metadata: Metadata = { title: "Me" };
 
 export default async function Me() {
   const me = await requireApproved();
   const sb = await createClient();
-  const [{ count: fr }, { count: inv }, { count: unread }] = await Promise.all([
+  const [{ count: fr }, { count: inv }, { count: unread }, { data: notes, error: notesErr }] = await Promise.all([
     sb.from("friendships").select("requester", { count: "exact", head: true }).eq("addressee", me.id).eq("status", "pending"),
     sb.from("party_invites").select("party_id", { count: "exact", head: true }).eq("to_id", me.id),
     sb.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+    // notes for the game's book (an error until the database update 0045 has been run: the card stays hidden)
+    sb.rpc("my_notes"),
   ]);
   const lp = levelProgress(me.xp);
   return (
@@ -38,6 +41,7 @@ export default async function Me() {
         {(me.role === "tutor" || me.special) && <HubTile href="/special" emoji="🌟" title="Special Training" text="Your exclusive exam guides and programming ladder" accent />}
       </div>
       <GameLink linkedAt={me.game_roblox_id ? me.game_linked_at ?? null : null} />
+      {me.role === "student" && !notesErr && <GameNotes notes={(notes as BookNote[] | null) || []} />}
       <form action="/auth/signout" method="post" className="mt-6 text-center"><button className="btn btn-ghost">Sign out</button></form>
     </div>
   );

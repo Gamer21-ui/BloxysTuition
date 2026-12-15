@@ -8,7 +8,7 @@ import { Card, SectionTitle, StatusChip } from "@/components/ui";
 import { levelFromXp, rankName } from "@/lib/xp";
 import { fmtDate, timeAgo } from "@/lib/utils";
 import type { Profile } from "@/lib/types";
-import { addNote, addRevision, awardBonus, createReport, deleteNote, deleteRevision, setSpecial, updateStudent } from "../../actions";
+import { addBookNote, addNote, addRevision, awardBonus, createReport, deleteBookNote, deleteNote, deleteRevision, setSpecial, updateStudent } from "../../actions";
 import { subjectOf } from "@/lib/subjects";
 import { TopicEditor } from "./topic-editor";
 import { StatusButtons } from "../status-buttons";
@@ -46,6 +46,10 @@ export default async function Student({ params }: { params: Promise<{ id: string
   const examCourses = (courseRows || []).filter((c) => /^[0-9]{4}$/.test(c.code ?? ""));   // O/AS/A only, never Microsoft Office
   const mine = examCourses.filter((c) => c.tier === p.tier && (!p.subjects?.length || p.subjects.includes(subjectOf(c.slug))));
   const revCourses = mine.length ? mine : examCourses;
+  // notes for the game's book (an error until database update 0045 has been run: the section stays hidden)
+  const { data: bookRows, error: bookErr } = await admin.rpc("notes_for", { p_user: id });
+  const book = (bookRows || []) as { id: string; topic: string | null; body: string; from_tutor: boolean; course: string | null; shared: boolean; created_at: string }[];
+  const bookCourses = (courseRows || []).filter((c) => c.tier === p.tier && (!p.subjects?.length || p.subjects.includes(subjectOf(c.slug))));
   const lastClass = classes?.[0];
   const letter = (i: number | null) => (i === null ? "-" : "ABCD"[i]);
   const topicOf = new Map((topics || []).map((t) => [t.chapter_id, t.label]));
@@ -205,6 +209,43 @@ export default async function Student({ params }: { params: Promise<{ id: string
           </div>
         ) : null}
       </Card>
+
+      {!bookErr && (
+        <>
+          <SectionTitle>Notes for the game&apos;s book <span className="text-sm font-normal text-muted">(the Book of Knowledge in Roblox flips through them)</span></SectionTitle>
+          <Card className="space-y-3 text-sm">
+            <form action={addBookNote} className="grid gap-2">
+              <input type="hidden" name="student" value={p.id} />
+              <textarea name="body" className="input" required maxLength={140} rows={2} placeholder="A short fact: 140 characters, no names or links" />
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input name="topic" className="input" maxLength={40} placeholder="Topic (optional)" />
+                <select name="to" className="input" defaultValue="me">
+                  <option value="me">Only {p.display_name}</option>
+                  {bookCourses.map((c) => <option key={c.id} value={c.id}>Everyone taking {c.title}</option>)}
+                </select>
+              </div>
+              <div className="flex justify-end"><button className="btn btn-primary btn-sm">Add note</button></div>
+            </form>
+            {book.length ? (
+              <div className="divide-y divide-line">
+                {book.map((n) => (
+                  <div key={n.id} className="flex items-start justify-between gap-3 py-2">
+                    <div className="min-w-0">
+                      <div className="break-words">{n.topic && <b>{n.topic}: </b>}{n.body}</div>
+                      <div className="text-xs text-muted">{n.from_tutor ? (n.shared ? `Yours, for everyone taking ${n.course}` : "Yours, for them") : "Their own note"} · {timeAgo(n.created_at)}</div>
+                    </div>
+                    <form action={deleteBookNote} className="shrink-0">
+                      <input type="hidden" name="id" value={n.id} />
+                      <input type="hidden" name="student" value={p.id} />
+                      <button className="text-xs text-bad hover:underline">delete</button>
+                    </form>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="text-muted">No notes yet. Their own notes show here too.</p>}
+          </Card>
+        </>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div>

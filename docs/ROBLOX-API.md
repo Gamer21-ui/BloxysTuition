@@ -1,11 +1,13 @@
-# Roblox game API (contract, version 5)
+# Roblox game API (contract, version 6)
 
 The Roblox game talks to the website **only** through this API: never to Supabase directly. Built in phase 3;
 the Roblox side (phase 4 onwards) is built against this page. Code: `src/lib/game-api.ts` (route
-`src/app/api/game/route.ts`), database functions in `supabase/migrations/0036`, `0039`, `0041`, `0042` and `0043`.
-Version 3 added `boost`, `convert` and `spend` (and `convert` in `wallet`); version 4 adds `speedup_questions` and
-`speedup` (phase 8); version 5 adds `leaderboard`, `track` and `tycoon_complete`, and an optional `game` name on
-`minigame_start` (phase 9). Nothing older changed.
+`src/app/api/game/route.ts`), database functions in `supabase/migrations/0036`, `0039`, `0041` to `0045`.
+Version 3 added `boost`, `convert` and `spend` (and `convert` in `wallet`); version 4 added `speedup_questions` and
+`speedup` (phase 8); version 5 added `leaderboard` and an optional `game` name on `minigame_start` (phase 9).
+Version 6 matches the game as built: `quiz_answers`, `duel_result`, `milestone` and `notes`; more `profile` fields
+(`days_enrolled`, `alltime_xp`, `week_xp`, `track`, `milestones`, `theme`); and leaderboard rows without website
+names. v5's `track` and `tycoon_complete` actions are gone (now `profile.track` and `milestone`, see section 4).
 
 Rules for the Roblox side (from the plan): no site name or links in-game, never sell tokens, no Robux rewards.
 
@@ -47,7 +49,9 @@ Every refusal has the same body: `{"ok": false, "error": "<code>", "message": "<
 |---|---|---|---|
 | 200 | (none) | Success. Body as described per action | Use it |
 | 200 | `bad_code` | `link`: the code is wrong or expired | Show `message`, let them try again |
-| 200 | `not_linked` | `spend`, `convert`, `boost`, `speedup`, `tycoon_complete` for a Roblox account no student has linked (body also has `"linked": false`) | Don't give the item; show `message` |
+| 200 | `not_linked` | `spend`, `convert`, `boost`, `speedup`, `milestone` for a Roblox account no student has linked (body also has `"linked": false`) | Don't give the item; show `message` |
+| 200 | `not_yet` | `milestone`: `as_one_year` asked for before the date (`due_on` says when) | Ask again on a later visit |
+| 200 | `not_eligible` | `milestone`: `as_one_year` for a student who isn't on AS, or a tutor | Don't ask again |
 | 200 | `unknown_match` | `minigame_finish`/`minigame_cancel` for a `match_id` that was never started | Bug in the game: log it |
 | 200 | `winner_not_in_match` | A winner wasn't one of the players in `minigame_start` | Bug in the game: log it |
 | 400 | `bad_request` | The body broke a rule (`message` says which; `issues` lists up to 3 field problems) | Bug in the game: don't retry |
@@ -57,13 +61,13 @@ Every refusal has the same body: `{"ok": false, "error": "<code>", "message": "<
 | 503 | `sql_update_needed` | The website's database update for the game isn't installed yet | Tell the owner; retry later |
 | 500 | `database_error` | Something went wrong on the website | Retry once after a few seconds |
 
-Students who haven't linked their Roblox account get `{"linked": false}` from `profile`, `wallet` and `result`;
-they can still play, for nothing.
+Students who haven't linked their Roblox account get `{"linked": false}` from `profile`, `wallet`, `result`,
+`quiz_answers`, `speedup_questions` and `notes`; they can still play, for nothing.
 
 ## 4. Actions
 
 ### `ping`: is everything set up?
-Request `{"action": "ping"}` → `{"ok": true, "api": 5, "db": 5, "time": "2026-12-15T05:30:00.000Z"}`.
+Request `{"action": "ping"}` → `{"ok": true, "api": 6, "db": 6, "time": "2026-12-15T05:30:00.000Z"}`.
 `db` is the version the database is ready for; a 503 means the SQL update isn't installed.
 
 ### `link`: connect a Roblox account to a student
@@ -83,12 +87,36 @@ Request `{"action": "profile", "roblox_id": 123456}` →
  "xp": 2450, "level": 7, "prestige": 0, "xp_boost": 1.00, "coins": 310, "streak": 4,
  "title": "The Comeback Kid", "name_style": "ocean", "frame": "silver",
  "tokens": 45, "weeks_enrolled": 6, "scholar": true,
- "today": {"xp_used": 25, "xp_cap": 400, "coins_used": 0, "coin_cap": 300}}
+ "today": {"xp_used": 25, "xp_cap": 400, "coins_used": 0, "coin_cap": 300},
+ "days_enrolled": 45, "alltime_xp": 2450, "week_xp": 180, "week_resets_at": "2026-12-20T20:00:00+00:00",
+ "track": {"name": "standard", "cost_percent": 100, "gate_divisor": 1, "on_leaderboards": true, "as_year_at": null},
+ "milestones": [{"key": "tycoon_complete", "granted_at": "2026-12-15T09:12:00+00:00", "xp": 250, "coins": 50,
+                 "title": "Academy Architect"}],
+ "theme": {"name": "Bloxy", "background": "#EFF7FF", "surface": "#FFFFFF", "accent": "#58CC02", "text": "#1E293B"}}
 ```
 - `tier`: `"O"`, `"AS"` or `"A"` (A = A2, the last year: the fast track). `role`: `"student"` or `"tutor"`.
 - `subjects`: the student's subjects, or `null` for all. `title`: the equipped title's text; `name_style`/`frame`: equipped cosmetic codes; each `null` when none.
 - `weeks_enrolled`: whole weeks since they joined (tycoon stages unlock by this, phase 5).
-- `today`: what match results (`result`) have paid today against the tutor's daily XP cap. Game coins are always 0 now.
+- `today`: the game XP paid today (`result`, `quiz_answers`, `duel_result`) against the tutor's daily XP cap. Game coins are always 0 now.
+- `name` is the student's website name: show it only to that player (a welcome line), never above their head, on a
+  board or to anyone else.
+- `xp` is the XP towards their level, which starts again when they prestige or take a comeback reset. `alltime_xp` is
+  every XP ever earned, boosts included: the all-time board's score.
+- `week_xp` (v6): XP since Monday 00:00 **Mauritius time**, counted before any multiplier (tycoon/pet boost,
+  prestige): the weekly board's score. It goes back to 0 at `week_resets_at` (Sunday 20:00 UTC).
+- `days_enrolled` (v6): whole days since they joined, Mauritius dates (`weeks_enrolled` is this divided by 7).
+- `track` (v6, was the `track` action): `name` is `"standard"` (O Level), `"as"` or `"a_fast"` (A Level, A2: the
+  fast track). For `a_fast`, multiply tycoon prices by `cost_percent`/100 (40) and divide week-gates by
+  `gate_divisor` (3.5): economy rules, so read them here rather than hard-coding them. `on_leaderboards` is false
+  for A Level students and tutors. `as_year_at` (AS only, else `null`) is the date of the one-year milestone
+  (365 days enrolled).
+- `milestones` (v6): what the student has earned for good (`key` is `tycoon_complete` or `as_one_year`), with the
+  XP and coins it paid and its title. Promotions, prestige and comeback resets never take them away.
+- `theme` (v6): the student's website theme as colours for the game's GUI: `name` and four `#RRGGBB` colours
+  (capitals), or `null`. Light and dark follow what they picked on the website: Bloxy `#EFF7FF`/`#FFFFFF`/`#58CC02`/`#1E293B`,
+  Bloxy (dark) `#131F24`/`#202F36`/`#58CC02`/`#F1F7FA`, Dark Gamer `#090911`/`#11111F`/`#FF4655`/`#E9EBFF`,
+  Retro `#D8D8D8`/`#FFFFFF`/`#0D69AC`/`#141414`, Retro (dark) `#1E1E22`/`#303036`/`#348ED6`/`#EBEBEB`
+  (background/surface/accent/text). `link` answers with the same profile.
 
 ### `wallet`: tokens and coins
 Request `{"action": "wallet", "roblox_id": 123456}` →
@@ -123,6 +151,8 @@ Request:
 {"action": "result", "roblox_id": 123456, "match_id": "8f1c...", "mode": "pvp-1v1", "won": true,
  "answers": [{"question_id": "75b48a40-...", "choice": 2, "ms": 3100}, {"question_id": "...", "choice": null}]}
 ```
+- The older one-call version of `quiz_answers` (answers plus a win bonus). The game uses `quiz_answers` and
+  `duel_result`; don't send `result` for the same answers as well.
 - `mode`: free text, 1-30 characters (for the records). `answers`: up to 30; `choice` 0-9 or `null` (no answer);
   `ms` optional, 0-600000.
 - Answers are checked on the website (the game's idea of right or wrong is never used). Wrong answers go to the
@@ -192,7 +222,8 @@ Request `{"action": "boost", "roblox_id": 123456, "stages": 7, "pet": "dragon"}`
   Coins get a quarter of the XP bonus, at most **1.5x** (`game_boost_coin_max`).
 - It multiplies study rewards on the website (quizzes, homework, attendance, arcade, battles, duels, races, live
   lessons, presentations, heists) **before** the caps, so the 175-a-week coin cap still holds. Never boosted:
-  mini-game prizes, tokens, conversions, game XP from `result`, tutor bonuses, achievements, bounties.
+  mini-game prizes, tokens, conversions, game XP (`result`, `quiz_answers`, `duel_result`), milestone rewards,
+  tutor bonuses, achievements, bounties.
 - Send it on join, when a stage finishes and when a pet is bought: each report replaces the last one.
 - Refusals: 400 `bad stages`, 400 `unknown pet`, 200 `not_linked`.
 
@@ -284,39 +315,119 @@ Request `{"action": "leaderboard", "board": "alltime" | "weekly", "limit": 10, "
 default 10. `roblox_id` is optional and adds `me`. Answer:
 ```json
 {"board": "weekly", "resets_at": "2026-12-20T20:00:00+00:00",
- "rows": [{"rank": 1, "roblox_id": 123456, "name": "Ava", "title": "Academy Architect", "level": 14, "prestige": 0, "xp": 820}],
+ "rows": [{"rank": 1, "roblox_id": 123456, "title": "Academy Architect", "level": 14, "prestige": 0, "xp": 820}],
  "me": {"rank": 4, "xp": 310, "level": 9, "on_board": true}}
 ```
 - `alltime`: every XP ever earned, boosts included (the same as the website's All-time XP board), plus level.
 - `weekly`: XP since Monday 00:00 Mauritius time (`resets_at`), counted before any multiplier (tycoon/pet boost,
   prestige, harder-content bonus).
 - A Level (fast track) students are on neither board. Their `me` is `{"rank": null, "on_board": false, "reason": "a_level_track", ...}`.
-- `roblox_id` in a row is `null` for students who haven't linked. `me` is `null` without `roblox_id`, or for an unlinked account.
+- No website names (v6): the game is public, so it shows each row's Roblox name from `roblox_id`
+  (`Players:GetNameFromUserIdAsync`, cached). `roblox_id` is `null` for a student who hasn't linked the game: show a
+  placeholder such as "Student". `me` is `null` without `roblox_id`, or for an unlinked account.
+- This is the one leaderboard: read it from the website rather than keeping boards of your own, so the game and the
+  website always agree (same scores, same Monday-midnight Mauritius reset, A Level students left out).
 
-### `track`: the student's level track (v5)
-Request `{"action": "track", "roblox_id": 123456}` →
+### `quiz_answers`: the answers from any question round (v6)
+Request:
 ```json
-{"linked": true, "track": "standard" | "as" | "a_fast", "tier": "O", "days_enrolled": 120, "weeks_enrolled": 17,
- "tycoon": {"cost_percent": 100, "gate_divisor": 1}, "on_leaderboards": true, "as_year_at": null,
- "title": "Academy Architect", "milestones": [{"key": "tycoon_complete", "granted_at": "...", "title": "Academy Architect"}]}
+{"action": "quiz_answers", "roblox_id": 123456, "match_id": "8f1c...", "game": "obby",
+ "answers": [{"question_id": "75b48a40-...", "choice": 2, "ms": 3100}, {"question_id": "...", "choice": null}]}
 ```
-- `a_fast` (A Level, A2): multiply tycoon prices by `cost_percent`/100 (40) and divide week-gates by `gate_divisor`
-  (3.5). These are economy rules, so read them here rather than hard-coding them.
-- `as`: one-year course. At `as_year_at` (365 days enrolled) the student gets the "AS Graduate" title and a rare frame.
-  This call grants it on the spot if it's due, and a daily job does the same.
-- `title` is the title they wear. `milestones` lists what they've earned. These are kept for good: promotions,
-  prestige and comeback resets don't touch them. Not linked → `{"linked": false}`.
+→
+```json
+{"ok": true, "linked": true, "match_id": "8f1c...", "right": 1, "wrong": 0, "ignored": 1, "duplicate": false,
+ "xp": 5, "capped": false, "today": {"xp_used": 30, "xp_cap": 400, "coins_used": 0, "coin_cap": 300}}
+```
+- For every question round: each mini-game's questions, Obby of Knowledge gates and Duel Arena rounds. One call per
+  linked player; send answers as they come or all at the end, in as many calls as you like.
+- Each question counts **once per player per `match_id`**, so a round's answers and the in-game answers of the same
+  match can be sent separately with the same `match_id`. Answers already counted come back as `ignored`;
+  `duplicate: true` means nothing in this call was new (a retry), so nothing was paid.
+- `choice`: the 0-based option index, or `null`/left out for no answer in time (that isn't a mistake). `ms` optional,
+  0-600000. Up to 60 answers a call. Question ids come from `questions`, or `speedup_questions` (the tutor's own
+  revision questions count once ever, as in `speedup`). Any other id is `ignored`.
+- The website checks the answers (the game's idea of right or wrong is never used). Wrong answers go to the student's
+  Mistakes page and Fix my mistakes deck, labelled with `game` (optional, 1-30 characters `a-z 0-9 _`, e.g. `obby`,
+  `duel_arena`, `quiz_battle`; shown as "Roblox: obby"; default `mini_game`).
+- Pays 5 XP per right answer (economy rule `game_quiz_xp_per_right`), times the prestige boost, cut to the tutor's
+  daily game XP cap (`capped: true` when it was cut). No coins, no tokens: the prize of a mini-game is its pot.
+- Refusals (400): `bad match id`, `bad game name`, `bad answer: ...`. Not linked → `{"linked": false}`.
 
-### `tycoon_complete`: the whole tycoon is built (v5)
-Request `{"action": "tycoon_complete", "roblox_id": 123456}` →
-`{"ok": true, "linked": true, "new": true, "title": "Academy Architect", "items": [{"kind": "title", "code": "t-architect", "name": "Academy Architect"}, {"kind": "frame", "code": "architect", "name": "Architect Frame"}, {"kind": "name_style", "code": "architect", "name": "Architect Name"}], "granted_at": "..."}`
-- The first call gives the permanent title (worn at once) and two ultra-rare cosmetics, and sends the student a website
-  notification. Later calls answer `"new": false` and change nothing, so retries are safe. 200 `not_linked`.
+### `duel_result`: a Duel Arena match (v6)
+Request:
+```json
+{"action": "duel_result", "match_id": "d-6c1e...",
+ "players": [{"roblox_id": 111, "right": 4, "health_left": 60, "won": true},
+             {"roblox_id": 222, "right": 2, "health_left": 0, "won": false}]}
+```
+→
+```json
+{"ok": true, "duplicate": false, "match_id": "d-6c1e...",
+ "players": [{"roblox_id": 111, "linked": true, "result": "win", "counted": true, "xp": 20},
+             {"roblox_id": 222, "linked": false, "result": "loss", "counted": false, "xp": 0}]}
+```
+- Exactly 2 different players, in any order; at most one `won: true`, and both `false` is a draw. `right` 0-100
+  (default 0) and `health_left` (optional, 0 or more) are kept for the records.
+- The duel goes into each linked student's battle records on the website: their recent battles and the Battle wins
+  board, like a website duel.
+- A **counted** duel pays 20 XP for a win and 10 for a draw (economy rules `game_duel_win_xp`, `game_duel_draw_xp`),
+  times prestige, under the daily game XP cap; a loss pays nothing. At most 5 counted duels a day per student, and 3
+  a day against the same opponent (`game_duel_daily`, `game_duel_per_opponent`): later duels are recorded with
+  `"counted": false` and 0 XP and don't count on the board. No coins or tokens (the match prize is the mini-game pot).
+- The right answers in the duel's rounds earn their XP through `quiz_answers` (same `match_id` is fine): `duel_result`
+  pays only for the result, so nothing is paid twice.
+- The same `match_id` again answers `"duplicate": true` with what was recorded the first time. When neither player
+  is linked nothing is stored (both come back `"linked": false`).
+- Refusals (400): `a duel needs two different players`, `only one player can win a duel (both false = a draw)`,
+  `bad match id`, and a body without exactly 2 players.
+
+### `milestone`: the whole tycoon built, or a year on the AS course (v6)
+Request `{"action": "milestone", "roblox_id": 123456, "milestone": "tycoon_complete", "request_id": "ms-123456-tycoon_complete"}` →
+```json
+{"ok": true, "linked": true, "duplicate": false, "milestone": "tycoon_complete", "xp": 250, "coins": 50,
+ "granted_at": "2026-12-15T09:12:00+00:00", "title": "Academy Architect",
+ "items": [{"kind": "title", "code": "t-architect", "name": "Academy Architect"},
+           {"kind": "frame", "code": "architect", "name": "Architect Frame"},
+           {"kind": "name_style", "code": "architect", "name": "Architect Name"}]}
+```
+- `tycoon_complete`: the game says the whole tycoon is built (the website trusts it). Pays 250 XP + 50 coins
+  (economy rules `milestone_tycoon_xp`, `milestone_tycoon_coins`) and gives the "Academy Architect" title (worn at
+  once) and two ultra-rare cosmetics.
+- `as_one_year`: AS Level students, 365 days after they joined (economy rule `as_milestone_days`; `profile.track.as_year_at`
+  is the date). Pays 150 XP + 25 coins (`milestone_as_xp`, `milestone_as_coins`) and gives the "AS Graduate" title
+  and the AS Laurel frame. The website checks the tier and the date itself; before the date the answer is
+  `{"ok": false, "error": "not_yet", "due_on": "2027-03-02", "message": "..."}`. The website's daily job also gives
+  it on the day, so the game's first call may already answer `"duplicate": true`: that's normal.
+- Each milestone is given and paid once per student, for good, and the student gets a website notification. Asking
+  again answers `"duplicate": true` with what was given the first time, so retries are safe. `request_id` (4-100
+  characters) is optional and only for the game's logs. XP is times the prestige boost; never the tycoon/pet boost,
+  and the coins don't count toward the 175-a-week cap.
+- Refusals: 200 `not_yet`, `not_eligible`, `not_linked` (show `message`); 400 for any other `milestone` value.
+
+### `notes`: pages for the Book of Knowledge (v6)
+Request `{"action": "notes", "roblox_id": 123456, "count": 12}` (`count` 1-20, default 12) →
+```json
+{"linked": true, "notes": [
+  {"id": "3f2a...", "topic": "Physics", "text": "Speed = distance ÷ time. Units: m/s.", "from_tutor": false},
+  {"id": "9b10...", "topic": "Computer Science", "text": "Binary search needs a sorted list.", "from_tutor": true}]}
+```
+- The student's own notes (written on their Me page, at most 50) and the tutor's: notes for this student, and notes
+  for everyone taking one of their courses. A random mix each call, so cache it for a few minutes.
+- `text`: plain text on one line, at most 140 characters. `topic`: at most 40 characters, or the course (e.g.
+  "Computer Science") for a tutor's course note without one, or `null`. `from_tutor` says who wrote it: never a name.
+- The website refuses links and @names in notes. Notes are typed by people, so run `text` and `topic` through
+  Roblox's text filter before showing them (`TextService:FilterStringAsync(text, player.UserId)`, then
+  `GetNonChatStringForUserAsync(player.UserId)`), like any user text. Not linked → `{"linked": false}`.
+
+### Gone in v6: `track` and `tycoon_complete`
+Both answer 400 now. `track` is `profile.track` plus `days_enrolled` and `milestones`; `tycoon_complete` is
+`milestone` with `"milestone": "tycoon_complete"`.
 
 ## 5. Rate limits
 
 Per server instance of the website: 60 calls a minute per player (`roblox_id`), 60 a minute per `match_id` for the
-mini-game calls, 30 pings a minute, and 5 `link` tries a minute per player. A normal game stays far below these.
+mini-game calls and `duel_result`, 30 pings a minute, and 5 `link` tries a minute per player. A normal game stays far below these.
 
 ## 6. Example (Luau, server script)
 
@@ -351,5 +462,6 @@ call({ action = "minigame_finish", match_id = match, winners = { winner.UserId }
 
 ## 7. Not in the API yet
 
-Phase 9 is the last phase in the plan. Monthly shop votes happen on the website only. The game must not take coins or tokens any other way than
+Phase 9 is the last phase in the plan; version 6 brought the website in line with the game as built. Monthly shop
+votes happen on the website only. The game must not take coins or tokens any other way than
 `minigame_start` (tokens) and `spend` (coins).

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { THEMES, type ThemeId } from "@/lib/brand";
@@ -10,9 +10,19 @@ function setCookie(name: string, value: string) {
   document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax`;
 }
 
-export function ThemeSwitcher({ userId, initial }: { userId: string; initial: ThemeId }) {
+/** light/dark lives in a cookie; the profile keeps a copy so the Roblox game can follow it (an error before database update 0045: ignored) */
+async function saveMode(userId: string, m: string) {
+  await createClient().from("profiles").update({ theme_mode: m === "dark" ? "dark" : "light" }).eq("id", userId);
+}
+
+export function ThemeSwitcher({ userId, initial, savedMode }: { userId: string; initial: ThemeId; savedMode?: string | null }) {
   const [theme, setTheme] = useState<ThemeId>(initial);
   const [mode, setMode] = useState(() => (typeof document !== "undefined" ? document.documentElement.dataset.mode : "light") || "light");
+  // the profile's copy is behind (dark mode picked before it was saved): catch it up once
+  useEffect(() => {
+    const m = document.documentElement.dataset.mode === "dark" ? "dark" : "light";
+    if (savedMode && savedMode !== m) void saveMode(userId, m);
+  }, [userId, savedMode]);
 
   async function pick(t: ThemeId) {
     setTheme(t);
@@ -21,12 +31,13 @@ export function ThemeSwitcher({ userId, initial }: { userId: string; initial: Th
     applyThemeColor(t, document.documentElement.dataset.mode);
     await createClient().from("profiles").update({ theme: t }).eq("id", userId);
   }
-  function toggleMode() {
+  async function toggleMode() {
     const m = mode === "dark" ? "light" : "dark";
     setMode(m);
     document.documentElement.dataset.mode = m;
     setCookie("fb_mode", m);
     applyThemeColor(document.documentElement.dataset.theme, m);
+    await saveMode(userId, m);
   }
 
   return (

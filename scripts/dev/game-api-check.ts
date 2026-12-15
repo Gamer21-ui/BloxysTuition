@@ -59,7 +59,7 @@ async function main() {
   r = await call({ action: "ping" }, { key: NEXT, deps: { keys: [KEY, NEXT] } });
   check(r.status === 200, "the next key works while rotating");
   r = await call({ action: "ping" });
-  check(r.status === 200 && r.body.ok === true && r.body.api === 5 && r.body.db === 5, "ping: api 5, database ready", r.body);
+  check(r.status === 200 && r.body.ok === true && r.body.api === 6 && r.body.db === 6, "ping: api 6, database ready", r.body);
 
   // ---------------------------------------------------------------- validation
   r = await call(null, { raw: "{not json" });
@@ -168,7 +168,7 @@ async function main() {
   r = await call({ action: "speedup_questions", roblox_id: 7199 });
   check(r.status === 200 && r.body.linked === false, "speedup_questions: not linked");
 
-  // ---------------------------------------------------------------- v5: Quiz Battle, boards, track, tycoon completion
+  // ---------------------------------------------------------------- v5: Quiz Battle and the boards
   r = await call({ action: "minigame_start", match_id: "api-qb-0001", mode: "1v1", game: "quiz_battle", players: [{ roblox_id: 7171 }, { roblox_id: 7172 }] });
   check(r.status === 200 && r.body.pot === 10 && r.body.players.every((p: { paid: number }) => p.paid === 5), "Quiz Battle: same 5-token entry", r.body);
   r = await call({ action: "minigame_finish", match_id: "api-qb-0001", winners: [7172] });
@@ -178,17 +178,85 @@ async function main() {
   r = await call({ action: "leaderboard", board: "weekly" });
   check(r.status === 200 && Array.isArray(r.body.rows) && r.body.me === null && r.body.resets_at, "leaderboard: weekly board", r.body);
   r = await call({ action: "leaderboard", board: "alltime", limit: 5, roblox_id: 7171 });
-  check(r.status === 200 && r.body.rows.length <= 5 && r.body.me?.on_board === true && typeof r.body.rows[0]?.level === "number", "leaderboard: all-time with my place", r.body);
+  check(r.status === 200 && r.body.rows.length <= 5 && r.body.me?.on_board === true && typeof r.body.rows[0]?.level === "number"
+    && r.body.rows.every((x: object) => "roblox_id" in x && !("name" in x)), "leaderboard: all-time with my place, never a website name", r.body);
   r = await call({ action: "leaderboard", board: "monthly" });
   check(r.status === 400, "leaderboard: alltime or weekly only");
   r = await call({ action: "track", roblox_id: 7171 });
-  check(r.status === 200 && r.body.linked === true && r.body.track === "standard" && r.body.tycoon?.cost_percent === 100 && r.body.on_leaderboards === true, "track: standard", r.body);
+  check(r.status === 400, "track is gone in v6 (profile.track)");
   r = await call({ action: "tycoon_complete", roblox_id: 7171 });
-  check(r.status === 200 && r.body.ok === true && r.body.new === true && r.body.title === "Academy Architect" && r.body.items?.length === 3, "tycoon_complete: title and cosmetics", r.body);
-  r = await call({ action: "tycoon_complete", roblox_id: 7171 });
-  check(r.body.ok === true && r.body.new === false, "tycoon_complete again: nothing new", r.body);
-  r = await call({ action: "tycoon_complete", roblox_id: 7199 });
-  check(r.body.ok === false && r.body.error === "not_linked", "tycoon_complete: not linked");
+  check(r.status === 400, "tycoon_complete is gone in v6 (milestone)");
+
+  // ---------------------------------------------------------------- v6: profile fields and theme
+  const hex = /^#[0-9A-F]{6}$/;
+  psql(`update profiles set theme = 'retro', theme_mode = 'dark', tier = 'O' where id = '00000000-0000-0000-0000-000000000071'`);
+  r = await call({ action: "profile", roblox_id: 7171 });
+  check(r.body.theme?.name === "Retro (dark)" && ["background", "surface", "accent", "text"].every((k) => hex.test(r.body.theme[k])) && !("theme_mode" in r.body),
+    "profile: the site theme as #RRGGBB colours", r.body);
+  check(typeof r.body.week_xp === "number" && typeof r.body.alltime_xp === "number" && r.body.days_enrolled === 0 && r.body.week_resets_at
+    && r.body.track?.name === "standard" && r.body.track.on_leaderboards === true && Array.isArray(r.body.milestones), "profile: week_xp, track and milestones", r.body);
+  psql(`update profiles set theme = 'gamer', theme_mode = 'dark' where id = '00000000-0000-0000-0000-000000000071'`);
+  r = await call({ action: "profile", roblox_id: 7171 });
+  check(r.body.theme?.name === "Dark Gamer" && r.body.theme.background === "#090911" && r.body.theme.accent === "#FF4655", "profile: Dark Gamer theme", r.body);
+  psql(`update profiles set theme = 'bloxy', theme_mode = 'light' where id = '00000000-0000-0000-0000-000000000071'`);
+
+  // ---------------------------------------------------------------- v6: milestones
+  r = await call({ action: "milestone", roblox_id: 7171, milestone: "tycoon_complete", request_id: "ms-7171-tycoon_complete" });
+  check(r.status === 200 && r.body.ok === true && r.body.duplicate === false && r.body.xp === 250 && r.body.coins === 50
+    && r.body.title === "Academy Architect" && r.body.items?.length === 3, "milestone: tycoon complete pays 250 XP and 50 coins, with the title and cosmetics", r.body);
+  r = await call({ action: "milestone", roblox_id: 7171, milestone: "tycoon_complete", request_id: "ms-7171-tycoon_complete" });
+  check(r.body.ok === true && r.body.duplicate === true && r.body.xp === 250, "milestone again: duplicate, pays nothing more", r.body);
+  r = await call({ action: "milestone", roblox_id: 7171, milestone: "as_one_year", request_id: "ms-7171-as_one_year" });
+  check(r.status === 200 && r.body.ok === false && r.body.error === "not_eligible" && r.body.message, "milestone: as_one_year only for AS students", r.body);
+  r = await call({ action: "milestone", roblox_id: 7171, milestone: "headmaster" });
+  check(r.status === 400, "milestone: unknown name");
+  r = await call({ action: "milestone", roblox_id: 7199, milestone: "tycoon_complete" });
+  check(r.body.ok === false && r.body.error === "not_linked", "milestone: not linked");
+  r = await call({ action: "profile", roblox_id: 7171 });
+  check(r.body.milestones?.[0]?.key === "tycoon_complete" && r.body.title === "Academy Architect", "profile: the milestone is listed and its title worn", r.body);
+
+  // ---------------------------------------------------------------- v6: quiz answers
+  const qa = { action: "quiz_answers", roblox_id: 7172, match_id: "api-qa-0001", game: "obby",
+    answers: [{ question_id: qs[0].id, choice: qs[0].correct, ms: 2100 }, { question_id: qs[1].id, choice: (qs[1].correct + 1) % 2, ms: 900 }] };
+  r = await call(qa);
+  check(r.status === 200 && r.body.linked === true && r.body.right === 1 && r.body.wrong === 1 && r.body.xp === 5 && r.body.duplicate === false,
+    "quiz_answers: 5 XP for the right one, the wrong one to Fix my mistakes", r.body);
+  r = await call(qa);
+  check(r.body.duplicate === true && r.body.xp === 0, "quiz_answers: a retry pays nothing", r.body);
+  r = await call({ action: "quiz_answers", roblox_id: 7199, match_id: "api-qa-0002", answers: [] });
+  check(r.status === 200 && r.body.linked === false, "quiz_answers: not linked");
+  r = await call({ action: "quiz_answers", roblox_id: 7172, match_id: "api-qa-0003", answers: Array.from({ length: 61 }, () => ({ question_id: qs[0].id, choice: 0 })) });
+  check(r.status === 400, "quiz_answers: at most 60 answers");
+
+  // ---------------------------------------------------------------- v6: Duel Arena
+  const duel = { action: "duel_result", match_id: "api-duel-0001", players: [{ roblox_id: 7171, right: 5, health_left: 80, won: true }, { roblox_id: 7172, right: 3, health_left: 0, won: false }] };
+  r = await call(duel);
+  check(r.status === 200 && r.body.ok === true && r.body.duplicate === false && r.body.players[0].result === "win" && r.body.players[0].xp === 20
+    && r.body.players[1].result === "loss" && r.body.players[1].xp === 0, "duel_result: 20 XP for the win, nothing for the loss", r.body);
+  r = await call(duel);
+  check(r.body.ok === true && r.body.duplicate === true && r.body.players[0].xp === 20, "duel_result: the same match counts once", r.body);
+  r = await call({ action: "duel_result", match_id: "api-duel-0002", players: [{ roblox_id: 7171 }, { roblox_id: 7171 }] });
+  check(r.status === 400 && /two different/.test(r.body.message), "duel_result: two different players", r.body);
+  r = await call({ action: "duel_result", match_id: "api-duel-0002", players: [{ roblox_id: 7171, won: true }, { roblox_id: 7172, won: true }] });
+  check(r.status === 400 && /only one/.test(r.body.message), "duel_result: one winner at most", r.body);
+  r = await call({ action: "duel_result", match_id: "api-duel-0002", players: [{ roblox_id: 7171 }] });
+  check(r.status === 400, "duel_result: exactly two players");
+  r = await call({ action: "duel_result", match_id: "api-duel-0003", players: [{ roblox_id: 7171 }, { roblox_id: 7199 }] });
+  check(r.body.ok === true && r.body.players[0].result === "draw" && r.body.players[0].xp === 10 && r.body.players[1].linked === false,
+    "duel_result: a draw against a player who isn't linked", r.body);
+
+  // ---------------------------------------------------------------- v6: notes for the book
+  psql(`insert into study_notes(student_id, topic, body, from_tutor) values ('00000000-0000-0000-0000-000000000071', 'Physics', 'Speed = distance / time', false)`);
+  r = await call({ action: "notes", roblox_id: 7171, count: 5 });
+  type Note = { id: string; topic: string | null; text: string; from_tutor: boolean };
+  const mine = (r.body.notes as Note[] | undefined)?.find((x) => x.text === "Speed = distance / time");
+  check(r.status === 200 && r.body.linked === true && mine?.topic === "Physics" && mine.from_tutor === false
+    && (r.body.notes as Note[]).every((x) => x.id && x.text.length <= 140 && typeof x.from_tutor === "boolean" && Object.keys(x).length === 4),
+    "notes: the student's own and the tutor's shared ones, id/topic/text/from_tutor only", r.body);
+  r = await call({ action: "notes", roblox_id: 7171, count: 25 });
+  check(r.status === 400, "notes: count 1-20");
+  r = await call({ action: "notes", roblox_id: 7199 });
+  check(r.status === 200 && r.body.linked === false, "notes: not linked");
 
   // ---------------------------------------------------------------- limits and missing SQL
   r = await call({ action: "link", roblox_id: 7199, code: "NOPE99" }, { deps: { limit: (k) => !k.startsWith("game-link:") } });

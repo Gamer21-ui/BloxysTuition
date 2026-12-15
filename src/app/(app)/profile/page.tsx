@@ -24,7 +24,7 @@ export default async function Profile() {
         <PrestigeCard xp={me.xp} prestige={me.prestige} lifetime={me.lifetime_xp ?? 0} />
       </>)}
       <SectionTitle>Theme</SectionTitle>
-      <ThemeSwitcher userId={me.id} initial={me.theme} />
+      <ThemeSwitcher userId={me.id} initial={me.theme} savedMode={me.theme_mode} />
       <SectionTitle>Avatar</SectionTitle>
       <AvatarEditor
         level={unlockLevel(me.xp, me.prestige ?? 0)}

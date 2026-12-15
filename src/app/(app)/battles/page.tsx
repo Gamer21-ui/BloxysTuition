@@ -31,6 +31,22 @@ export default async function Battles({ searchParams }: { searchParams: Promise<
       .eq("user_id", me.id).eq("battle.status", "finished").order("joined_at", { ascending: false }).limit(10),
   ]);
 
+  // Roblox Duel Arena results (empty until database update 0045 has been run), mixed in with the site's battles
+  const { data: duels } = await sb.from("game_duel_players").select("result, right_answers, created_at").eq("user_id", me.id)
+    .order("created_at", { ascending: false }).limit(10);
+  type Recent = { at: string; res: "Win" | "Loss" | "Draw"; text: string; side: string; href?: string };
+  const recent: Recent[] = [
+    ...(mine || []).map((m) => {
+      const b = m.battle as unknown as { code: string; mode: string; winner_team: number; created_at: string; course: { title: string } | null };
+      const res: Recent["res"] = b.winner_team === 0 ? "Draw" : b.winner_team === m.team ? "Win" : "Loss";
+      return { at: b.created_at, res, text: `${b.mode} · ${b.course?.title || "All subjects"}`, side: `${m.score} pts`, href: `/battles/${b.code}` };
+    }),
+    ...((duels as { result: string; right_answers: number; created_at: string }[] | null) || []).map((d) => ({
+      at: d.created_at, res: (d.result === "win" ? "Win" : d.result === "loss" ? "Loss" : "Draw") as Recent["res"],
+      text: "Roblox Duel Arena", side: `${d.right_answers} right`,
+    })),
+  ].sort((x, y) => new Date(y.at).getTime() - new Date(x.at).getTime()).slice(0, 10);
+
   // 🎯 bounties (empty until the bounty database update has been run)
   const { data: wanted, error: wantedErr } = await sb.rpc("most_wanted", { p_limit: 6 });
   const myStreak = (me as { win_streak?: number }).win_streak ?? 0;
@@ -99,17 +115,18 @@ export default async function Battles({ searchParams }: { searchParams: Promise<
       )}
 
       <SectionTitle>Your recent battles</SectionTitle>
-      {!mine?.length ? <Empty>No battles finished yet.</Empty> : (
+      {!recent.length ? <Empty>No battles finished yet.</Empty> : (
         <Card className="divide-y divide-line p-0">
-          {mine.map((m, i) => {
-            const b = m.battle as unknown as { code: string; mode: string; winner_team: number; created_at: string; course: { title: string } | null };
-            const res = b.winner_team === 0 ? "Draw" : b.winner_team === m.team ? "Win" : "Loss";
-            return (
-              <Link key={i} href={`/battles/${b.code}`} className="flex items-center justify-between px-4 py-3 hover:bg-surface2">
-                <span><b className={res === "Win" ? "text-good" : res === "Loss" ? "text-bad" : "text-warn"}>{res}</b> · {b.mode} · {b.course?.title || "All subjects"}</span>
-                <span className="text-sm text-muted">{m.score} pts · {timeAgo(b.created_at)}</span>
-              </Link>
+          {recent.map((r, i) => {
+            const row = (
+              <>
+                <span><b className={r.res === "Win" ? "text-good" : r.res === "Loss" ? "text-bad" : "text-warn"}>{r.res}</b> · {r.text}</span>
+                <span className="text-sm text-muted">{r.side} · {timeAgo(r.at)}</span>
+              </>
             );
+            return r.href
+              ? <Link key={i} href={r.href} className="flex items-center justify-between px-4 py-3 hover:bg-surface2">{row}</Link>
+              : <div key={i} className="flex items-center justify-between px-4 py-3">{row}</div>;
           })}
         </Card>
       )}

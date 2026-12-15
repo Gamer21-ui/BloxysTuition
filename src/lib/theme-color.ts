@@ -13,3 +13,21 @@ export function applyThemeColor(theme?: string | null, mode?: string | null) {
   if (typeof document === "undefined") return;
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", themeColor(theme, mode)));
 }
+
+/** The rest of each theme for the Roblox game's GUI (globals.css): panels, the main button colour and text. */
+const GAME_COLORS: Record<string, { light: [string, string, string]; dark: [string, string, string]; name: string }> = {
+  //            surface     primary     ink          (light)      surface     primary     ink         (dark)
+  bloxy: { name: "Bloxy", light: ["#ffffff", "#58cc02", "#1e293b"], dark: ["#202f36", "#58cc02", "#f1f7fa"] },
+  gamer: { name: "Dark Gamer", light: ["#11111f", "#ff4655", "#e9ebff"], dark: ["#11111f", "#ff4655", "#e9ebff"] },
+  retro: { name: "Retro", light: ["#ffffff", "#0d69ac", "#141414"], dark: ["#303036", "#348ed6", "#ebebeb"] },
+};
+export type GameTheme = { name: string; background: string; surface: string; accent: string; text: string };
+/** profile.theme for the game: the student's site theme as "#RRGGBB" colours, or null for a theme it doesn't know */
+export function gameTheme(theme?: string | null, mode?: string | null): GameTheme | null {
+  const g = theme ? GAME_COLORS[theme] : undefined;
+  if (!g) return null;
+  const dark = mode === "dark" && theme !== "gamer";
+  const [surface, accent, text] = dark ? g.dark : g.light;
+  const up = (s: string) => s.toUpperCase();
+  return { name: g.name + (dark ? " (dark)" : ""), background: up(themeColor(theme, mode)), surface: up(surface), accent: up(accent), text: up(text) };
+}

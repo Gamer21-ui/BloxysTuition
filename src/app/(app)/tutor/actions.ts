@@ -134,6 +134,26 @@ export async function deleteRevision(fd: FormData) {
   revalidatePath(`/tutor/students/${str(fd, "student")}`);
 }
 
+// ---------------------------------------------------------------- notes for the Roblox game's book
+/** one student's book, or ("to" = a course id) everyone taking that course; note_add checks the text (140, no links) */
+export async function addBookNote(fd: FormData) {
+  await requireTutor();
+  const student = uuid.parse(str(fd, "student"));
+  const course = str(fd, "to") && str(fd, "to") !== "me" ? uuid.parse(str(fd, "to")) : null;
+  const sb = await createClient();
+  const { error } = await sb.rpc("note_add", { p_body: str(fd, "body"), p_topic: opt(fd, "topic"), p_student: course ? null : student, p_course: course });
+  if (error) await fail(error.message);
+  revalidatePath(`/tutor/students/${student}`);
+}
+
+export async function deleteBookNote(fd: FormData) {
+  await requireTutor();
+  const sb = await createClient();
+  const { error } = await sb.rpc("note_delete", { p_id: uuid.parse(str(fd, "id")) });
+  if (error) await fail(error.message);
+  revalidatePath(`/tutor/students/${str(fd, "student")}`);
+}
+
 export async function deleteNote(fd: FormData) {
   await requireTutor();
   const id = uuid.parse(str(fd, "id"));
