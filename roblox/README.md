@@ -13,7 +13,8 @@ What's in it:
   and the daily token caps.
 - **Phase 6, boosts**: finished tycoon stages and pets raise the XP and coins earned on the website (up to 2.75x XP,
   1.5x coins). Five pets, bought with coins, follow you around. The website applies the boost, then its caps.
-- Hook for later: one build-timer cut function (Phase 8).
+- **Phase 8, revision speed-ups**: while a build runs, "Revise: build faster" in the Build menu asks O/AS/A Level
+  revision questions (the tutor's own first). Each right answer takes 10% off that build, at most half.
 
 ![Full campus](docs/preview-campus.jpg)
 ![Courtyard close-up](docs/preview-courtyard.jpg)
@@ -148,17 +149,22 @@ on the website branch, which sets the 2.75x ceiling as economy rule `game_boost_
 Mini-game prizes, conversions and tokens are never boosted. Pets are bought like upgrades (`pet-<userId>-<petId>`
 request id, so each is charged once ever) and are saved in the `Pets_v1` DataStore. Pet models: `Builders/Pets/`.
 
-### Hook for later
+### Revision speed-ups (Phase 8)
 
-- **Phase 8 revision questions**: `TycoonService.cutBuildTimer(player, seconds, reason)` takes time off the running
-  build and returns the seconds taken off. It never cuts more than half of a build's timer in total
-  (`Config.Tycoon.MaxTimerCut`, rule in `TycoonRules.cutTimer`, tested).
+- Build menu > **Revise: build faster** (shown while a build runs and it can still be cut): 3 questions at a time.
+- The server fetches them (`speedup_questions`) and keeps the right answers; players only see prompts and options,
+  and after answering, the right option and the tutor's explanation.
+- Each answer goes to the website (`speedup`, build id = the purchase id `ty-<robloxId>-<upgradeId>`), which checks
+  it and answers with the build's **total** cut: 10% of the build's time per right answer, never more than half.
+  `TycoonRules.setCut` applies it (tested); on join the game re-reads the cut, so it carries across servers.
+- No XP, coins or tokens from these: the reward is the shorter timer. Wrong bank answers go to the student's
+  Fix my mistakes deck on the website. Code: `Services/SpeedupService.luau`, `client/UI/SpeedupPanel.luau`.
 
 ---
 
 ## Website API the game expects
 
-API version 3 (the contract is `docs/ROBLOX-API.md` on the website branch). Every call is
+API version 4 (the contract is `docs/ROBLOX-API.md` on the website branch). Every call is
 `POST <ApiUrl>/api/game` from Roblox **servers** only, JSON body with an `action`, header `x-game-key: <ROBLOX_GAME_KEY>`.
 `roblox_id` is always `Player.UserId` read on the server. Everything is in `src/server/Services/Api.luau`
 (`Api.Path`, `Api.Actions`, and `Api.normalizeBalance` / `Api.normalizeMatch` for the answers).
@@ -169,11 +175,12 @@ API version 3 (the contract is `docs/ROBLOX-API.md` on the website branch). Ever
 | `link` | typing the 6-character code | `Api.link` |
 | `profile` | name, tier, coins, tokens, `weeks_enrolled` | `Api.profile` |
 | `wallet` | tokens, coins, the mini-game rules now | `Api.wallet` |
-| `questions`, `result` | revision questions (Phase 8, ready, not used yet) | `Api.questions`, `Api.result` |
+| `questions`, `result` | match questions and XP (ready, not used yet) | `Api.questions`, `Api.result` |
 | `minigame_start` / `_finish` / `_cancel` | mini-game entries and prizes | `Api.minigameStart` / `Finish` / `Cancel` |
 | `spend` | coins for upgrades and pets (`tycoon:<upgradeId>`, `pet:<petId>`, one request id per purchase) | `Api.spend` |
 | `convert` | tokens into coins, steps of 2, weekly coin cap | `Api.convert` |
 | `boost` | tycoon stages and best pet, on join / stage done / pet bought | `Api.setBoost` |
+| `speedup_questions`, `speedup` | revision questions that cut a build's timer (v4) | `Api.speedupQuestions`, `Api.speedup` |
 
 `spend`, `convert` and `boost` are API v3 (website SQL `0042_game_spend_convert.sql`). A repeated request id
 charges nothing and still answers ok, so the item is given whenever `ok` is true and never when it is false.
@@ -203,7 +210,7 @@ src/server/                 ServerScriptService.Server (never visible to players
   MiniGames/                FallingTiles, OrbRush, Common
   World/                    Hub (plaza, kiosks, pads, lighting) and Plots
 src/client/                 StarterPlayerScripts.Client: HUD, link screen, build menu, converter, mini-games, pets
-tests/run.luau              197 checks of the economy and boost rules (run with Lune)
+tests/run.luau              204 checks of the economy, boost and speed-up rules (run with Lune)
 tools/preview/              renders builder output to images outside Roblox
 ```
 

@@ -5,8 +5,8 @@
 -- Buying an upgrade uses the request id "ty-<userId>-<upgradeId>", so the website charges each
 -- upgrade once ever: if the game crashes after paying but before saving, buying it again is free.
 --
--- Phase 8 hook: TycoonService.cutBuildTimer(player, seconds, reason) takes time off the running
--- build (revision questions), never more than half of its timer in total (Config.Tycoon.MaxTimerCut).
+-- Phase 8: revision answers (SpeedupService, API "speedup") cut the running build's timer. The website keeps the
+-- total cut per build (id = the purchase id); TycoonService.applyCut sets it, never more than half the timer.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -282,25 +282,46 @@ local function finishBuilds(player: Player, now: number)
 	State.push(player)
 end
 
--- Phase 8 hook (revision questions). Takes up to `seconds` off the player's running build.
--- Returns the seconds actually taken off (0 if nothing is building or the half-timer limit is used up).
-function TycoonService.cutBuildTimer(player: Player, seconds: number, reason: string?): number
+-- the build running now, its website id ("ty-<userId>-<upgradeId>") and full time, or nil
+function TycoonService.runningBuild(player: Player): (Rules.Building?, string?)
 	local sess = sessions[player]
-	if not sess or not sess.loaded or type(seconds) ~= "number" then
-		return 0
-	end
-	local b = sess.state.building[1]
+	local b = sess and sess.loaded and sess.state.building[1] or nil
 	if not b then
+		return nil, nil
+	end
+	return b, "ty-" .. player.UserId .. "-" .. b.id
+end
+
+-- Phase 8: the website's TOTAL cut for this build (seconds). Returns the seconds newly taken off.
+function TycoonService.applyCut(player: Player, upgradeId: string, totalCut: number): number
+	local sess = sessions[player]
+	if not sess or not sess.loaded or type(totalCut) ~= "number" then
 		return 0
 	end
-	local applied = Rules.cutTimer(b, seconds, os.time())
-	if applied > 0 then
-		sess.dirty = true
-		State.push(player)
-		Remotes.toast(player, string.format("%s: %s faster%s", Catalog.ById[b.id].name, Format.duration(applied), if reason then " (" .. reason .. ")" else ""), "good")
-		finishBuilds(player, os.time())
+	for _, b in sess.state.building do
+		if b.id == upgradeId then
+			local applied = Rules.setCut(b, totalCut, os.time())
+			if applied > 0 then
+				sess.dirty = true
+				task.spawn(save, player)
+				State.push(player)
+				finishBuilds(player, os.time())
+			end
+			return applied
+		end
 	end
-	return applied
+	return 0
+end
+
+-- on join: the cut may have grown on another server
+local function syncCut(player: Player)
+	local b, buildId = TycoonService.runningBuild(player)
+	if b and buildId and Profiles.get(player).balance.linked then
+		local r, total = Api.speedup(player.UserId, buildId, b.duration, {})
+		if r.ok and total then
+			TycoonService.applyCut(player, b.id, total)
+		end
+	end
 end
 
 -- ---------------------------------------------------------------- players
@@ -326,6 +347,7 @@ local function onJoin(player: Player)
 	finishBuilds(player, os.time())
 	Boosts.setStages(player, Rules.stagesComplete(sess.state))
 	State.push(player)
+	task.delay(5, syncCut, player) -- after the profile has loaded
 end
 
 local function onLeave(player: Player)

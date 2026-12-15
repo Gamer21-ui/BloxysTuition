@@ -11,11 +11,13 @@ local UI = require(script.Parent.Kit)
 local ClientState = require(script.Parent.Parent.ClientState)
 
 local BuildPanel = {}
+BuildPanel.onSpeedup = nil :: (() -> ())? -- set by Main: opens the revision screen
 
 local panel: Frame
 local header: TextLabel
 local progressFill: Frame
 local progressText: TextLabel
+local speedupButton: TextButton
 local list: ScrollingFrame
 local toastFn: (string, string?) -> ()
 local lastState: { [string]: any } = {}
@@ -114,6 +116,7 @@ end
 local function tick()
 	local state = rules()
 	local b = state.building[1]
+	speedupButton.Visible = b ~= nil and b.cut < math.floor(b.duration * Config.Tycoon.MaxTimerCut)
 	if not b then
 		progressText.Text = "Builders are free. Pick something to build."
 		progressFill.Size = UDim2.fromScale(0, 1)
@@ -130,7 +133,13 @@ function BuildPanel.mount(gui: ScreenGui, close: () -> (), toast: (string, strin
 	local body
 	panel, body = UI.panel(gui, "Build your school", UDim2.new(0.6, 0, 0.78, 0), close)
 	header = UI.text({ Parent = body, Text = "", TextSize = 14, Size = UDim2.new(1, 0, 0, 20) })
-	local bar = UI.new("Frame", { Parent = body, BackgroundColor3 = UI.C.Navy, Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 30) }, { UI.corner(8) })
+	local bar = UI.new("Frame", { Parent = body, BackgroundColor3 = UI.C.Navy, Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, -170, 0, 30) }, { UI.corner(8) })
+	speedupButton = UI.button("Revise: build faster", UI.C.Glow, function()
+		if BuildPanel.onSpeedup then
+			BuildPanel.onSpeedup()
+		end
+	end, { Parent = body, Position = UDim2.new(1, -162, 0, 26), Size = UDim2.fromOffset(162, 30), Visible = false })
+	speedupButton.TextColor3 = UI.C.Night
 	progressFill = UI.new("Frame", { Parent = bar, BackgroundColor3 = UI.C.Royal, Size = UDim2.fromScale(0, 1) }, { UI.corner(8) })
 	progressText = UI.text({ Parent = bar, Text = "", Font = UI.F.Bold, TextSize = 14, TextColor3 = UI.C.White, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 2 })
 	list = UI.new("ScrollingFrame", {

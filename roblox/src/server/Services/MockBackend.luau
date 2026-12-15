@@ -27,6 +27,8 @@ type Account = { coins: number, tokens: number, tier: string, weeks: number, nam
 local accounts: { [number]: Account } = {}
 local seenRequests: { [string]: { [string]: any } } = {}
 
+local speedups: { [string]: { seconds: number, right: number, answered: { [string]: boolean } } } = {}
+
 type MockMatch = { mode: string, status: string, players: { { [string]: any } }, paid: { [number]: boolean } }
 local matches: { [string]: MockMatch } = {}
 
@@ -218,7 +220,7 @@ function MockBackend.handle(action: string, body: { [string]: any }): (boolean, 
 
 	local a = accounts[id]
 	if not a then
-		if action == "spend" or action == "convert" or action == "boost" then
+		if action == "spend" or action == "convert" or action == "boost" or action == "speedup" then
 			return false, 200, { ok = false, error = "not_linked", message = "Link your account first.", linked = false }
 		end
 		return true, 200, { linked = false }
@@ -243,6 +245,46 @@ function MockBackend.handle(action: string, body: { [string]: any }): (boolean, 
 			end
 		end
 		return true, 200, { linked = true, right = right, xp = right * 5 + (if body.won then 20 else 0), coins = 0 }
+	elseif action == "speedup_questions" then
+		local list = {}
+		for i = 1, math.clamp(tonumber(body.count) or 3, 1, 10) do
+			table.insert(list, {
+				id = "rev-" .. math.random(1, 1e6), kind = if i == 1 then "revision" else "bank",
+				prompt = "Test question: what is " .. i .. " + " .. i .. "?",
+				options = { tostring(i * 2 + 1), tostring(i * 2), tostring(i) }, correct = 1,
+				explanation = i .. " + " .. i .. " = " .. i * 2 .. ".", topic = "Test topic",
+			})
+		end
+		return true, 200, { linked = true, questions = list }
+	elseif action == "speedup" then
+		local bid, secs = body.build_id, body.build_seconds
+		if type(bid) ~= "string" or #bid < 1 or #bid > 100 then
+			return refuse(400, "bad_request", "bad build id")
+		end
+		if type(secs) ~= "number" or secs < 1 or secs > 2592000 then
+			return refuse(400, "bad_request", "build_seconds must be 1 to 2592000")
+		end
+		local sp = speedups[bid] or { seconds = secs, right = 0, answered = {} }
+		speedups[bid] = sp
+		local right, wrong, ignored = 0, 0, 0
+		for _, ans in (if type(body.answers) == "table" then body.answers else {}) do
+			if sp.answered[ans.question_id] then
+				ignored += 1
+			else
+				sp.answered[ans.question_id] = true
+				if ans.choice == 1 then -- every mock question's answer is option 2
+					right += 1
+				else
+					wrong += 1
+				end
+			end
+		end
+		sp.right += right
+		local maxCut = math.floor(sp.seconds * 0.5)
+		return true, 200, {
+			ok = true, linked = true, build_id = bid, build_seconds = sp.seconds, right = right, wrong = wrong, ignored = ignored,
+			right_total = sp.right, cut_seconds = math.min(maxCut, math.floor(sp.seconds * 0.1 * sp.right)), max_cut_seconds = maxCut,
+		}
 	elseif action == "convert" then
 		return once(body.request_id, function()
 			local t = body.tokens

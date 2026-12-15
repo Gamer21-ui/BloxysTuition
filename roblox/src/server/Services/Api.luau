@@ -2,7 +2,7 @@
 -- The game's only door to the website: HTTPS calls to the Vercel API (never to the database).
 -- Runs on the server only; players' computers can't see this script or the key.
 --
--- Website API version 3 (docs/ROBLOX-API.md on the website branch): one route, POST <url>/api/game, with the
+-- Website API version 4 (docs/ROBLOX-API.md on the website branch): one route, POST <url>/api/game, with the
 -- shared secret in the x-game-key header and the JSON body's "action" saying what to do.
 --   * Api.Path, Api.KeyHeader   the route and the header name
 --   * Api.Actions               every action the game uses
@@ -38,6 +38,8 @@ Api.Actions = {
 	spend = true, -- v3: { roblox_id, currency = "coins", amount 1-5000, item, request_id } -> { ok, duplicate, spent, coins, tokens, ... }
 	convert = true, -- v3: { roblox_id, tokens (steps of 2), request_id } -> { ok, duplicate, converted, coins, tokens, convert }
 	boost = true, -- v3: { roblox_id, stages 0-7, pet } -> { linked, xp_mult, coin_mult }
+	speedup_questions = true, -- v4: { roblox_id, count 1-10 } -> { linked, questions = { { id, kind, prompt, options, correct, explanation } } }
+	speedup = true, -- v4: { roblox_id, build_id, build_seconds, answers } -> { ok, right, wrong, ignored, cut_seconds, ... }
 }
 Api.Timeout = 15
 Api.Retries = 2 -- extra tries on network errors, 429 and 5xx (v2: every call can be repeated with the same body)
@@ -405,6 +407,53 @@ end
 function Api.minigameCancel(matchId: string): (Result, Match?)
 	local r = Api.request("minigame_cancel", { match_id = matchId })
 	return r, if r.ok then Api.normalizeMatch(r.data) else nil
+end
+
+-- ---------------------------------------------------------------- revision speed-ups (v4, Phase 8)
+
+export type SpeedupQuestion = { id: string, kind: string, prompt: string, options: { string }, correct: number, explanation: string?, topic: string? }
+
+-- Revision questions for this student (the tutor's own first, then their subjects' bank; O/AS/A Level only).
+-- `correct` stays on the server: never send it to a client before the player answers.
+function Api.speedupQuestions(userId: number, count: number): (Result, { SpeedupQuestion }?)
+	local r = Api.request("speedup_questions", { roblox_id = userId, count = math.clamp(math.floor(count), 1, 10) })
+	if not r.ok or type(r.data) ~= "table" or r.data.linked == false then
+		return r, nil
+	end
+	local list: { SpeedupQuestion } = {}
+	for _, q in (if type(r.data.questions) == "table" then r.data.questions else {}) do
+		if type(q.id) == "string" and type(q.prompt) == "string" and type(q.options) == "table" and type(num(q.correct)) == "number" then
+			local options = {}
+			for _, o in q.options do
+				table.insert(options, tostring(o))
+			end
+			table.insert(list, {
+				id = q.id,
+				kind = if type(q.kind) == "string" then q.kind else "bank",
+				prompt = q.prompt,
+				options = options,
+				correct = num(q.correct) :: number,
+				explanation = if type(q.explanation) == "string" then q.explanation else nil,
+				topic = if type(q.topic) == "string" then q.topic else nil,
+			})
+		end
+	end
+	return r, list
+end
+
+-- Answers for one build. buildId = the purchase id ("ty-<userId>-<upgradeId>"), buildSeconds = the build's full
+-- time. Returns the website's TOTAL cut for this build so far (answers = {} just reads it).
+function Api.speedup(userId: number, buildId: string, buildSeconds: number, answers: { { question_id: string, choice: number? } }): (Result, number?)
+	local r = Api.request("speedup", {
+		roblox_id = userId,
+		build_id = buildId,
+		build_seconds = math.clamp(math.floor(buildSeconds), 1, 2592000),
+		answers = answers,
+	})
+	if r.ok and type(r.data) == "table" then
+		return r, num(r.data.cut_seconds)
+	end
+	return r, nil
 end
 
 -- ---------------------------------------------------------------- coins (v3)

@@ -196,6 +196,21 @@ function Rules.cutTimer(b: Building, requestedSeconds: number, now: number): num
 	return applied
 end
 
+-- Phase 8: the website says how much of this build's timer revision answers have cut in total (API "speedup",
+-- cut_seconds). Sets the build to that total, never above half its timer and never back down. Returns the seconds
+-- newly taken off by this call.
+function Rules.setCut(b: Building, totalCut: number, now: number): number
+	local maxCut = math.floor(b.duration * Config.Tycoon.MaxTimerCut)
+	local target = math.clamp(math.floor(totalCut), 0, maxCut)
+	if target <= b.cut or b.finishAt <= now then
+		return 0
+	end
+	local applied = target - b.cut
+	b.cut = target
+	b.finishAt = b.startedAt + b.duration - target
+	return applied
+end
+
 -- Merge two saved states (e.g. a save from another server): built wins over building,
 -- and a building entry keeps the earliest start so nobody gets a free reset.
 function Rules.merge(a: State, b: State): State

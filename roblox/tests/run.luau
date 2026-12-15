@@ -89,6 +89,17 @@ local b2 = { id = "y", startedAt = 0, finishAt = 100, duration = 1000, cut = 0 }
 eq(Tycoon.cutTimer(b2, 500, 50), 50, "cut never goes past now")
 eq(#Tycoon.finished({ built = {}, building = { b2 } }, 50), 1, "build finishes when the timer runs out")
 
+-- phase 8: the website's total cut
+local b3 = { id = "z", startedAt = 100, finishAt = 100 + 86400, duration = 86400, cut = 0 }
+eq(Tycoon.setCut(b3, 8640, 200), 8640, "one right answer: 10% off")
+eq(b3.finishAt, 100 + 86400 - 8640, "finish = start + duration - cut")
+eq(Tycoon.setCut(b3, 8640, 200), 0, "the same total again changes nothing (retry-safe)")
+eq(Tycoon.setCut(b3, 4000, 200), 0, "never back down")
+eq(Tycoon.setCut(b3, 99999, 200), 43200 - 8640, "never more than half")
+eq(b3.cut, 43200, "cut stops at half")
+local b4 = { id = "w", startedAt = 0, finishAt = 100, duration = 1000, cut = 0 }
+eq(Tycoon.setCut(b4, 300, 150), 0, "an already finished build is left alone")
+
 -- merge keeps built and the earliest build
 local m = Tycoon.merge(
 	{ built = { a = 5 }, building = { { id = "b", startedAt = 1, finishAt = 100, duration = 99, cut = 0 } } },
