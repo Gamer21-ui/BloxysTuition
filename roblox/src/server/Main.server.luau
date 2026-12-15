@@ -20,6 +20,7 @@ local LeaderboardService = require(script.Parent.Services.LeaderboardService)
 local AwardsService = require(script.Parent.Services.AwardsService)
 local OwnerService = require(script.Parent.Services.OwnerService)
 local DuelPadService = require(script.Parent.Services.DuelPadService)
+local IntroService = require(script.Parent.Services.IntroService)
 
 local Api = require(script.Parent.Services.Api)
 
@@ -47,6 +48,7 @@ LeaderboardService.start(hub.boards)
 AwardsService.start()
 OwnerService.start()
 DuelPadService.start(hub.duelPad, hub.duelBoard)
+IntroService.start()
 
 -- world prompts open the matching panel on that player's screen
 hub.linkPrompt.Triggered:Connect(function(player)

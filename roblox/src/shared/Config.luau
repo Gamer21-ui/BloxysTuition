@@ -17,6 +17,9 @@ Config.Link = {
 Config.Tycoon = {
 	-- how many upgrades can be under construction at the same time
 	MaxConcurrentBuilds = 1,
+	-- a student's very first build costs nothing (no website spend); it still takes its time (the tutorial shows
+	-- how right answers cut it). Once per player, saved with their school.
+	FirstBuildFree = true,
 	-- revision questions (Phase 8) can cut a build timer, but never by more than this share of it
 	MaxTimerCut = 0.5,
 	-- A Level (A2, final year) students get the fast track. Its prices and gates come from the website

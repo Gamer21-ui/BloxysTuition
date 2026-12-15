@@ -59,6 +59,7 @@ local function sanitize(raw: any): Rules.State
 			end
 		end
 	end
+	s.freeUsed = raw.freeUsed == true or nil
 	if type(raw.building) == "table" then
 		for _, b in raw.building do
 			if type(b) == "table" and Catalog.ById[b.id] and not s.built[b.id]
@@ -211,7 +212,7 @@ local function save(player: Player)
 	local mine = sess.state
 	local ok = Store.update(STORE, key(player), function(old)
 		local merged = Rules.merge(sanitize(old), mine)
-		return { v = 1, built = merged.built, building = merged.building }
+		return { v = 1, built = merged.built, building = merged.building, freeUsed = merged.freeUsed }
 	end)
 	if not ok then
 		sess.dirty = true -- try again on the next autosave
@@ -235,14 +236,20 @@ local function startBuild(player: Player, upgradeId: string): (boolean, string)
 	if not ok then
 		return false, why or "You can't build that yet."
 	end
-	local price = Rules.cost(upgradeId, who.pricing)
-	local requestId = "ty-" .. player.UserId .. "-" .. upgradeId
-	local r, balance = Api.spend(player.UserId, "coins", price, "tycoon:" .. upgradeId, requestId)
-	if not r.ok then
-		return false, r.error or "The website said no."
-	end
-	if balance then
-		Profiles.setBalance(player, balance)
+	-- the free first build: decided here on the server, nothing is sent to the website
+	local free = Rules.firstFree(sess.state)
+	if free then
+		sess.state.freeUsed = true
+	else
+		local price = Rules.cost(upgradeId, who.pricing)
+		local requestId = "ty-" .. player.UserId .. "-" .. upgradeId
+		local r, balance = Api.spend(player.UserId, "coins", price, "tycoon:" .. upgradeId, requestId)
+		if not r.ok then
+			return false, r.error or "The website said no."
+		end
+		if balance then
+			Profiles.setBalance(player, balance)
+		end
 	end
 	-- the state may have changed while we waited for the website
 	if sess.state.built[upgradeId] or Rules.isBuilding(sess.state, upgradeId) then
@@ -257,7 +264,8 @@ local function startBuild(player: Player, upgradeId: string): (boolean, string)
 	placeSite(player, b)
 	task.spawn(save, player)
 	State.push(player)
-	return true, string.format("Building %s: ready in %s.", Catalog.ById[upgradeId].name, Format.duration(duration))
+	return true, string.format("%s%s: ready in %s. Answer revision questions to finish it sooner.",
+		if free then "Your first build is free! Building " else "Building ", Catalog.ById[upgradeId].name, Format.duration(duration))
 end
 
 -- listeners for the number of finished stages (boosts, awards)
@@ -395,6 +403,7 @@ function TycoonService.start()
 			hasPlot = plot ~= nil,
 			built = sess.state.built,
 			building = sess.state.building,
+			freeUsed = sess.state.freeUsed == true,
 		}
 	end)
 

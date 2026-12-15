@@ -75,6 +75,22 @@ eq(Catalog.Stages[1].weekGate, 0, "stage 1 is open from day one")
 -- ---------------------------------------------------------------- tycoon rules
 local student = { linked = true, tier = "O", daysEnrolled = 0, coins = 1000 }
 local state = Tycoon.newState()
+-- the free first build (server only, no website spend)
+check(Tycoon.firstFree(state), "a new school's first build is free")
+eq(Tycoon.priceFor(state, "notice_board", nil), 0, "the first build costs nothing")
+check(Tycoon.canBuild(state, "notice_board", { linked = true, tier = "O", daysEnrolled = 0, coins = 0 }), "the free first build needs no coins")
+check(not Tycoon.canBuild(state, "notice_board", { linked = false, tier = "O", daysEnrolled = 0, coins = 0 }), "still needs a linked account")
+local used = Tycoon.newState()
+used.freeUsed = true
+check(not Tycoon.firstFree(used), "only once")
+local hasOne = Tycoon.newState()
+hasOne.built.front_path = 1
+check(not Tycoon.firstFree(hasOne), "not for a school that already has a build")
+local busy = Tycoon.newState()
+table.insert(busy.building, { id = "front_path", startedAt = 0, finishAt = 10, duration = 10, cut = 0 })
+check(not Tycoon.firstFree(busy), "not while the first build is still going")
+check(Tycoon.merge(Tycoon.newState(), used).freeUsed == true, "the free build stays used after a save merge")
+state.freeUsed = true -- the tests below are about paid builds
 check(Tycoon.canBuild(state, "front_path", student), "can build the path on day one")
 local ok, why = Tycoon.canBuild(state, "lamp_posts", student)
 check(not ok and why == "Build Front Path first", "lamps need the path: " .. tostring(why))

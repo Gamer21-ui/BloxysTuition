@@ -18,6 +18,7 @@ export type Building = {
 export type State = {
 	built: { [string]: number }, -- upgrade id -> unix time it finished
 	building: { Building },
+	freeUsed: boolean?, -- the free first build has been taken
 }
 
 -- How a student's track changes the tycoon: prices are costPercent % of normal, week-gates are divided by
@@ -152,6 +153,16 @@ local NEEDS: { [string]: string } = {
 Rules.Needs = NEEDS
 
 -- Can this student start building this upgrade now? Returns ok, reason (shown to the student).
+-- is the next build the free first one? (nothing built or building yet, and the free one not taken)
+function Rules.firstFree(state: State): boolean
+	return Config.Tycoon.FirstBuildFree and not state.freeUsed and next(state.built) == nil and #state.building == 0
+end
+
+-- what this build costs this student now: 0 for the free first build, else Rules.cost
+function Rules.priceFor(state: State, upgradeId: string, pricing: any?): number
+	return if Rules.firstFree(state) then 0 else Rules.cost(upgradeId, pricing)
+end
+
 function Rules.canBuild(state: State, upgradeId: string, student: Student): (boolean, string?)
 	local u = Catalog.ById[upgradeId]
 	if not u then
@@ -178,7 +189,7 @@ function Rules.canBuild(state: State, upgradeId: string, student: Student): (boo
 	if #state.building >= Config.Tycoon.MaxConcurrentBuilds then
 		return false, "Your builders are busy"
 	end
-	local price = Rules.cost(upgradeId, student.pricing)
+	local price = Rules.priceFor(state, upgradeId, student.pricing)
 	if student.coins < price then
 		return false, string.format("Needs %d coins", price)
 	end
@@ -252,6 +263,7 @@ function Rules.merge(a: State, b: State): State
 	for _, entry in seen do
 		table.insert(out.building, entry)
 	end
+	out.freeUsed = a.freeUsed == true or b.freeUsed == true or nil
 	table.sort(out.building, function(x: Building, y: Building)
 		return x.startedAt < y.startedAt
 	end)

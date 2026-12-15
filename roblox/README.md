@@ -247,6 +247,20 @@ still says CC0 before you upload. Then paste `"rbxassetid://<number>"` into the 
 | `Effects.Buy` | Kenney "50 RPG sound effects": a coin-bag / cloth sound | opengameart.org/content/50-rpg-sound-effects | CC0 |
 | `Effects.Victory` / `Defeat` | Kenney "UI Audio" or "Interface Sounds": a short rising / falling tone | kenney.nl/assets/ui-audio | CC0 |
 
+### First join: cinematic and tutorial
+- Once per player (saved in the `Settings_v1` DataStore as `intro`; skipping counts as seen). Black bars, the camera
+  drops slowly from the sky onto the academy, "Welcome to Bloxy's Academy" / "The comeback starts now", then
+  "Your story starts here..." typed out, over `Config.Sounds.Music.Intro` (background music hushes). Skip any time.
+- Then a short tutorial, one card each with a camera shot: your plot ("your first build is free but takes time"),
+  how right answers cut build time, each mini-game with a look at its arena, and the 1v1 pad. "Skip tutorial" any time.
+- The arenas it shows are still copies far up in the sky (`World/ArenaGallery.luau`, nobody can reach them,
+  always streamed in).
+- **The first tycoon build is free** (`Config.Tycoon.FirstBuildFree`): only a student's very first build, decided
+  by the server, nothing sent to the website, saved with the school (`freeUsed`) so it can't be used twice. It still
+  takes its full build time. The Build menu shows "FREE".
+- In Studio without a published place the DataStore is memory only, so the intro plays each test session.
+  Players who already had settings saved before this update see it once too (they can skip).
+
 ### Player card and the owner look
 - The card (top left) shows name, coins, tokens, **level and prestige** (from the website profile) and the boost.
 - **Owner (FunnyBlox)**: like the website's owner exclusives, a shining gold name, a gold OWNER pill with a turning
@@ -439,6 +453,7 @@ src/shared/                 ReplicatedStorage.Shared (server + client)
   LinkCode.luau, Theme.luau, Net.luau, Format.luau
   Tracks.luau, Boards.luau  level tracks and milestones; leaderboard week maths, Mauritius time (tested)
   IsoTime.luau              reads the website's dates (tested)
+  (client) Intro.luau       first-join cinematic and tutorial
   Scope.luau                1v1 pad choices: clean, overlap, does a question fit (tested)
   Owner.luau                who is the owner (server only) and the owner colours (tested)
   SoundKit.luau             plays Config.Sounds; day/night music, hit tone, clicks (tested)

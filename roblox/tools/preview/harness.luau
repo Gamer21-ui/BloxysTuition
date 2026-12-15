@@ -151,6 +151,14 @@ elseif which == "campus" then
 		end
 	end
 	dump(workspace)
+elseif which == "gallery" then
+	-- the still arenas the first-join tutorial looks at
+	local G = req(SSS.Server.World.ArenaGallery)
+	local built = G.build(workspace)
+	local n = 0
+	for _ in built do n += 1 end
+	if n ~= 5 then errors += 1; print("[!] gallery built " .. n .. " of 5") end
+	dump(workspace)
 elseif which == "hub" then
 	local Hub = req(SSS.Server.World.Hub)
 	local Plots = req(SSS.Server.World.Plots)

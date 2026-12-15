@@ -26,6 +26,7 @@ local BookPages = require(script.Parent.BookPages)
 local DayNight = require(script.Parent.DayNight)
 local Audio = require(script.Parent.Audio)
 local OwnerFx = require(script.Parent.OwnerFx)
+local Intro = require(script.Parent.Intro)
 
 local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
@@ -165,6 +166,7 @@ DayNight.start() -- day and night, lamps on at night
 Sprint.start(Toasts.show) -- hold Shift to run, R to ride your pet (the campus is big)
 OwnerFx.start() -- the owner's shining name, rainbow tag and chat tag
 Audio.start() -- music, footsteps, pets, money, wins and losses, clicks (Config.Sounds)
+Intro.start() -- first join only: the cinematic and the tutorial
 
 ClientState.set(ClientState.invoke("GetState"))
 

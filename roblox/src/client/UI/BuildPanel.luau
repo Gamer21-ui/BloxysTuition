@@ -27,7 +27,7 @@ local busy = false
 local function rules(): (Rules.State, Rules.Student)
 	local t = lastState.tycoon or {}
 	local a = lastState.account or {}
-	local state: Rules.State = { built = t.built or {}, building = t.building or {} }
+	local state: Rules.State = { built = t.built or {}, building = t.building or {}, freeUsed = t.freeUsed == true }
 	local student: Rules.Student = {
 		linked = a.linked == true,
 		tier = a.tier,
@@ -47,11 +47,12 @@ local function row(parent: Instance, order: number, u: Catalog.Upgrade, state: R
 	}, { UI.corner(10) })
 	UI.text({ Parent = f, Text = u.name, Font = UI.F.Bold, TextColor3 = UI.C.White, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -190, 0, 20) })
 	UI.text({ Parent = f, Text = u.blurb, TextSize = 13, TextColor3 = UI.C.Ice, Position = UDim2.fromOffset(12, 30), Size = UDim2.new(1, -190, 0, 24) })
-	local price = Rules.cost(u.id, student.pricing)
+	local price = Rules.priceFor(state, u.id, student.pricing)
 	local secs = Rules.buildSeconds(u.id, student.pricing)
+	local priceText = if price == 0 then "FREE" else Format.number(price) .. " coins"
 	UI.text({
 		Parent = f,
-		Text = Format.number(price) .. " coins\n" .. Format.duration(secs),
+		Text = priceText .. "\n" .. Format.duration(secs),
 		TextSize = 13,
 		TextColor3 = UI.C.Gold,
 		TextXAlignment = Enum.TextXAlignment.Right,
@@ -74,7 +75,7 @@ local function row(parent: Instance, order: number, u: Catalog.Upgrade, state: R
 			if busy then
 				return
 			end
-			Confirm.ask(u.name, Format.number(Rules.cost(u.id, student.pricing)) .. " coins", function()
+			Confirm.ask(u.name, priceText, function()
 				busy = true
 				local r = ClientState.invoke("Build", u.id)
 				busy = false

@@ -16,6 +16,8 @@ local STORE = "Settings_v1"
 local SettingsService = {}
 
 local choices: { [Player]: string } = {}
+local introSeen: { [Player]: boolean } = {} -- the first-join cinematic and tutorial (client/Intro.luau)
+local loaded: { [Player]: boolean } = {}
 local volumes: { [Player]: { music: number, effects: number } } = {}
 
 local function valid(choice: any): boolean
@@ -45,7 +47,7 @@ end
 function SettingsService.start()
 	State.provide("settings", function(player)
 		local v = volumesOf(player)
-		return { theme = choices[player] or "site", music = v.music, effects = v.effects }
+		return { theme = choices[player] or "site", music = v.music, effects = v.effects, loaded = loaded[player] == true, introSeen = introSeen[player] == true }
 	end)
 	-- kind "music" | "effects", value 0..1 (not locked in a match: the volume can change any time)
 	Remotes.handle("SetVolume", 30, function(player, kind: any, value: any)
@@ -59,6 +61,14 @@ function SettingsService.start()
 		save(player, kind, v)
 		return { ok = true }
 	end)
+	Remotes.handle("IntroDone", 6, function(player)
+		if not introSeen[player] then
+			introSeen[player] = true
+			save(player, "intro", true)
+			State.push(player)
+		end
+		return { ok = true }
+	end)
 	Remotes.handle("SetTheme", 20, function(player, choice: any)
 		if not valid(choice) then
 			return { ok = false, message = "Unknown theme." }
@@ -70,7 +80,14 @@ function SettingsService.start()
 	end)
 	local function onJoin(player: Player)
 		local ok, data = Store.get(STORE, "u_" .. player.UserId)
+		if not ok then
+			-- couldn't read the settings: don't replay the intro on a DataStore hiccup
+			introSeen[player] = true
+		end
+		loaded[player] = true
+		State.push(player) -- the client waits for this before deciding to play the intro
 		if ok and type(data) == "table" and player.Parent then
+			introSeen[player] = data.intro == true
 			if valid(data.theme) then
 				choices[player] = data.theme
 			end
@@ -89,6 +106,8 @@ function SettingsService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		choices[player] = nil
 		volumes[player] = nil
+		introSeen[player] = nil
+		loaded[player] = nil
 	end)
 end
 
