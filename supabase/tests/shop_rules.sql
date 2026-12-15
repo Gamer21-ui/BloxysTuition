@@ -1,4 +1,4 @@
--- Website shop fixes (0038): price tiers, Streak Freeze 69, Homework Extension 250 once a month, no on-time bonus.
+-- Website shop fixes (0038): price tiers, Streak Freeze 69, Homework Extension 250 once every 30 days, no on-time bonus.
 -- Runs after tokens.sql.
 \set ON_ERROR_STOP 1
 reset role;
@@ -40,10 +40,11 @@ select pg_temp.check((select price from shop_items where kind = 'hat' and code =
   and (select min_level from shop_items where kind = 'hat' and code = 'astronaut') = 10, 'out-of-tier prices are moved into their tier');
 update shop_items set price = 150 where kind = 'hat' and code = 'beanie';
 
--- ============================================================ Homework Extension: one use a month, no on-time bonus
+-- ============================================================ Homework Extension: once every 30 days, no on-time bonus
 insert into auth.users values (:'pat', '{"full_name":"Pat"}');
 update profiles set status = 'approved', coins = 1000, xp = 300 where id = :'pat';  -- level 3 unlocks the extension
 select id as course from courses where slug = 'o-computer-science' \gset
+select to_char(today_local() + 30, 'FMDD Mon') as next30, to_char(today_local() + 1, 'FMDD Mon') as next1 \gset
 insert into assignments(id, course_id, title, due_at, max_score) values
   ('00000000-0000-0000-0000-0000000a0101', :'course', 'Ext overdue', now() - interval '2 hours', 20),
   ('00000000-0000-0000-0000-0000000a0102', :'course', 'Ext on time', now() + interval '1 day', 20),
@@ -52,8 +53,9 @@ set role authenticated; select pg_temp.as_user(:'pat');
 select buy_item((select id from shop_items where kind = 'powerup' and code = 'extension'));
 select buy_item((select id from shop_items where kind = 'powerup' and code = 'extension'));
 select use_extension('00000000-0000-0000-0000-0000000a0101');
-select pg_temp.check(pg_temp.fails('select use_extension(''00000000-0000-0000-0000-0000000a0103'')', 'one Homework Extension a month'),
-  'Homework Extension: one use a month');
+select pg_temp.check(pg_temp.fails('select use_extension(''00000000-0000-0000-0000-0000000a0103'')',
+    'one Homework Extension every 30 days: you can use your next one on ' || :'next30'),
+  'Homework Extension: once every 30 days, and the error gives the next date');
 reset role;
 select pg_temp.check((select coins from profiles where id = :'pat') = 500
   and (select qty from user_powerups where user_id = :'pat' and code = 'extension') = 1
@@ -80,10 +82,19 @@ select pg_temp.check((select coalesce(sum(cp.progress), 0) from challenge_progre
   where cp.user_id = :'pat' and c.type = 'homework_on_time') > (select n from on_time_before)
   and (select sum(amount) from token_ledger where user_id = :'pat' and source = 'homework') = 20,
   'homework handed in on time without an extension still gets the on-time bonus');
--- next month the second extension can be used
-update assignment_overrides set extended_at = date_trunc('month', now()) - interval '1 day' where user_id = :'pat';
+select pg_temp.check((select sum(amount) from xp_events where user_id = :'pat' and reason = 'homework' and ref = '00000000-0000-0000-0000-0000000a0101') > 0
+  and (select sum(amount) from xp_events where user_id = :'pat' and reason = 'homework' and ref = '00000000-0000-0000-0000-0000000a0101')
+    = (select sum(amount) from xp_events where user_id = :'pat' and reason = 'homework' and ref = '00000000-0000-0000-0000-0000000a0102'),
+  'extended homework still gets its normal XP (same as the same mark on time)');
+-- 29 days after the last use it is still blocked; 30 days after, the second extension works
+update assignment_overrides set extended_at = now() - interval '29 days' where user_id = :'pat';
+set role authenticated; select pg_temp.as_user(:'pat');
+select pg_temp.check(pg_temp.fails('select use_extension(''00000000-0000-0000-0000-0000000a0103'')', 'you can use your next one on ' || :'next1'),
+  'Homework Extension: still blocked 29 days after the last use (next one tomorrow)');
+reset role;
+update assignment_overrides set extended_at = now() - interval '30 days' where user_id = :'pat';
 set role authenticated; select pg_temp.as_user(:'pat');
 select use_extension('00000000-0000-0000-0000-0000000a0103') is not null as second_used \gset
 reset role;
 select pg_temp.check(:'second_used'::boolean and (select qty from user_powerups where user_id = :'pat' and code = 'extension') = 0,
-  'Homework Extension: usable again the next month');
+  'Homework Extension: usable again 30 days after the last use');

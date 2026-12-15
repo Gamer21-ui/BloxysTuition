@@ -20,12 +20,15 @@ type A = {
 };
 type S = { assignment_id: string; file_paths: string[]; text_answer: string | null; submitted_at: string; score: number | null; feedback: string | null; graded_at: string | null };
 
-/** Start of this month and of next month, Mauritius time (one Homework Extension a month). */
-function monthBounds() {
-  const mu = new Date(Date.now() + 4 * 3600_000);
-  const start = new Date(Date.UTC(mu.getUTCFullYear(), mu.getUTCMonth(), 1) - 4 * 3600_000);
-  const next = new Date(Date.UTC(mu.getUTCFullYear(), mu.getUTCMonth() + 1, 1));
-  return { start: start.toISOString(), nextLabel: next.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) };
+/** One Homework Extension every 30 days (must match use_extension): counted in Mauritius days from the last use. */
+const EXTENSION_EVERY_DAYS = 30;
+/** Midnight UTC of the Mauritius date of a moment (Mauritius is UTC+4 all year). */
+const muDay = (t: number) => { const d = new Date(t + 4 * 3600_000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
+/** "31 Dec" if the last extension was used under 30 days ago (the next one works from that date), else null. */
+function nextExtension(lastUsed: string | null | undefined) {
+  if (!lastUsed) return null;
+  const next = muDay(+new Date(lastUsed)) + EXTENSION_EVERY_DAYS * 86400_000;
+  return muDay(Date.now()) < next ? new Date(next).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : null;
 }
 
 const f = (bucket: string, path: string) => `/api/files?bucket=${bucket}&path=${encodeURIComponent(path)}`;
@@ -34,16 +37,16 @@ export default async function Homework({ searchParams }: { searchParams: Promise
   const me = await requireApproved();
   const level = pickLevel((await searchParams).level, me.tier);
   const sb = await createClient();
-  const month = monthBounds();
   const [{ data: as }, { data: subs }, { data: ovs }, { data: pu }, usedNow] = await Promise.all([
     sb.from("assignments").select("id, title, kind, instructions, file_path, due_at, max_score, xp_reward, answers_released, solution_path, mark_scheme_path, solution_video_url, course:courses(title, color, tier, slug)").order("due_at", { ascending: true, nullsFirst: false }),
     sb.from("submissions").select("assignment_id, file_paths, text_answer, submitted_at, score, feedback, graded_at").eq("user_id", me.id),
     sb.from("assignment_overrides").select("assignment_id, extra_hours, exempt").eq("user_id", me.id),
     sb.from("user_powerups").select("qty").eq("user_id", me.id).eq("code", "extension").maybeSingle(),
     // extended_at arrives with the shop update (0038); before that this query fails and the button works as before
-    sb.from("assignment_overrides").select("assignment_id").eq("user_id", me.id).gte("extended_at", month.start).limit(1),
+    sb.from("assignment_overrides").select("extended_at").eq("user_id", me.id).not("extended_at", "is", null)
+      .order("extended_at", { ascending: false }).limit(1),
   ]);
-  const monthUsed = !usedNow.error && (usedNow.data?.length ?? 0) > 0 ? month.nextLabel : null;
+  const nextExt = usedNow.error ? null : nextExtension((usedNow.data?.[0] as { extended_at?: string } | undefined)?.extended_at);
   const ov = new Map((ovs || []).map((o) => [o.assignment_id, o]));
   const extensions = pu?.qty ?? 0;
   /** your due date, with any extension */
@@ -84,7 +87,7 @@ export default async function Homework({ searchParams }: { searchParams: Promise
           {skipped(a) && !s ? <span className="chip">🕶️ skipped</span> : s?.graded_at ? <span className="chip text-good">{s.score} / {a.max_score}</span> : s ? <span className="chip text-accent">handed in</span> : late ? <span className="chip text-bad">overdue</span> : <span className="chip text-warn">to do</span>}
         </div>
         {a.instructions && <p className="whitespace-pre-wrap text-sm">{a.instructions}</p>}
-        {!s && !skipped(a) && a.due_at && !extended && Date.now() < +new Date(a.due_at) + 24 * 3600_000 && <ExtendButton id={a.id} have={extensions} nextFrom={monthUsed} />}
+        {!s && !skipped(a) && a.due_at && !extended && Date.now() < +new Date(a.due_at) + 24 * 3600_000 && <ExtendButton id={a.id} have={extensions} nextFrom={nextExt} />}
         {a.file_path && <a className="btn btn-ghost btn-sm" href={f("resources", a.file_path)} target="_blank" rel="noopener">📄 Download the questions</a>}
         {s?.feedback && <div className="rounded border-2 border-line bg-surface2 p-3 text-sm"><b>Feedback:</b> <span className="whitespace-pre-wrap">{s.feedback}</span></div>}
         {s && s.file_paths.length > 0 && (

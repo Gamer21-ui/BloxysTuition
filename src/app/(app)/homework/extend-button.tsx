@@ -3,13 +3,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-/** "Use extension (+48h)" on one piece of homework. One use a month; nextFrom = when the next one can be used. */
+/** "Use extension (+48h)" on one piece of homework. One use every 30 days; nextFrom = the date the next one can be used. */
 export function ExtendButton({ id, have, nextFrom = null }: { id: string; have: number; nextFrom?: string | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   if (have <= 0) return null;
-  if (nextFrom) return <p className="text-xs text-muted">⏳ You have {have} extension{have === 1 ? "" : "s"}, but this month&apos;s is used. Next one from {nextFrom}.</p>;
+  if (nextFrom) return <p className="text-xs text-muted">⏳ You have {have} extension{have === 1 ? "" : "s"}, but you can only use one every 30 days. You can use your next one on {nextFrom}.</p>;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button className="btn btn-ghost btn-sm" disabled={busy} onClick={async () => {

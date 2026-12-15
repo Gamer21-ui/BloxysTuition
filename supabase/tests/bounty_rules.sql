@@ -90,25 +90,47 @@ select pg_temp.check(not exists (select 1 from xp_events where user_id = :'uma' 
 select pg_temp.check(pg_temp.lost(:'vic', :'b4') = 0
   and (select coins from bounty_events where battle_id = :'b4' and kind = 'ended' and user_id = :'vic') = 0, 'B4 paused: Vic loses nothing');
 select pg_temp.check((select win_streak from profiles where id = :'vic') = 0, 'B4 paused: Vic''s streak still ends');
-select pg_temp.check((select body from notifications where user_id = :'uma' and title = 'No bounty this time' order by id desc limit 1)
-  like '%already claimed their bounty 3 times. You can claim it again from '
-       || to_char((pg_temp.lim(:'uma', :'vic')).paused_until at time zone 'Indian/Mauritius', 'FMDD Mon') || '.',
-  'B4 Uma is told when she can claim Vic''s bounty again');
+select pg_temp.check((select body from notifications where user_id = :'uma' and title = 'Bounty paused' order by id desc limit 1)
+  = 'You''ve claimed Vic''s bounty 3 times. You can claim it again on '
+    || to_char((pg_temp.lim(:'uma', :'vic')).paused_until at time zone 'Indian/Mauritius', 'FMDD Mon') || '. Your normal battle rewards still count.',
+  'B4 Uma is told "Bounty paused" and when she can claim Vic''s bounty again');
+select pg_temp.check((select reward_xp from battle_players where battle_id = :'b4' and user_id = :'uma') > 0
+  and exists (select 1 from xp_events where user_id = :'uma' and reason = 'battle' and ref = :'b4' and amount > 0),
+  'B4 a paused winner still gets their normal battle XP');
 select pg_temp.check((select body from notifications where user_id = :'vic' and title = 'Streak over' order by id desc limit 1)
   not like '%took the bounty%', 'B4 Vic''s notification doesn''t say anyone took the bounty');
 select pg_temp.check((pg_temp.lim(:'uma', :'vic')).claims = 0, 'B4 a paused win doesn''t count as a claim');
 
--- ---------------------------------------------------------------- B5, B6: everyone else can still claim it; team claims add up
+-- ---------------------------------------------------------------- B5, B6: everyone else can still claim it; team winners split one bounty
 select pg_temp.fight('BR-B5', array[:'wes'::uuid], array[:'vic'::uuid]) as b5 \gset
 select pg_temp.check(exists (select 1 from bounty_events where battle_id = :'b5' and kind = 'claim' and user_id = :'wes' and coins = 250)
   and pg_temp.lost(:'vic', :'b5') = 125, 'B5 Wes can still claim Vic''s bounty while Uma is paused');
 select pg_temp.fight('BR-B6', array[:'wes'::uuid, :'xan'::uuid], array[:'vic'::uuid]) as b6 \gset
-select pg_temp.check((select count(*) from bounty_events where battle_id = :'b6' and kind = 'claim' and coins = 250) = 2,
-  'B6 2-vs-1: both winners claim 250');
-select pg_temp.check(pg_temp.lost(:'vic', :'b6') = 250
-  and (select coins from bounty_events where battle_id = :'b6' and kind = 'ended' and user_id = :'vic') = 250,
-  'B6 Vic loses half of the 500 paid out: 250');
-select pg_temp.check((pg_temp.lim(:'wes', :'vic')).claims = 2 and (pg_temp.lim(:'xan', :'vic')).claims = 1, 'B6 claims are counted per claimer');
+select pg_temp.check((select count(*) from bounty_events where battle_id = :'b6' and kind = 'claim' and coins = 125) = 2
+  and (select coalesce(sum(coins), 0) from xp_events where reason = 'bounty' and ref = :'b6') = 250,
+  'B6 2-vs-1: the two winners split one 250 bounty, 125 each');
+select pg_temp.check((select count(*) from bounty_events where battle_id = :'b6' and kind = 'claim' and xp > 0) = 2,
+  'B6 each winner still gets the XP bonus on their own battle XP');
+select pg_temp.check(pg_temp.lost(:'vic', :'b6') = 125
+  and (select coins from bounty_events where battle_id = :'b6' and kind = 'ended' and user_id = :'vic') = 125,
+  'B6 Vic loses half of one bounty: 125');
+select pg_temp.check((select body from notifications where user_id = :'wes' and title like '%Bounty claimed%' order by id desc limit 1)
+  like '%and 125 coins (your share of the 250-coin bounty).', 'B6 the claim notification says it was a share');
+select pg_temp.check((pg_temp.lim(:'wes', :'vic')).claims = 2 and (pg_temp.lim(:'xan', :'vic')).claims = 1, 'B6 each winner counts one claim');
+
+-- ---------------------------------------------------------------- B6b: 2v2 with one winner paused
+-- Uma (still paused on Vic) and Xan beat Vic and Wes: Xan gets only his share, Uma's share isn't paid
+select pg_temp.fight('BR-B6B', array[:'uma'::uuid, :'xan'::uuid], array[:'vic'::uuid, :'wes'::uuid]) as b6b \gset
+select pg_temp.check(exists (select 1 from bounty_events where battle_id = :'b6b' and kind = 'paused' and user_id = :'uma')
+  and not exists (select 1 from bounty_events where battle_id = :'b6b' and kind = 'claim' and user_id = :'uma'),
+  'B6b the paused winner doesn''t claim');
+select pg_temp.check((select coins from bounty_events where battle_id = :'b6b' and kind = 'claim' and user_id = :'xan') = 125
+  and (select coalesce(sum(coins), 0) from xp_events where reason = 'bounty' and ref = :'b6b') = 125,
+  'B6b the other winner gets only his share (125); the paused share isn''t paid');
+select pg_temp.check(pg_temp.lost(:'vic', :'b6b') = 62
+  and (select coins from bounty_events where battle_id = :'b6b' and kind = 'ended' and user_id = :'vic') = 62,
+  'B6b Vic loses 50% of what was actually paid: 62');
+select pg_temp.check((pg_temp.lim(:'xan', :'vic')).claims = 2 and (pg_temp.lim(:'uma', :'vic')).claims = 0, 'B6b only the paying claim is counted');
 
 -- ---------------------------------------------------------------- B7: when the pause is over, Uma can claim again
 update bounty_claim_limits set paused_until = now() - interval '1 minute' where claimer_id = :'uma' and owner_id = :'vic';

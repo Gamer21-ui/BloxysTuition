@@ -29,10 +29,10 @@ export function MostWanted({ rows, meId, myStreak, rules, claimFrom }: {
       <p className="mt-1 text-sm text-muted">Win 3 battles in a row (any style, different opponents each day) and a bounty goes on your head. End someone&apos;s streak to claim it:
         <b className="text-ink"> +2.5% XP per streak win</b> (max +50%) and <b className="text-ink">250 coins for every 5</b>. Stay Wanted and keep winning for a
         <b className="text-ink"> survivor bonus</b> (+25 XP and 25 coins, once a day).</p>
-      {rules && (rules.lossPct > 0 || rules.perOwner > 0) && (
-        <p className="mt-1 text-sm text-muted">
-          {rules.lossPct > 0 && <>When a bounty is paid, the Wanted player <b className="text-ink">loses {lossText(rules.lossPct)} of the coins paid out</b>. </>}
-          {rules.perOwner > 0 && <>You can claim the same player&apos;s bounty <b className="text-ink">{rules.perOwner} time{rules.perOwner === 1 ? "" : "s"}</b>, then not again for {pauseText(rules.pauseDays)} (everyone else still can).</>}</p>
+      {rules && (
+        <p className="mt-1 text-sm text-muted">In a team win, the winners <b className="text-ink">split the coins</b>.
+          {rules.lossPct > 0 && <> When a bounty is paid, the Wanted player <b className="text-ink">loses {lossText(rules.lossPct)} of the coins paid out</b>.</>}
+          {rules.perOwner > 0 && <> You can claim the same player&apos;s bounty <b className="text-ink">{rules.perOwner} time{rules.perOwner === 1 ? "" : "s"}</b>, then not again for {pauseText(rules.pauseDays)} (everyone else still can).</>}</p>
       )}
       {rows.length === 0 ? (
         <p className="mt-3 rounded bg-surface2 p-3 text-center text-sm text-muted">Nobody is wanted right now. Win 3 in a row to be the first. 🤠</p>
@@ -51,7 +51,7 @@ export function MostWanted({ rows, meId, myStreak, rules, claimFrom }: {
                   Bounty: <span className="text-xp">+{b.pct}% XP</span>{b.coins > 0 && <> · <span className="text-warn">{b.coins} coins</span></>}
                 </div>
                 {b.coins === 0 && <div className="mt-1 text-[11px] text-muted">{5 - (r.win_streak % 5)} more {5 - (r.win_streak % 5) === 1 ? "win" : "wins"} until 250 coins</div>}
-                {claimFrom?.[r.id] && <div className="mt-1 text-[11px] font-bold text-muted">🔒 You can claim it again from <span className="whitespace-nowrap">{fmtDate(claimFrom[r.id])}</span></div>}
+                {claimFrom?.[r.id] && <div className="mt-1 text-[11px] font-bold text-muted">🔒 You can claim it again on <span className="whitespace-nowrap">{fmtDate(claimFrom[r.id])}</span></div>}
               </div>
             );
           })}

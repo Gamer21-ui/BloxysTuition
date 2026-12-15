@@ -28,7 +28,7 @@ export default async function Shop() {
   return (
     <div className="mx-auto max-w-5xl">
       <ShopTitle />
-      <p className="text-muted">Spend coins on cosmetics. Nothing here gives XP or an advantage, it just looks cool. Earn coins from quizzes, battles, homework, classes and quests, or by converting study tokens.</p>
+      <p className="text-muted">Spend coins on cosmetics and a few study power-ups (Streak Freeze, Homework Extension). Cosmetics never give an advantage: they just look cool. Earn coins from quizzes, battles, homework, classes and quests, or by converting study tokens.</p>
       {!wallet.error && wallet.data && <TokenWallet w={wallet.data as Wallet} r={Object.fromEntries((rules || []).map((x) => [x.key, Number(x.value)])) as Rules} />}
       <ShopGrid
         items={((items as Item[]) || []).filter((i) => (i.reward_only ? ownedIds.has(i.id) : i.active || (i.tutor_only && me.role === "tutor")))}

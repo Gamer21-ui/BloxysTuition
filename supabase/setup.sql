@@ -6272,8 +6272,9 @@ grant execute on function arcade_finish(text, int, boolean) to authenticated;
 --   Cosmetics only: nothing sold gives a boost (the only non-cosmetics are the Streak Freeze and the Homework Extension).
 --   Price tiers by rarity: common 120-250, rare 250-450, epic 450-800, legendary 1,000-1,300 with a level lock (10+).
 --   Streak Freeze: 69 coins, hold up to 2 (the limit already exists).
---   Homework Extension: 250 coins, one use a calendar month (Mauritius time), and homework handed in with an extension
---   gets no on-time bonus: no "on time" quest progress here, and no on-time tokens (0037).
+--   Homework Extension: 250 coins, usable once every 30 days (counted in Mauritius days from the last use; the error
+--   gives the next date). Homework handed in with an extension gets its normal XP but no on-time bonus: no "on time"
+--   quest progress here, and no on-time tokens (0037).
 
 -- ================================================================ price tiers
 -- prices outside their tier move to the nearest end of it; anything already inside stays exactly as you set it
@@ -6300,19 +6301,18 @@ alter table shop_items add constraint shop_items_price_tier check (
 -- ================================================================ Streak Freeze and Homework Extension
 update shop_items set price = 69 where kind = 'streak_freeze' and code = 'streak-freeze' and price <> 69;
 update shop_items set price = 250,
-  description = '+48 hours on one homework deadline. One use a month, and no on-time bonus for that homework. Hold up to 2.'
+  description = '+48 hours on one homework deadline. Usable once every 30 days, and that homework gets no on-time bonus. Hold up to 2.'
 where kind = 'powerup' and code = 'extension'
-  and (price <> 250 or description is distinct from '+48 hours on one homework deadline. One use a month, and no on-time bonus for that homework. Hold up to 2.');
+  and (price <> 250 or description is distinct from '+48 hours on one homework deadline. Usable once every 30 days, and that homework gets no on-time bonus. Hold up to 2.');
 
--- when a student used an extension (so "one a month" can be counted). Only use_extension sets extra_hours.
+-- when a student used an extension (so "once every 30 days" can be checked). Only use_extension sets extra_hours.
 alter table assignment_overrides add column if not exists extended_at timestamptz;
 update assignment_overrides set extended_at = created_at where extra_hours > 0 and extended_at is null;
 
--- use_extension (last changed in 0017) with the monthly limit; everything else is unchanged
+-- use_extension (last changed in 0017) with the once-every-30-days limit; everything else is unchanged
 create or replace function use_extension(p_assignment uuid) returns timestamptz
 language plpgsql security definer set search_path = public as $$
-declare a assignments%rowtype; ov assignment_overrides%rowtype;
-  month0 timestamptz := date_trunc('month', today_local()::timestamp) at time zone 'Indian/Mauritius';
+declare a assignments%rowtype; ov assignment_overrides%rowtype; next_day date;
 begin
   if not is_approved() then raise exception 'not approved'; end if;
   select * into a from assignments where id = p_assignment;
@@ -6322,9 +6322,11 @@ begin
   if found and ov.extra_hours > 0 then raise exception 'you already extended this one'; end if;
   if now() > a.due_at + interval '24 hours' then raise exception 'too late to extend this one'; end if;
   perform 1 from profiles where id = auth.uid() for update;            -- two clicks at once can't both pass the check
-  if exists (select 1 from assignment_overrides where user_id = auth.uid() and extended_at >= month0) then
-    raise exception 'one Homework Extension a month: your next one can be used from %',
-      to_char((date_trunc('month', today_local()::timestamp) + interval '1 month')::date, 'FMDD Mon');
+  -- once every 30 days: used on 1 Dec (any time, Mauritius date), the next one works from 31 Dec
+  select (max(extended_at) at time zone 'Indian/Mauritius')::date + 30 into next_day
+  from assignment_overrides where user_id = auth.uid() and extended_at is not null;
+  if next_day is not null and today_local() < next_day then
+    raise exception 'one Homework Extension every 30 days: you can use your next one on %', to_char(next_day, 'FMDD Mon');
   end if;
   update user_powerups set qty = qty - 1 where user_id = auth.uid() and code = 'extension' and qty > 0;
   if not found then raise exception 'you have no extensions: buy one in the shop'; end if;
@@ -6693,6 +6695,10 @@ end $$;
 --   * The bounty's owner loses half of every coin payout for their bounty (never below 0 coins).
 --   * Anti-farming: once a player has claimed the same player's bounty 3 times, they can't claim that player's
 --     bounty again for 2 weeks. Everyone else still can. (Claims made before this update don't count.)
+--   * Team battles (Fun's review): there is one bounty per battle. Its coins are split equally between the winning
+--     students (rounded down, any leftover dropped); each winner still gets the XP bonus on their own battle XP and
+--     counts one claim. A paused winner's share isn't paid, and the owner loses 50% of what was actually paid.
+--     A paused winner still gets their normal battle XP and coins: only the bounty is skipped.
 -- Needs the tokens-scholar update (0037) first: the three numbers live in economy_rules.
 
 do $$ begin
@@ -6738,7 +6744,7 @@ language plpgsql security definer set search_path = public as $$
 declare b battles%rowtype; c courses%rowtype; wpl record; lpl record; victim record; base numeric; pct numeric; bonus int; coins int;
         grows boolean; newstreak int; res jsonb; winner_name text; since timestamptz; dur text;
         lim bounty_claim_limits%rowtype; per_owner int := econ_int('bounty_claims_per_owner');
-        paid_out int := 0; lost int := 0; claimed boolean := false;
+        paid_out int := 0; lost int := 0; claimed boolean := false; bounty_coins int := 0; claimers int := 0; share int := 0;
 begin
   select * into b from battles where id = p_battle;
   if b.winner_team is null or b.winner_team = 0 then return; end if;            -- draws change nothing
@@ -6750,6 +6756,12 @@ begin
   from battle_players bp join profiles p on p.id = bp.user_id
   where bp.battle_id = b.id and bp.team <> b.winner_team and p.role = 'student'
   order by p.win_streak desc limit 1;
+
+  -- 0040: one bounty per battle; the winning students split its coins equally (rounded down, the rest is dropped)
+  select count(*) into claimers from battle_players bp join profiles p on p.id = bp.user_id
+  where bp.battle_id = b.id and bp.team = b.winner_team and p.role = 'student';
+  bounty_coins := coalesce((victim.win_streak / 5) * 250, 0);
+  share := case when claimers > 0 then bounty_coins / claimers else 0 end;
 
   for wpl in select bp.user_id, bp.reward_xp, p.win_streak, p.display_name from battle_players bp join profiles p on p.id = bp.user_id
              where bp.battle_id = b.id and bp.team = b.winner_team and p.role = 'student' loop
@@ -6765,20 +6777,22 @@ begin
       select * into lim from bounty_claim_limits where claimer_id = wpl.user_id and owner_id = victim.id for update;
       if per_owner > 0 and lim.paused_until > now() then
         insert into bounty_events(battle_id, user_id, kind, other_id, streak) values (b.id, wpl.user_id, 'paused', victim.id, victim.win_streak);
-        perform notify(wpl.user_id, 'No bounty this time', 'You ended ' || victim.display_name || '''s ' || victim.win_streak
-          || '-win streak, but you''ve already claimed their bounty ' || per_owner || ' times. You can claim it again from '
-          || to_char(lim.paused_until at time zone 'Indian/Mauritius', 'FMDD Mon') || '.', '/battles/' || b.code);
+        perform notify(wpl.user_id, 'Bounty paused', 'You''ve claimed ' || victim.display_name || '''s bounty ' || per_owner
+          || ' times. You can claim it again on ' || to_char(lim.paused_until at time zone 'Indian/Mauritius', 'FMDD Mon')
+          || '. Your normal battle rewards still count.', '/battles/' || b.code);
       else
         pct := least(victim.win_streak * 2.5, 50);
         bonus := round(base * pct / 100);
-        coins := (victim.win_streak / 5) * 250;
+        coins := share;                                                   -- 0040: this winner's share
         if bonus > 0 or coins > 0 then
           res := award_xp(wpl.user_id, bonus, 'bounty', b.id::text, c.tier, coins, false);
         end if;
         insert into bounty_events(battle_id, user_id, kind, other_id, streak, xp, coins)
         values (b.id, wpl.user_id, 'claim', victim.id, victim.win_streak, coalesce((res->>'xp')::int, 0), coins);
         perform notify(wpl.user_id, '🎯 Bounty claimed!', 'You ended ' || victim.display_name || '''s ' || victim.win_streak || '-win streak: +'
-          || pct || '% XP' || case when coins > 0 then ' and ' || coins || ' coins' else '' end || '.', '/battles/' || b.code);
+          || pct || '% XP' || case when coins > 0 then ' and ' || coins || ' coins'
+          || case when coins < bounty_coins then ' (your share of the ' || bounty_coins || '-coin bounty)' else '' end else '' end
+          || '.', '/battles/' || b.code);
         res := null;
         claimed := true;
         paid_out := paid_out + coins;

@@ -4,6 +4,10 @@
 --   * The bounty's owner loses half of every coin payout for their bounty (never below 0 coins).
 --   * Anti-farming: once a player has claimed the same player's bounty 3 times, they can't claim that player's
 --     bounty again for 2 weeks. Everyone else still can. (Claims made before this update don't count.)
+--   * Team battles (Fun's review): there is one bounty per battle. Its coins are split equally between the winning
+--     students (rounded down, any leftover dropped); each winner still gets the XP bonus on their own battle XP and
+--     counts one claim. A paused winner's share isn't paid, and the owner loses 50% of what was actually paid.
+--     A paused winner still gets their normal battle XP and coins: only the bounty is skipped.
 -- Needs the tokens-scholar update (0037) first: the three numbers live in economy_rules.
 
 do $$ begin
@@ -49,7 +53,7 @@ language plpgsql security definer set search_path = public as $$
 declare b battles%rowtype; c courses%rowtype; wpl record; lpl record; victim record; base numeric; pct numeric; bonus int; coins int;
         grows boolean; newstreak int; res jsonb; winner_name text; since timestamptz; dur text;
         lim bounty_claim_limits%rowtype; per_owner int := econ_int('bounty_claims_per_owner');
-        paid_out int := 0; lost int := 0; claimed boolean := false;
+        paid_out int := 0; lost int := 0; claimed boolean := false; bounty_coins int := 0; claimers int := 0; share int := 0;
 begin
   select * into b from battles where id = p_battle;
   if b.winner_team is null or b.winner_team = 0 then return; end if;            -- draws change nothing
@@ -61,6 +65,12 @@ begin
   from battle_players bp join profiles p on p.id = bp.user_id
   where bp.battle_id = b.id and bp.team <> b.winner_team and p.role = 'student'
   order by p.win_streak desc limit 1;
+
+  -- 0040: one bounty per battle; the winning students split its coins equally (rounded down, the rest is dropped)
+  select count(*) into claimers from battle_players bp join profiles p on p.id = bp.user_id
+  where bp.battle_id = b.id and bp.team = b.winner_team and p.role = 'student';
+  bounty_coins := coalesce((victim.win_streak / 5) * 250, 0);
+  share := case when claimers > 0 then bounty_coins / claimers else 0 end;
 
   for wpl in select bp.user_id, bp.reward_xp, p.win_streak, p.display_name from battle_players bp join profiles p on p.id = bp.user_id
              where bp.battle_id = b.id and bp.team = b.winner_team and p.role = 'student' loop
@@ -76,20 +86,22 @@ begin
       select * into lim from bounty_claim_limits where claimer_id = wpl.user_id and owner_id = victim.id for update;
       if per_owner > 0 and lim.paused_until > now() then
         insert into bounty_events(battle_id, user_id, kind, other_id, streak) values (b.id, wpl.user_id, 'paused', victim.id, victim.win_streak);
-        perform notify(wpl.user_id, 'No bounty this time', 'You ended ' || victim.display_name || '''s ' || victim.win_streak
-          || '-win streak, but you''ve already claimed their bounty ' || per_owner || ' times. You can claim it again from '
-          || to_char(lim.paused_until at time zone 'Indian/Mauritius', 'FMDD Mon') || '.', '/battles/' || b.code);
+        perform notify(wpl.user_id, 'Bounty paused', 'You''ve claimed ' || victim.display_name || '''s bounty ' || per_owner
+          || ' times. You can claim it again on ' || to_char(lim.paused_until at time zone 'Indian/Mauritius', 'FMDD Mon')
+          || '. Your normal battle rewards still count.', '/battles/' || b.code);
       else
         pct := least(victim.win_streak * 2.5, 50);
         bonus := round(base * pct / 100);
-        coins := (victim.win_streak / 5) * 250;
+        coins := share;                                                   -- 0040: this winner's share
         if bonus > 0 or coins > 0 then
           res := award_xp(wpl.user_id, bonus, 'bounty', b.id::text, c.tier, coins, false);
         end if;
         insert into bounty_events(battle_id, user_id, kind, other_id, streak, xp, coins)
         values (b.id, wpl.user_id, 'claim', victim.id, victim.win_streak, coalesce((res->>'xp')::int, 0), coins);
         perform notify(wpl.user_id, '🎯 Bounty claimed!', 'You ended ' || victim.display_name || '''s ' || victim.win_streak || '-win streak: +'
-          || pct || '% XP' || case when coins > 0 then ' and ' || coins || ' coins' else '' end || '.', '/battles/' || b.code);
+          || pct || '% XP' || case when coins > 0 then ' and ' || coins || ' coins'
+          || case when coins < bounty_coins then ' (your share of the ' || bounty_coins || '-coin bounty)' else '' end else '' end
+          || '.', '/battles/' || b.code);
         res := null;
         claimed := true;
         paid_out := paid_out + coins;
