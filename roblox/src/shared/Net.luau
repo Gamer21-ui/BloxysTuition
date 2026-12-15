@@ -13,6 +13,7 @@ Net.Functions = {
 	"GoToPlot", -- () -> { ok }
 	"Refresh", -- () -> { ok, message }
 	"BuyPet", -- (petId) -> { ok, message }
+	"ConvertInfo", -- () -> { ok } (refreshes this week's conversion limits into the state)
 	"EquipPet", -- (petId or nil) -> { ok, message }
 	"SpeedupQuestions", -- () -> { ok, message, build, questions = { { id, prompt, options, topic, fromTutor } }, cut, maxCut }
 	"SpeedupAnswer", -- (questionId, choice 0-based or nil) -> { ok, message, right, correct, explanation, cut, maxCut }

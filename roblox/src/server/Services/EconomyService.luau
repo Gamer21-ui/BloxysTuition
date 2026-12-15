@@ -46,6 +46,30 @@ function EconomyService.start()
 		return { ok = ok, message = err }
 	end)
 
+	-- the converter screen opened: read this week's limits (wallet.convert: step, rate, max) so the amount
+	-- the student can type is already kept within the weekly coin cap
+	Remotes.handle("ConvertInfo", 10, function(player)
+		local b = Profiles.get(player).balance
+		if not b.linked then
+			return { ok = false }
+		end
+		local r = Api.wallet(player.UserId)
+		local c = r.ok and type(r.data) == "table" and r.data.convert
+		if type(c) == "table" then
+			b.convertStep = tonumber(c.step) or b.convertStep
+			b.convertRate = tonumber(c.rate) or b.convertRate
+			b.convertMax = tonumber(c.max) or b.convertMax
+			if type(r.data.tokens) == "number" then
+				b.tokens = r.data.tokens
+			end
+			if type(r.data.coins) == "number" then
+				b.coins = r.data.coins
+			end
+			Profiles.changed(player)
+		end
+		return { ok = r.ok }
+	end)
+
 	Remotes.handle("Convert", 10, function(player, raw: any)
 		local s = Profiles.get(player)
 		local b = s.balance

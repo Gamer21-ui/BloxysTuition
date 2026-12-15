@@ -46,7 +46,9 @@ function UI.list(dir: Enum.FillDirection?, gap: number?, align: Enum.HorizontalA
 		Padding = UDim.new(0, gap or 8),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = align or Enum.HorizontalAlignment.Left,
-		VerticalAlignment = Enum.VerticalAlignment.Center,
+		-- vertical lists start at the top (centred content in a ScrollingFrame can't be scrolled back up);
+		-- horizontal rows stay centred
+		VerticalAlignment = if dir == Enum.FillDirection.Horizontal then Enum.VerticalAlignment.Center else Enum.VerticalAlignment.Top,
 	})
 end
 
@@ -107,7 +109,8 @@ function UI.panel(parent: Instance, title: string, size: UDim2, onClose: () -> (
 		Position = UDim2.fromOffset(18, 12),
 		Size = UDim2.new(1, -70, 0, 30),
 	})
-	UI.button("X", UI.C.Deep, onClose, { Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -46, 0, 10) })
+	local closeButton = UI.button("X", UI.C.Danger, onClose, { Parent = panel, Name = "Close", Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -46, 0, 10), ZIndex = 5 })
+	closeButton.TextSize = 18
 	local body = UI.new("Frame", {
 		Parent = panel,
 		BackgroundTransparency = 1,

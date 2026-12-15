@@ -104,18 +104,20 @@ function Hub.build(): Built
 
 	-- plaza
 	local plaza = Kit.model("Plaza", folder)
+	-- each ring sits ON the one below (tops at 0.2 / 0.5 / 0.8) instead of all starting at the same height a
+	-- hair apart: 0.1-stud gaps between big faces flicker (z-fighting) when the camera moves
 	Kit.cylinder(plaza, 0.4, Hub.PlazaRadius * 2, CFrame.new(0, 0, 0), C.Stone)
-	Kit.cylinder(plaza, 0.5, Hub.PlazaRadius * 2 - 6, CFrame.new(0, 0.05, 0), C.Deep)
-	Kit.cylinder(plaza, 0.6, 26, CFrame.new(0, 0.1, 0), C.Royal)
+	Kit.cylinder(plaza, 0.3, Hub.PlazaRadius * 2 - 6, CFrame.new(0, 0.35, 0), C.Deep)
+	Kit.cylinder(plaza, 0.3, 26, CFrame.new(0, 0.65, 0), C.Royal)
 	for i = 0, 15 do
 		local d = dir(i * 22.5)
-		Kit.glow(Kit.block(plaza, Vector3.new(0.6, 0.2, 6), CFrame.lookAt(d * (Hub.PlazaRadius - 6), d * 100) * CFrame.new(0, 0.3, 0), C.Glow))
+		Kit.glow(Kit.block(plaza, Vector3.new(0.6, 0.2, 6), CFrame.lookAt(d * (Hub.PlazaRadius - 6), d * 100) * CFrame.new(0, 0.6, 0), C.Glow))
 	end
 
 	-- spawn in the middle, under a crest
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Size = Vector3.new(12, 1, 12)
-	spawn.CFrame = CFrame.new(0, 0.6, 0)
+	spawn.CFrame = CFrame.new(0, 1.3, 0) -- sits on the royal ring (top 0.8)
 	spawn.Anchored = true
 	spawn.Color = C.Navy
 	spawn.Material = Enum.Material.SmoothPlastic
@@ -187,8 +189,8 @@ function Hub.build(): Built
 	for i, mode in Config.MiniGames.ModeOrder do
 		local d = dir(-25 + (i - 1) * 25)
 		local cf = CFrame.lookAt(d * 26, Vector3.zero)
-		local pad = Kit.glow(Kit.cylinder(folder, 0.6, 9, cf * CFrame.new(0, 0.5, 0), C.Sky), C.Sky, 16)
-		Kit.cylinder(folder, 0.5, 10.5, cf * CFrame.new(0, 0.3, 0), C.Navy)
+		local pad = Kit.glow(Kit.cylinder(folder, 0.3, 9, cf * CFrame.new(0, 0.95, 0), C.Sky), C.Sky, 16)
+		Kit.cylinder(folder, 0.3, 10.5, cf * CFrame.new(0, 0.65, 0), C.Navy)
 		local sign = Kit.block(folder, Vector3.new(7, 2.8, 0.4), cf * CFrame.new(0, 7.5, 5), C.Navy)
 		Kit.block(folder, Vector3.new(0.5, 6, 0.5), cf * CFrame.new(0, 3, 5), C.Navy)
 		local label = Kit.label(sign, Config.MiniGames.Modes[mode].Label, Enum.NormalId.Front, C.Gold)

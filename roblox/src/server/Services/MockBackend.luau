@@ -230,6 +230,7 @@ function MockBackend.handle(action: string, body: { [string]: any }): (boolean, 
 		return true, 200, {
 			linked = true, tokens = a.tokens, coins = a.coins,
 			minigames = { entry = Config.MiniGames.EntryTokens, won_today = a.daily.won, daily_cap = Config.MiniGames.DailyTokenCap },
+			convert = { step = 2, rate = 2.5, max = a.tokens - a.tokens % 2 },
 		}
 	elseif action == "questions" then
 		local list = {}

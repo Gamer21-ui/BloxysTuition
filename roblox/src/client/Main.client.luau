@@ -1,6 +1,7 @@
 --!strict
 -- Client start-up: builds the screens and keeps them in step with what the server sends.
 local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
 
 local ClientState = require(script.Parent.ClientState)
 local Hud = require(script.Parent.UI.Hud)
@@ -70,6 +71,14 @@ ClientState.onChange(function(state)
 	Hud.update(state)
 	for _, p in panels do
 		p.update(state)
+	end
+end)
+
+-- Escape (or the gamepad B button) closes any open panel. Roblox may also open its own menu on Escape;
+-- every panel has an X button too.
+UserInputService.InputBegan:Connect(function(input, _gameProcessed)
+	if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB then
+		closeAll()
 	end
 end)
 

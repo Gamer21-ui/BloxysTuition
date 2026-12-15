@@ -10,7 +10,7 @@ local ConvertPanel = {}
 
 local panel: Frame
 local info: TextLabel
-local amountLabel: TextLabel
+local amountBox: TextBox
 local resultLabel: TextLabel
 local amount = 0
 local account: { [string]: any } = {}
@@ -34,10 +34,12 @@ local function redraw()
 	amount = math.clamp(amount, 0, most)
 	amount -= amount % step
 	info.Text = string.format(
-		"You have %s tokens and %s coins.\n%d tokens = %s coins. You can convert up to %d tokens right now.",
+		"You have %s tokens and %s coins.\n%d tokens = %s coins. Type or pick an amount: up to %d tokens right now.",
 		Format.number(account.tokens or 0), Format.number(account.coins or 0), step, tostring(step * rate), most
 	)
-	amountLabel.Text = tostring(amount) .. " tokens"
+	if not amountBox:IsFocused() then
+		amountBox.Text = tostring(amount)
+	end
 	resultLabel.Text = "= " .. Format.number(math.floor(amount * rate)) .. " coins"
 end
 
@@ -51,7 +53,30 @@ function ConvertPanel.mount(gui: ScreenGui, close: () -> (), toast: (string, str
 		amount -= step
 		redraw()
 	end, { Parent = row, Size = UDim2.fromOffset(44, 44) })
-	amountLabel = UI.text({ Parent = row, Text = "", Font = UI.F.Title, TextSize = 22, TextColor3 = UI.C.Token, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(50, 0), Size = UDim2.new(1, -100, 1, 0) })
+	-- type an amount: kept to steps of `step`, between 0 and the most allowed now (tokens owned, weekly cap)
+	amountBox = UI.new("TextBox", {
+		Parent = row,
+		Text = "0",
+		PlaceholderText = "tokens",
+		ClearTextOnFocus = true,
+		Font = UI.F.Title,
+		TextSize = 22,
+		TextColor3 = UI.C.Token,
+		BackgroundColor3 = UI.C.Navy,
+		Position = UDim2.fromOffset(50, 0),
+		Size = UDim2.new(1, -100, 1, 0),
+	}, { UI.corner(8), UI.stroke(UI.C.Token, 1) })
+	amountBox:GetPropertyChangedSignal("Text"):Connect(function()
+		local digits = string.gsub(amountBox.Text, "%D", "")
+		if digits ~= amountBox.Text then
+			amountBox.Text = digits -- numbers only
+		end
+	end)
+	amountBox.FocusLost:Connect(function()
+		amount = tonumber(amountBox.Text) or 0
+		redraw() -- clamps to 0..most and rounds down to a step
+		amountBox.Text = tostring(amount)
+	end)
 	UI.button("+", UI.C.Deep, function()
 		local step = limits()
 		amount += step
@@ -60,6 +85,11 @@ function ConvertPanel.mount(gui: ScreenGui, close: () -> (), toast: (string, str
 	resultLabel = UI.text({ Parent = body, Text = "", Font = UI.F.Bold, TextColor3 = UI.C.Gold, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 120), Size = UDim2.new(1, 0, 0, 24) })
 	local busy = false
 	UI.button("Convert", UI.C.Token, function()
+		if amountBox:IsFocused() then
+			amountBox:ReleaseFocus(true)
+		end
+		amount = tonumber(amountBox.Text) or amount
+		redraw()
 		if busy or amount <= 0 then
 			return
 		end
@@ -80,6 +110,7 @@ function ConvertPanel.open()
 	end
 	redraw()
 	UI.pop(panel)
+	task.spawn(ClientState.invoke, "ConvertInfo") -- fresh weekly limits arrive through the state
 end
 
 function ConvertPanel.close()
