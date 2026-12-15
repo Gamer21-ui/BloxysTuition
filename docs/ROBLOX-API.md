@@ -1,9 +1,10 @@
-# Roblox game API (contract, version 3)
+# Roblox game API (contract, version 4)
 
 The Roblox game talks to the website **only** through this API: never to Supabase directly. Built in phase 3;
 the Roblox side (phase 4 onwards) is built against this page. Code: `src/lib/game-api.ts` (route
-`src/app/api/game/route.ts`), database functions in `supabase/migrations/0036`, `0039`, `0041` and `0042`.
-Version 3 adds `boost`, `convert` and `spend`, and `convert` in `wallet`; nothing from version 2 changed.
+`src/app/api/game/route.ts`), database functions in `supabase/migrations/0036`, `0039`, `0041`, `0042` and `0043`.
+Version 3 added `boost`, `convert` and `spend` (and `convert` in `wallet`); version 4 adds `speedup_questions` and
+`speedup` (phase 8). Nothing older changed.
 
 Rules for the Roblox side (from the plan): no site name or links in-game, never sell tokens, no Robux rewards.
 
@@ -45,7 +46,7 @@ Every refusal has the same body: `{"ok": false, "error": "<code>", "message": "<
 |---|---|---|---|
 | 200 | (none) | Success. Body as described per action | Use it |
 | 200 | `bad_code` | `link`: the code is wrong or expired | Show `message`, let them try again |
-| 200 | `not_linked` | `spend`, `convert`, `boost` for a Roblox account no student has linked (body also has `"linked": false`) | Don't give the item; show `message` |
+| 200 | `not_linked` | `spend`, `convert`, `boost`, `speedup` for a Roblox account no student has linked (body also has `"linked": false`) | Don't give the item; show `message` |
 | 200 | `unknown_match` | `minigame_finish`/`minigame_cancel` for a `match_id` that was never started | Bug in the game: log it |
 | 200 | `winner_not_in_match` | A winner wasn't one of the players in `minigame_start` | Bug in the game: log it |
 | 400 | `bad_request` | The body broke a rule (`message` says which; `issues` lists up to 3 field problems) | Bug in the game: don't retry |
@@ -61,7 +62,7 @@ they can still play, for nothing.
 ## 4. Actions
 
 ### `ping`: is everything set up?
-Request `{"action": "ping"}` → `{"ok": true, "api": 3, "db": 3, "time": "2026-12-15T05:30:00.000Z"}`.
+Request `{"action": "ping"}` → `{"ok": true, "api": 4, "db": 4, "time": "2026-12-15T05:30:00.000Z"}`.
 `db` is the version the database is ready for; a 503 means the SQL update isn't installed.
 
 ### `link`: connect a Roblox account to a student
@@ -228,6 +229,49 @@ Request `{"action": "spend", "roblox_id": 123456, "currency": "coins", "amount":
 - Refusals (400, show `message`): `not enough coins (you have 120)`, `the game can spend at most 5000 coins at a time`,
   `bad item`, `bad request id`; 200 `not_linked`.
 
+### `speedup_questions`: revision questions while a build is running (v4)
+Request `{"action": "speedup_questions", "roblox_id": 123456, "count": 3}` (`count` 1-10, default 3) →
+```json
+{"linked": true, "questions": [
+  {"id": "6f1c...", "kind": "revision", "prompt": "What does RAM lose when the power goes off?",
+   "options": ["Nothing", "Its contents", "Its speed"], "correct": 1, "explanation": "RAM is volatile.",
+   "course": "O Level Computer Science", "topic": "Memory and storage"},
+  {"id": "a93e...", "kind": "bank", "prompt": "...", "options": ["...", "..."], "correct": 0, "explanation": null,
+   "course": "O Level Computer Science", "topic": "Data storage"}]}
+```
+- `revision` questions are the tutor's own, written for this student about what they just learnt (phase 8b). They
+  come first, each one until it's answered once. The rest (`bank`) come from the question bank of the student's own
+  subjects at their level.
+- Only O Level, AS and A Level subjects (a Cambridge syllabus code): never skills courses like Excel or Microsoft
+  Office. A student with nothing to revise gets `"questions": []`.
+- `correct` (index into `options`) is for the game server only: never send it to the player's client before they
+  answer. `explanation` (may be `null`) can be shown after. Not linked → `{"linked": false}`.
+
+### `speedup`: answers that cut a build's timer (v4)
+Request:
+```json
+{"action": "speedup", "roblox_id": 123456, "build_id": "ty-123456-study_desk", "build_seconds": 86400,
+ "answers": [{"question_id": "6f1c...", "choice": 1}, {"question_id": "a93e...", "choice": null}]}
+```
+→
+```json
+{"ok": true, "linked": true, "build_id": "ty-123456-study_desk", "build_seconds": 86400,
+ "right": 1, "wrong": 1, "ignored": 0, "right_total": 1, "cut_seconds": 8640, "max_cut_seconds": 43200}
+```
+- `build_id`: 1-100 characters `A-Z a-z 0-9 _ . : -`, one per build (the tycoon's purchase id works). `build_seconds`:
+  the build's full time, 1 to 2,592,000 (30 days). The first report fixes it; later calls can't change it.
+- `answers`: up to 20, `choice` is the option index or `null` (no answer). The website checks them itself.
+- Each right answer cuts 10% of the build's time (economy rule `speedup_percent_per_right`), and the total is never
+  more than half (`speedup_max_percent`, 50, can only be lowered). `cut_seconds` is the **total** cut for this
+  build so far: finish the build at start + `build_seconds` - `cut_seconds`. So a retried call is safe, and
+  `"answers": []` (or leaving it out) just reports the cut so far.
+- `right`/`wrong` count this call's new answers. `ignored`: answered already for this build, or not one of this
+  student's revision questions (other subjects, Microsoft Office, someone else's tutor question).
+- No XP, coins or tokens: the reward is the shorter timer. Wrong answers to `bank` questions go into the student's
+  "Fix my mistakes" deck on the website; the tutor sees every answer to their own questions.
+- Refusals (400, show `message`): `bad build id`, `build_seconds must be 1 to 2592000`,
+  `answers must be a list of at most 20`, `bad answer: ...`; 200 `not_linked`.
+
 ## 5. Rate limits
 
 Per server instance of the website: 60 calls a minute per player (`roblox_id`), 60 a minute per `match_id` for the
@@ -266,6 +310,6 @@ call({ action = "minigame_finish", match_id = match, winners = { winner.UserId }
 
 ## 7. Not in the API yet
 
-Later phases add their own actions here: revision speed-ups (phase 8: O/AS/A Level questions only, not Excel or
-Microsoft Office) and leaderboards (phase 9). The game must not take coins or tokens any other way than
+Later phases add their own actions here: leaderboards, monthly items, the ultimate reward and level tracks
+(phase 9). The game must not take coins or tokens any other way than
 `minigame_start` (tokens) and `spend` (coins).

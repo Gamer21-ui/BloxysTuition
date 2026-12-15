@@ -86,6 +86,32 @@ export async function addNote(fd: FormData) {
   revalidatePath(`/tutor/students/${id}`);
 }
 
+// Phase 8b: the tutor's own revision questions for one student (the Roblox game asks them first)
+export async function addRevision(fd: FormData) {
+  await requireTutor();
+  const student = uuid.parse(str(fd, "student"));
+  const course = uuid.parse(str(fd, "course"));
+  const session = str(fd, "session") ? uuid.parse(str(fd, "session")) : null;
+  const prompt = z.string().min(3).max(500).parse(str(fd, "prompt"));
+  const all = [0, 1, 2, 3].map((i) => str(fd, `o${i}`).slice(0, 200));
+  while (all.length > 2 && !all[all.length - 1]) all.pop();
+  if (all.some((o) => !o)) throw new Error("Fill in the answers in order (A, B, then C and D if you want them)");
+  const correct = z.coerce.number().int().min(0).max(all.length - 1).parse(str(fd, "correct"));
+  const admin = createAdminClient();
+  const { data: c } = await admin.from("courses").select("code").eq("id", course).maybeSingle();
+  if (!c || !/^[0-9]{4}$/.test(c.code ?? "")) throw new Error("Revision questions are for O Level, AS and A Level subjects only");
+  await admin.from("revision_questions").insert({
+    student_id: student, course_id: course, session_id: session, prompt, options: all, correct, explanation: str(fd, "explanation").slice(0, 500) || null,
+  });
+  revalidatePath(`/tutor/students/${student}`);
+}
+
+export async function deleteRevision(fd: FormData) {
+  await requireTutor();
+  await createAdminClient().from("revision_questions").delete().eq("id", uuid.parse(str(fd, "id"))).is("answered_at", null);
+  revalidatePath(`/tutor/students/${str(fd, "student")}`);
+}
+
 export async function deleteNote(fd: FormData) {
   await requireTutor();
   const id = uuid.parse(str(fd, "id"));

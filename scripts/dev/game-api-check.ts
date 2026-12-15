@@ -59,7 +59,7 @@ async function main() {
   r = await call({ action: "ping" }, { key: NEXT, deps: { keys: [KEY, NEXT] } });
   check(r.status === 200, "the next key works while rotating");
   r = await call({ action: "ping" });
-  check(r.status === 200 && r.body.ok === true && r.body.api === 3 && r.body.db === 3, "ping: api 3, database ready", r.body);
+  check(r.status === 200 && r.body.ok === true && r.body.api === 4 && r.body.db === 4, "ping: api 4, database ready", r.body);
 
   // ---------------------------------------------------------------- validation
   r = await call(null, { raw: "{not json" });
@@ -151,6 +151,22 @@ async function main() {
   check(r.status === 400 && r.body.error === "bad_request" && /minigame_start/.test(r.body.message), "spend: tokens only through minigame_start", r.body);
   r = await call({ action: "spend", roblox_id: 7199, amount: 5, item: "pet:owl", request_id: "pet-7199-owl" });
   check(r.body.ok === false && r.body.error === "not_linked", "spend: not linked");
+
+  // ---------------------------------------------------------------- v4: revision speed-ups
+  r = await call({ action: "speedup_questions", roblox_id: 7171, count: 3 });
+  check(r.status === 200 && r.body.linked === true && r.body.questions?.length === 3
+    && r.body.questions.every((x: { kind: string; correct: number; prompt: string }) => x.kind === "bank" && typeof x.correct === "number" && x.prompt), "speedup_questions: 3 questions with answers", r.body);
+  const qs = r.body.questions as { id: string; correct: number }[];
+  r = await call({ action: "speedup", roblox_id: 7171, build_id: "ty-7171-study_desk", build_seconds: 7200, answers: qs.map((x) => ({ question_id: x.id, choice: x.correct })) });
+  check(r.status === 200 && r.body.ok === true && r.body.right === 3 && r.body.cut_seconds === 2160 && r.body.max_cut_seconds === 3600, "speedup: 3 right on a 2-hour build cut 36 minutes", r.body);
+  r = await call({ action: "speedup", roblox_id: 7171, build_id: "ty-7171-study_desk", build_seconds: 7200 });
+  check(r.status === 200 && r.body.right === 0 && r.body.cut_seconds === 2160, "speedup with no answers: the cut so far", r.body);
+  r = await call({ action: "speedup", roblox_id: 7171, build_id: "ty-7171-x", build_seconds: 0 });
+  check(r.status === 400 && r.body.error === "bad_request", "speedup: build_seconds 1 or more");
+  r = await call({ action: "speedup", roblox_id: 7199, build_id: "ty-7199-x", build_seconds: 60 });
+  check(r.body.ok === false && r.body.error === "not_linked", "speedup: not linked");
+  r = await call({ action: "speedup_questions", roblox_id: 7199 });
+  check(r.status === 200 && r.body.linked === false, "speedup_questions: not linked");
 
   // ---------------------------------------------------------------- limits and missing SQL
   r = await call({ action: "link", roblox_id: 7199, code: "NOPE99" }, { deps: { limit: (k) => !k.startsWith("game-link:") } });

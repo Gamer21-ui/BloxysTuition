@@ -8,7 +8,7 @@ import { z } from "zod";
  * The database (service role) does the real work and checks; this layer authenticates, validates and rate-limits.
  * Kept free of Next.js and Supabase imports so scripts/dev/game-api-check.ts can test it against the test database.
  */
-export const GAME_API_VERSION = 3;
+export const GAME_API_VERSION = 4;
 
 type RpcResult = { data: unknown; error: { message: string; code?: string } | null };
 export type GameDeps = {
@@ -45,6 +45,12 @@ const body = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("convert"), roblox_id: robloxId, tokens: z.number().int().min(1).max(1_000_000), request_id: z.string().min(8).max(64) }),
   z.object({ action: z.literal("boost"), roblox_id: robloxId, stages: z.number().int().min(0).max(7), pet: z.string().max(32).nullish() }),
+  // v4: revision questions cut tycoon build timers (at most by half)
+  z.object({ action: z.literal("speedup_questions"), roblox_id: robloxId, count: z.number().int().min(1).max(10).default(3) }),
+  z.object({
+    action: z.literal("speedup"), roblox_id: robloxId, build_id: z.string().min(1).max(100), build_seconds: z.number().int().min(1).max(2_592_000),
+    answers: z.array(z.object({ question_id: z.string().uuid(), choice: z.number().int().min(0).max(9).nullable() })).max(20).default([]),
+  }),
 ]);
 type Body = z.infer<typeof body>;
 
@@ -94,6 +100,8 @@ function dbCall(b: Body): [string, Record<string, unknown>] {
     case "spend": return ["game_spend", { p_roblox: b.roblox_id, p_coins: b.amount, p_item: b.item, p_request_id: b.request_id }];
     case "convert": return ["game_convert", { p_roblox: b.roblox_id, p_tokens: b.tokens, p_request_id: b.request_id }];
     case "boost": return ["game_set_boost", { p_roblox: b.roblox_id, p_stages: b.stages, p_pet: b.pet ?? "" }];
+    case "speedup_questions": return ["game_speedup_questions", { p_roblox: b.roblox_id, p_count: b.count }];
+    case "speedup": return ["game_speedup", { p_roblox: b.roblox_id, p_build: b.build_id, p_build_seconds: b.build_seconds, p_answers: b.answers }];
   }
 }
 
@@ -125,8 +133,8 @@ export async function handleGame(req: Request, deps: GameDeps): Promise<Response
   if (b.action === "link" && (data as { ok?: boolean } | null)?.ok === false) {
     return json({ ok: false, error: "bad_code", message: (data as { error?: string }).error ?? "That code is wrong or has expired." });
   }
-  // spend, convert and boost change things, so an unlinked player is a refusal (ok: false), not just { linked: false }
-  if ((b.action === "spend" || b.action === "convert" || b.action === "boost") && (data as { linked?: boolean } | null)?.linked === false) {
+  // spend, convert, boost and speedup change things, so an unlinked player is a refusal (ok: false), not just { linked: false }
+  if ((b.action === "spend" || b.action === "convert" || b.action === "boost" || b.action === "speedup") && (data as { linked?: boolean } | null)?.linked === false) {
     return json({ ok: false, linked: false, error: "not_linked", message: "This Roblox account isn't linked to a student on the website yet." });
   }
   return json(data);
