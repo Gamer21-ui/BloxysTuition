@@ -252,6 +252,7 @@ local function startBuild(player: Player, upgradeId: string): (boolean, string)
 	local duration = Rules.buildSeconds(upgradeId, who.pricing)
 	local b: Rules.Building = { id = upgradeId, startedAt = now, finishAt = now + duration, duration = duration, cut = 0 }
 	table.insert(sess.state.building, b)
+	Remotes.fire(player, "Sfx", "Buy")
 	sess.dirty = true
 	placeSite(player, b)
 	task.spawn(save, player)

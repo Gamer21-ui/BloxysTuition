@@ -13,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Rules = require(ReplicatedStorage.Shared.MiniGameRules)
+local SoundKit = require(ReplicatedStorage.Shared.SoundKit)
 local Common = require(script.Parent.Common)
 local QuizRound = require(script.Parent.QuizRound)
 local Questions = require(script.Parent.Questions)
@@ -163,6 +164,7 @@ local Game: Common.Game = {
 				local dmg = power[s.from] * s.power
 				hp[s.to] = math.max(0, hp[s.to] - dmg)
 				strikeFx(byId[s.from], byId[s.to], tier[s.from] == 3)
+				SoundKit.hit(byId[s.to].Character, dmg, D.Strike * Config.Edges.fight[3].Damage)
 				ctx.status(string.format("%s strikes%s for %d!", byId[s.from].DisplayName, if s.power < 1 then " (slower)" else "", math.floor(dmg + 0.5)))
 				task.wait(0.6)
 			end

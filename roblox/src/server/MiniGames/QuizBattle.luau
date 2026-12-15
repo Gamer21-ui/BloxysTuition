@@ -11,6 +11,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Rules = require(ReplicatedStorage.Shared.QuizBattleRules)
+local SoundKit = require(ReplicatedStorage.Shared.SoundKit)
 local Common = require(script.Parent.Common)
 local QuizStage = require(ServerScriptService.Server.Builders.Arena.QuizStage)
 
@@ -167,7 +168,10 @@ local Game: Common.Game = {
 					local h2 = Common.humanoid(best)
 					local them = Common.root(best)
 					if h2 and them then
-						h2:TakeDamage(Q.BaseDamage * edge[p.UserId].Damage)
+						local damage = Q.BaseDamage * edge[p.UserId].Damage
+						h2:TakeDamage(damage)
+						-- the hit sound: heavier with more damage (the Golden Encyclopedia's hits are the biggest)
+						SoundKit.hit(best.Character, damage, Q.BaseDamage * Config.Edges.fight[3].Damage)
 						local flat = Vector3.new(them.Position.X - me.Position.X, 0, them.Position.Z - me.Position.Z)
 						knock(them, if flat.Magnitude > 0.01 then flat.Unit else me.CFrame.LookVector, edge[p.UserId].Knockback)
 					end

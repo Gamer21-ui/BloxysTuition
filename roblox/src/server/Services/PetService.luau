@@ -241,6 +241,7 @@ local function spawnPet(player: Player)
 		end
 	end
 	model.Name = player.Name .. "_" .. pet.id
+	model:SetAttribute("PetId", pet.id) -- the client's pet sounds (Config.Sounds.Pets)
 	model.Parent = folder
 	sess.model = model
 end
@@ -292,6 +293,7 @@ local function buy(player: Player, petId: any): (boolean, string)
 	end
 	sess.owned[pet.id] = os.time()
 	sess.equipped = pet.id
+	Remotes.fire(player, "Sfx", "Buy")
 	task.spawn(save, player)
 	Boosts.setPets(player, sess.owned)
 	spawnPet(player)

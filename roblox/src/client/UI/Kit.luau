@@ -6,18 +6,97 @@ local TweenService = game:GetService("TweenService")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 
 local UI = {}
-UI.C = Theme.Color
+UI.C = table.clone(Theme.Color) -- the theme keys (Theme.UiKeys) change with the GUI theme; the rest never do
 UI.F = Theme.Font
+UI.light = false -- is the current palette light? (fixed colours used as text are shown darker then)
+
+-- sound hooks, set by the client's Audio module: a button click, a menu opening or closing
+UI.sounds = { click = nil :: (() -> ())?, open = nil :: (() -> ())?, close = nil :: (() -> ())? }
 
 type Props = { [string]: any }
+
+-- ---------------------------------------------------------------- theme keys
+-- Each colour an element gets from the palette is remembered as an attribute ("TK_<property>" = key), so a theme
+-- change re-colours it by what it IS (panel, text, accent), not by its value: two keys can share a colour in some
+-- themes (white panels in a light theme, say) without mixing up later.
+local COLOR_PROPS = { "BackgroundColor3", "TextColor3", "Color", "ScrollBarImageColor3", "PlaceholderColor3" }
+local TEXT_ORDER = { "White", "Ice", "Glow", "Sky", "Steel", "Royal", "Deep", "Navy", "Night" }
+local BACK_ORDER = { "Night", "Navy", "Deep", "Royal", "Steel", "Sky", "Glow", "Ice", "White" }
+local function same(a: Color3, b: Color3): boolean
+	return math.abs(a.R - b.R) < 0.002 and math.abs(a.G - b.G) < 0.002 and math.abs(a.B - b.B) < 0.002
+end
+local function isText(prop: string): boolean
+	return prop == "TextColor3" or prop == "PlaceholderColor3"
+end
+-- the palette key this value stands for on this element (nil = a colour of its own)
+local function keyOf(inst: Instance, prop: string, value: Color3): string?
+	local tag = inst:GetAttribute("TK_" .. prop)
+	if type(tag) == "string" then
+		local now = UI.C[tag]
+		if now and same(value, now) then
+			return tag
+		end
+		if isText(prop) and table.find(Theme.FixedTextKeys, tag) and same(value, Theme.textTone(tag, UI.light)) then
+			return tag
+		end
+	end
+	for _, k in (if isText(prop) then TEXT_ORDER else BACK_ORDER) do
+		if same(value, UI.C[k]) then
+			return k
+		end
+	end
+	if isText(prop) then
+		for _, k in Theme.FixedTextKeys do
+			if same(value, Theme.Color[k]) or same(value, Theme.textTone(k, true)) then
+				return k
+			end
+		end
+	end
+	return nil
+end
+local function excluded(inst: Instance): boolean
+	return inst:GetAttribute("NoTheme") == true or (inst.Parent ~= nil and inst.Parent:GetAttribute("NoTheme") == true)
+end
+-- text in a fixed colour (gold, green, red, purple) set later by a panel: darker on a light palette
+local function watchText(inst: Instance)
+	if not (inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox")) then
+		return
+	end
+	local busy = false
+	(inst :: any):GetPropertyChangedSignal("TextColor3"):Connect(function()
+		if busy or not UI.light or excluded(inst) then
+			return
+		end
+		local v = (inst :: any).TextColor3 :: Color3
+		for _, k in Theme.FixedTextKeys do
+			if same(v, Theme.Color[k]) then
+				busy = true
+				inst:SetAttribute("TK_TextColor3", k);
+				(inst :: any).TextColor3 = Theme.textTone(k, true)
+				busy = false
+				return
+			end
+		end
+	end)
+end
 
 function UI.new(className: string, props: Props?, children: { any }?): any
 	local inst = Instance.new(className)
 	for k, v in (props or {}) :: Props do
 		if k ~= "Parent" then
+			if typeof(v) == "Color3" and table.find(COLOR_PROPS, k) then
+				local key = keyOf(inst, k, v)
+				if key then
+					inst:SetAttribute("TK_" .. k, key)
+					if isText(k) and UI.light and table.find(Theme.FixedTextKeys, key) then
+						v = Theme.textTone(key, true)
+					end
+				end
+			end
 			(inst :: any)[k] = v
 		end
 	end
+	watchText(inst)
 	for _, c in (children or {}) :: { any } do
 		c.Parent = inst
 	end
@@ -97,6 +176,8 @@ function UI.button(text: string, color: Color3?, onClick: (() -> ())?, props: Pr
 		ZIndex = b.ZIndex + 1,
 	}, { UI.corner(7) })
 	local stroke = UI.new("UIStroke", { Parent = b, Color = Color3.new(1, 1, 1), Transparency = 0.85, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	shine:SetAttribute("NoTheme", true) -- the white hover shine and edge stay white in every theme
+	stroke:SetAttribute("NoTheme", true)
 	local hovering = false
 	local base: { size: UDim2, pos: UDim2 }? = nil -- the button's own size and place while it is animated
 	local function inLayout(): boolean
@@ -157,6 +238,11 @@ function UI.button(text: string, color: Color3?, onClick: (() -> ())?, props: Pr
 		if not b.Visible then
 			hovering = false
 			look("rest")
+		end
+	end)
+	b.Activated:Connect(function()
+		if UI.sounds.click then
+			UI.sounds.click()
 		end
 	end)
 	if onClick then
@@ -290,6 +376,9 @@ local CLOSE = TweenInfo.new(0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.In
 
 -- open with a fade and a little "pop"
 function UI.pop(frame: GuiObject)
+	if not frame.Visible and UI.sounds.open then
+		UI.sounds.open()
+	end
 	frame:SetAttribute("Closing", nil)
 	frame.Visible = true
 	local scale = frame:FindFirstChildOfClass("UIScale") or UI.new("UIScale", { Parent = frame })
@@ -309,6 +398,9 @@ function UI.hide(frame: GuiObject)
 		return
 	end
 	frame:SetAttribute("Closing", true)
+	if UI.sounds.close then
+		UI.sounds.close()
+	end
 	local scale = frame:FindFirstChildOfClass("UIScale") or UI.new("UIScale", { Parent = frame })
 	TweenService:Create(scale, CLOSE, { Scale = 0.94 * fitScale(frame) }):Play()
 	local card = frame:FindFirstChild("Card")
@@ -324,40 +416,32 @@ function UI.hide(frame: GuiObject)
 end
 
 -- ---------------------------------------------------------------- theme
--- Re-colours everything already on screen from the current palette to `palette` (Theme.UiKeys only), then makes
--- it the palette for anything created later. Colours are matched by value, so panels need no special code.
-local COLOR_PROPS = { "BackgroundColor3", "TextColor3", "Color", "ScrollBarImageColor3", "PlaceholderColor3" }
-local function same(a: Color3, b: Color3): boolean
-	return math.abs(a.R - b.R) < 0.002 and math.abs(a.G - b.G) < 0.002 and math.abs(a.B - b.B) < 0.002
-end
+-- Re-colours everything on screen to `palette` (Theme.UiKeys), each colour by the key it was given (see keyOf),
+-- then makes it the palette for anything created later. Fixed colours used as text are darkened on light palettes.
 function UI.applyTheme(root: Instance, palette: { [string]: Color3 })
-	local swap: { { from: Color3, to: Color3 } } = {}
-	for _, k in Theme.UiKeys do
-		local to = palette[k]
-		if to and not same(UI.C[k], to) then
-			table.insert(swap, { from = UI.C[k], to = to })
-		end
-	end
-	if #swap == 0 then
-		return
-	end
+	local light = Theme.isLight(palette)
+	UI.light = light -- first, so the text watchers (watchText) see the new mode while colours change
 	for _, d in root:GetDescendants() do
 		if d:IsA("UIGradient") and d:GetAttribute("ThemeFrom") then
 			local a, b = palette[d:GetAttribute("ThemeFrom") :: string], palette[d:GetAttribute("ThemeTo") :: string]
 			if a and b then
 				d.Color = ColorSequence.new(a, b)
 			end
-		elseif (d:IsA("GuiObject") or d:IsA("UIStroke")) and not d:GetAttribute("NoTheme")
-			and not (d.Parent and d.Parent:GetAttribute("NoTheme")) then
+		elseif (d:IsA("GuiObject") or d:IsA("UIStroke")) and not excluded(d) then
 			for _, prop in COLOR_PROPS do
 				local ok, value = pcall(function()
 					return (d :: any)[prop]
 				end)
 				if ok and typeof(value) == "Color3" then
-					for _, s in swap do
-						if same(value, s.from) then
-							(d :: any)[prop] = s.to
-							break
+					local key = keyOf(d, prop, value)
+					if key then
+						d:SetAttribute("TK_" .. prop, key)
+						local to: Color3? = palette[key]
+						if table.find(Theme.FixedTextKeys, key) then
+							to = if isText(prop) then Theme.textTone(key, light) else nil
+						end
+						if to and not same(value, to) then
+							(d :: any)[prop] = to
 						end
 					end
 				end

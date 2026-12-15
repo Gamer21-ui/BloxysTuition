@@ -21,6 +21,7 @@ local QuizRules = load("QuizBattleRules")
 local QuestionPick = load("QuestionPick")
 local GameCatalog = load("MiniGameCatalog")
 local IsoTime = load("IsoTime")
+local SoundKit = load("SoundKit")
 local fs = require("@lune/fs")
 
 local passed, failed = 0, 0
@@ -279,6 +280,79 @@ for _, name in Theme.PresetOrder do
 		end
 	end
 end
+
+-- light and dark (follows the website's mode), and every theme choice has both
+local bloxyLight = { name = "Bloxy", background = "#EFF7FF", surface = "#FFFFFF", accent = "#58CC02", text = "#1E293B" }
+local bloxyDark = { name = "Bloxy (dark)", background = "#131F24", surface = "#202F36", accent = "#58CC02", text = "#F1F7FA" }
+local gamer = { name = "Dark Gamer", background = "#090911", surface = "#11111F", accent = "#FF4655", text = "#E9EBFF" }
+eq(Theme.siteMode(bloxyLight), "light", "Bloxy light is light mode")
+eq(Theme.siteMode(bloxyDark), "dark", "Bloxy (dark) is dark mode")
+eq(Theme.siteMode(gamer), "dark", "Dark Gamer is dark")
+eq(Theme.siteMode(nil), "dark", "no website theme: the game's dark look")
+eq(Theme.siteKey(bloxyDark), "bloxy", "website theme key: bloxy")
+eq(Theme.siteKey(gamer), "gamer", "website theme key: gamer")
+eq(Theme.siteKey({ name = "Retro (dark)" }), "retro", "website theme key: retro")
+check(Theme.isLight(Theme.resolve("site", bloxyLight)) and not Theme.isLight(Theme.resolve("site", bloxyDark)), "'site' is light or dark like the website")
+check(Theme.isLight(Theme.resolve("ocean", bloxyLight)) and not Theme.isLight(Theme.resolve("ocean", bloxyDark)), "game presets follow the website's light/dark mode")
+check(not Theme.isLight(Theme.resolve("gamer", bloxyLight)), "Dark Gamer stays dark in light mode")
+check(Theme.resolve("retro", bloxyLight).Night == Theme.parseHex("#D8D8D8"), "Retro light uses the website's Retro colours")
+for _, name in Theme.PresetOrder do
+	if name ~= "site" then
+		for _, mode in { bloxyLight, bloxyDark } do
+			local pal = Theme.resolve(name, mode)
+			-- text must stand out from the panels in every theme and mode
+			local function lum(c: any): number
+				return 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B
+			end
+			check(math.abs(lum(pal.White) - lum(pal.Navy)) > 0.45, name .. " (" .. mode.name .. "): text contrasts with panels")
+		end
+	end
+end
+check(Theme.textTone("Gold", true) ~= Theme.Color.Gold and Theme.textTone("Gold", false) == Theme.Color.Gold, "gold text is darker only on light themes")
+
+-- ---------------------------------------------------------------- sound (Config.Sounds, SoundKit)
+eq(SoundKit.zone(0, 0, false), "Hub", "the plaza plays the hub music")
+eq(SoundKit.zone(550, 0, false), "Tycoon", "the plots play the tycoon music")
+eq(SoundKit.zone(550, 0, true), "MiniGame", "a match plays the mini-game music anywhere")
+local s1, v1 = SoundKit.hitTone(0.1)
+local s2, v2 = SoundKit.hitTone(1)
+check(s2 < s1 and v2 > v1, "a bigger hit sounds lower and louder")
+eq(SoundKit.clickSet("site", "retro"), "retro", "website theme Retro: retro clicks")
+eq(SoundKit.clickSet("gamer", nil), "gamer", "Dark Gamer: gamer clicks")
+eq(SoundKit.clickSet("site", nil), "midnight", "no website theme: the default clicks")
+eq(#SoundKit.moneySounds(nil, { coins = 10, tokens = 5 }), 0, "joining isn't a gain")
+eq(SoundKit.moneySounds({ coins = 10, tokens = 5 }, { coins = 30, tokens = 5 })[1], "Coins", "coins up: the coin sound")
+eq(SoundKit.moneySounds({ coins = 10, tokens = 5 }, { coins = 10, tokens = 15 })[1], "Tokens", "tokens up: the token sound")
+eq(#SoundKit.moneySounds({ coins = 30, tokens = 5 }, { coins = 10, tokens = 5 }), 0, "spending makes no coin sound")
+for _, name in Theme.PresetOrder do
+	if name ~= "site" then
+		check(Config.Sounds.Clicks[name] ~= nil, name .. " theme has its own click sounds")
+	end
+end
+for _, pet in Pets.List do
+	check(Config.Sounds.Pets[pet.id] ~= nil, pet.id .. " has a sound")
+end
+local function validEntry(e: any): boolean
+	return type(e) == "table" and type(e.id) == "string" and (e.id == "" or string.match(e.id, "^rbxasset") ~= nil)
+		and type(e.volume) == "number" and e.volume >= 0 and e.volume <= 1
+end
+for group, list in { Music = Config.Sounds.Music, Effects = Config.Sounds.Effects, Pets = Config.Sounds.Pets } do
+	for name, e in list do
+		check(validEntry(e), "sound " .. group .. "." .. name .. " is a valid entry")
+	end
+end
+for name in { Hub = 1, Tycoon = 1, MiniGame = 1 } do
+	check(Config.Sounds.Music[name] ~= nil, "music for " .. name)
+end
+for _, name in { "Buy", "Coins", "Tokens", "Victory", "Defeat", "Hit", "PetStep" } do
+	check(SoundKit.audible(Config.Sounds.Effects[name]), name .. " plays something")
+end
+local idsOf = function(e: any): string
+	return e.id .. "|" .. tostring(e.speed) .. "|" .. table.concat(e.notes or {}, ",")
+end
+local E = Config.Sounds.Effects
+check(idsOf(E.Buy) ~= idsOf(E.Coins) and idsOf(E.Coins) ~= idsOf(E.Tokens) and idsOf(E.Buy) ~= idsOf(E.Tokens), "buying, coins and tokens each sound different")
+check(Config.Sounds.DefaultVolume.Music >= 0 and Config.Sounds.DefaultVolume.Effects <= 1, "default volumes 0..1")
 
 -- ---------------------------------------------------------------- format
 eq(Format.duration(93784), "1d 2h", "duration days")

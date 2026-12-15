@@ -23,6 +23,7 @@ local Theme = require(game:GetService("ReplicatedStorage").Shared.Theme)
 local Float = require(script.Parent.Float)
 local BookPages = require(script.Parent.BookPages)
 local DayNight = require(script.Parent.DayNight)
+local Audio = require(script.Parent.Audio)
 
 local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
@@ -113,6 +114,7 @@ end
 
 ClientState.onChange(function(state)
 	applyTheme(state)
+	Audio.update(state)
 	Hud.update(state)
 	for _, p in panels do
 		p.update(state)
@@ -150,6 +152,7 @@ Float.start() -- the hub's floating book and its light
 BookPages.start() -- its turning pages and the message page
 DayNight.start() -- day and night, lamps on at night
 Sprint.start(Toasts.show) -- hold Shift to run, R to ride your pet (the campus is big)
+Audio.start() -- music, footsteps, pets, money, wins and losses, clicks (Config.Sounds)
 
 ClientState.set(ClientState.invoke("GetState"))
 

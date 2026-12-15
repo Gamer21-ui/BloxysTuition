@@ -24,6 +24,7 @@ Net.Functions = {
 	"Equip", -- (kind "title" | "trail", id or "none") -> { ok, message }
 	"QuizAnswer", -- (questionId, choice 0-based) -> { ok } Quiz Battle: the answer is checked when the round ends
 	"Ride", -- (on: boolean?) -> { ok, message } get on / off your pet (nil = switch)
+	"SetVolume", -- (kind "music" | "effects", 0..1) -> { ok }
 }
 
 -- Refused while the player is in a mini-game (the menus are locked until it ends).
@@ -40,6 +41,7 @@ Net.Events = {
 	"Match", -- server -> client: (kind, data) match lifecycle
 	"Book", -- server -> client: (message, notes = { string }) the book flips to a page with this message
 	"Celebrate", -- server -> client: (milestoneId) a real win: confetti
+	"Sfx", -- server -> client: (name) a sound for this player only (Config.Sounds.Effects[name], e.g. "Buy")
 }
 
 Net.FolderName = "Remotes"

@@ -192,11 +192,42 @@ book's light stays on by day at 45% and is brightest at night.
 
 ### GUI theme
 
-- Menu > **Theme**: "My website theme" (default) follows the theme picked on the study site; or Midnight, Ocean,
-  Forest, Sunset, Grape, Mono. The choice is saved per player (`Settings_v1` DataStore). Only looks.
-- The website theme comes from the `profile` answer: `theme = { name, background, surface, accent, text }`, each
-  `"#RRGGBB"` (or `null`). `src/shared/Theme.luau` turns those four colours into the GUI palette (tested). Test mode
-  fakes a sunset theme.
+- Menu > **Theme**: "My website theme" (default) follows the theme picked on the study site; or the website's own
+  Bloxy, Dark Gamer and Retro; or the game's Midnight, Ocean, Forest, Sunset, Grape, Mono. The choice is saved per
+  player (`Settings_v1` DataStore). Only looks.
+- **Light or dark** follows the student's mode on the website. The website sends its theme's colours for that mode
+  in `profile.theme = { name, background, surface, accent, text }` (`"#RRGGBB"`, or `null`); every other choice has
+  a light and a dark version (`Theme.Presets` / `Theme.LightPresets`; Dark Gamer is always dark, as on the website).
+  Text, panels and buttons all take the theme's colours, and gold / green / red / purple text is shown darker on
+  light themes so it stays readable (`Theme.textTone`). Tested: text contrasts with panels in every theme and mode.
+- How the GUI is re-coloured: each element remembers which palette colour it was given (attributes `TK_<property>`),
+  so a theme change recolours it by what it is, even when two theme colours are the same (white panels in a light
+  theme). Elements marked `NoTheme` (the colour swatches, button shine) are left alone.
+- [!] The website keeps light/dark in a browser cookie and saves it to the profile only when the student switches it
+  on the profile page (since the v6 update). If the game shows light while the site is dark, switch light/dark once
+  on the profile page and the game follows on its next profile refresh (within 90 seconds).
+
+### Sound
+Every sound ID is in **`Config.Sounds`** (`src/shared/Config.luau`), with a volume and pitch each; swap them there.
+`src/shared/SoundKit.luau` plays them (rules tested), `src/client/Audio.luau` does the listening side.
+- **Music**: Hub near the plaza, Tycoon out at the plots (`TycoonFrom` studs from the centre), MiniGame during a
+  match, cross-faded over `FadeSeconds`.
+- **Footsteps** for every character near you: Roblox's own footsteps (they already speed up when you sprint), or a
+  one-footstep sound of your own in `Effects.Step` / `SprintStep`. Riding a pet silences them and plays `PetStep`.
+- **Pets** make their sound (`Sounds.Pets`, one per pet) every 8-16 seconds when you're within 60 studs.
+- **Money**: `Buy` when a purchase goes through (tycoon or pet, sent by the server), `Coins` when coins go up,
+  `Tokens` when tokens go up; three different sounds.
+- **Mini-games**: `Victory` for first place, `Defeat` otherwise; `Hit` when a book hits someone (Quiz Battle, Duel
+  Arena), played by the server at the one hit so everyone nearby hears it: lower and louder the more damage.
+- **Clicks**: every button, and menus opening and closing, in the set of the theme in use (`Sounds.Clicks`: Retro
+  bleeps, Dark Gamer punchy, Bloxy bubbly, one set per theme).
+- **Volume**: Menu > Theme has Music and Effects (0-100%, steps of 10), saved per player. Every sound plays through
+  the `Music` or `Effects` SoundGroup, and each player's client sets its own copy, so it also covers server sounds.
+- [!] **Placeholders**: entries tagged `[BUILT-IN]` use sound files inside every Roblox client and work as they are.
+  Entries tagged `[PLACEHOLDER]` are stand-ins built from those files (a ping at different pitches, a thud, a
+  whoosh) or `""` (silent): all three **music** tracks are `""` (no music until IDs are added), and every effect,
+  pet and click sound is a stand-in to replace. Pick audio in Studio's Toolbox > Audio (sounds uploaded by Roblox, or
+  marked free to use; Roblox's licensed music library for music), then paste `"rbxassetid://<id>"` into the entry.
 
 ### Revision speed-ups (Phase 8)
 
@@ -367,6 +398,7 @@ src/shared/                 ReplicatedStorage.Shared (server + client)
   LinkCode.luau, Theme.luau, Net.luau, Format.luau
   Tracks.luau, Boards.luau  level tracks and milestones; leaderboard week maths, Mauritius time (tested)
   IsoTime.luau              reads the website's dates (tested)
+  SoundKit.luau             plays Config.Sounds; music zones, hit tone, theme clicks (tested)
   Titles.luau, VoteCatalog.luau  titles and trails; the monthly vote (tested)
   QuizBattleRules.luau      Quiz Battle edge and ranking (tested)
   QuestionPick.luau         choosing a player's questions: their own first, then general (tested)
@@ -388,8 +420,9 @@ src/server/                 ServerScriptService.Server (never visible to players
                             QuizFallback), Questions, Common
   World/                    Hub (plaza, kiosks, pads, lighting) and Plots
 src/client/                 StarterPlayerScripts.Client: HUD, link screen, build menu, converter, mini-games, pets,
-                            awards, the Quiz Battle card, sprinting and riding (Sprint.luau), confetti
-tests/run.luau              602 checks of the rules and the campus layout (run with Lune)
+                            awards, the Quiz Battle card, sprinting and riding (Sprint.luau), confetti,
+                            music and sound (Audio.luau)
+tests/run.luau              716 checks of the rules and the campus layout (run with Lune)
 docs/FUTURE-IDEAS.md        later ideas: interactables in each room, base customisation (not built)
 tools/preview/              renders builder output to images outside Roblox
 ```

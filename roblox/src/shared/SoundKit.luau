@@ -1,0 +1,143 @@
+--!strict
+-- Playing the sounds in Config.Sounds, on the server or a client, plus the small rules behind them (tested).
+-- Two SoundGroups in SoundService carry every sound: "Music" and "Effects". The server makes them; each player's
+-- client sets their volume on its own copy (a client-side change is heard only by that player), so the volumes in
+-- the Theme menu also apply to sounds the server plays, like a hit.
+local Config = require(script.Parent.Config)
+
+local SoundKit = {}
+
+export type Entry = Config.SoundEntry
+
+-- ---------------------------------------------------------------- rules (no Roblox services: run in the tests)
+
+-- which music to play: "MiniGame" in a match, "Tycoon" out at the plots, "Hub" near the centre
+function SoundKit.zone(x: number, z: number, inMatch: boolean): string
+	if inMatch then
+		return "MiniGame"
+	end
+	return if math.sqrt(x * x + z * z) > Config.Sounds.TycoonFrom then "Tycoon" else "Hub"
+end
+
+-- a hit's sound: share = damage / the biggest hit possible (0..1). More damage = lower, heavier and louder.
+function SoundKit.hitTone(share: number): (number, number)
+	local s = math.clamp(share, 0, 1)
+	local speed = 1.35 - 0.6 * s -- 1.35 (a tap) .. 0.75 (a big hit)
+	local volume = 0.45 + 0.55 * s -- times the entry's own volume
+	return speed, volume
+end
+
+-- the click set for a GUI theme choice ("site" = the website's theme: bloxy, gamer or retro, else midnight)
+function SoundKit.clickSet(choice: string?, siteKey: string?): string
+	local c = choice or "site"
+	if c == "site" then
+		c = siteKey or "midnight"
+	end
+	return if Config.Sounds.Clicks[c] then c else "midnight"
+end
+
+-- what a change in the balance sounds like: { "Coins" } / { "Tokens" } / both / none (spending makes no sound
+-- here: a purchase plays "Buy" itself)
+function SoundKit.moneySounds(before: { coins: number?, tokens: number? }?, after: { coins: number?, tokens: number? }): { string }
+	local out = {}
+	if not before then
+		return out -- the first balance after joining isn't a gain
+	end
+	if (after.coins or 0) > (before.coins or 0) then
+		table.insert(out, "Coins")
+	end
+	if (after.tokens or 0) > (before.tokens or 0) then
+		table.insert(out, "Tokens")
+	end
+	return out
+end
+
+-- does this entry make a sound at all?
+function SoundKit.audible(e: Entry?): boolean
+	return e ~= nil and type(e.id) == "string" and e.id ~= "" and (e.volume or 0) > 0
+end
+
+-- ---------------------------------------------------------------- playing (Roblox only)
+
+local groupsCache: { [string]: SoundGroup } = {}
+
+-- the "Music" or "Effects" group (made on the server at start; a client waits a moment for it)
+function SoundKit.group(name: "Music" | "Effects"): SoundGroup
+	local cached = groupsCache[name]
+	if cached and cached.Parent then
+		return cached
+	end
+	local SoundService = game:GetService("SoundService")
+	local RunService = game:GetService("RunService")
+	local g = SoundService:FindFirstChild(name)
+	if not g and RunService:IsClient() then
+		g = SoundService:WaitForChild(name, 5)
+	end
+	if not (g and g:IsA("SoundGroup")) then
+		local made = Instance.new("SoundGroup")
+		made.Name = name
+		made.Volume = if name == "Music" then Config.Sounds.DefaultVolume.Music else Config.Sounds.DefaultVolume.Effects
+		made.Parent = SoundService
+		g = made
+	end
+	groupsCache[name] = g :: SoundGroup
+	return g :: SoundGroup
+end
+
+-- a Sound for this entry (not playing yet), or nil if the entry is silent
+function SoundKit.make(e: Entry?, parent: Instance, group: "Music" | "Effects"): Sound?
+	if not e or not SoundKit.audible(e) then
+		return nil
+	end
+	local s = Instance.new("Sound")
+	s.SoundId = e.id
+	s.Volume = e.volume
+	s.PlaybackSpeed = e.speed or 1
+	s.SoundGroup = SoundKit.group(group)
+	s.RollOffMaxDistance = 90
+	s.Parent = parent
+	return s
+end
+
+-- Play an entry once (its notes one after another, if it has them). parent: a part or attachment for a sound in
+-- the world (heard nearby), or nil for a sound only this player hears flat (SoundService; on a client only).
+-- speedMul / volumeMul scale the entry for this one play (a hit's strength, a step's small variation).
+function SoundKit.play(e: Entry?, parent: Instance?, speedMul: number?, volumeMul: number?)
+	if not e or not SoundKit.audible(e) then
+		return
+	end
+	local where: Instance = parent or game:GetService("SoundService")
+	local notes = e.notes or { e.speed or 1 }
+	task.spawn(function()
+		for i, speed in notes do
+			if i > 1 then
+				task.wait(e.gap or 0.08)
+			end
+			if not where.Parent and where ~= game:GetService("SoundService") then
+				return
+			end
+			local s = SoundKit.make(e, where, "Effects")
+			if s then
+				s.PlaybackSpeed = speed * (speedMul or 1)
+				s.Volume = e.volume * (volumeMul or 1)
+				s:Play()
+				s.Ended:Once(function()
+					s:Destroy()
+				end)
+				game:GetService("Debris"):AddItem(s, 8)
+			end
+		end
+	end)
+end
+
+-- Server: the sound of a hit on `target` (a character), heard by everyone near it. damage / maxDamage sets the tone.
+function SoundKit.hit(target: Model?, damage: number, maxDamage: number)
+	local root = target and target:FindFirstChild("HumanoidRootPart")
+	if not root or damage <= 0 then
+		return
+	end
+	local speed, volume = SoundKit.hitTone(damage / math.max(1, maxDamage))
+	SoundKit.play(Config.Sounds.Effects.Hit, root, speed, volume)
+end
+
+return SoundKit

@@ -21,6 +21,11 @@ local AwardsService = require(script.Parent.Services.AwardsService)
 
 local Api = require(script.Parent.Services.Api)
 
+-- the Music and Effects sound groups every sound plays through (each client sets its own volumes on them)
+local SoundKit = require(game:GetService("ReplicatedStorage").Shared.SoundKit)
+SoundKit.group("Music")
+SoundKit.group("Effects")
+
 -- is the website new enough for the v6 actions? (switches them off with a warning if not)
 task.spawn(Api.checkVersion)
 
