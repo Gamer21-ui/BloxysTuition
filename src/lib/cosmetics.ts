@@ -10,6 +10,7 @@ export const NAME_STYLES: Record<string, CSSProperties> = {
   owner: {}, // animated: see .fb-owner-name in globals.css
   prestige: { backgroundImage: "linear-gradient(90deg,#16a34a,#a3e635,#facc15)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", fontWeight: 800 },
   season: { backgroundImage: "linear-gradient(90deg,#7c3aed,#facc15,#ec4899,#7c3aed)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", fontWeight: 800 },
+  architect: { backgroundImage: "linear-gradient(90deg,#0369a1,#38bdf8,#facc15,#0369a1)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", fontWeight: 800 },
   rainbow: { backgroundImage: "linear-gradient(90deg,#ef4444,#f59e0b,#22c55e,#3b82f6,#a855f7)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" },
 };
 
@@ -22,6 +23,8 @@ export const FRAMES: Record<string, string> = {
   season: "linear-gradient(135deg,#7c3aed,#facc15,#ec4899,#22d3ee,#7c3aed)",
   prestige: "linear-gradient(135deg,#16a34a,#a3e635,#facc15,#16a34a)",
   master: "linear-gradient(135deg,#facc15,#fff7ae,#f59e0b,#fde68a,#facc15)",
+  architect: "linear-gradient(135deg,#0369a1,#7dd3fc,#facc15,#e0f2fe,#0369a1)",
+  as_laurel: "linear-gradient(135deg,#166534,#86efac,#fef9c3,#166534)",
   owner: "", // animated: see .fb-owner-frame in globals.css
 };
 

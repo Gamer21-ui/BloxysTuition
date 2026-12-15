@@ -1,10 +1,11 @@
-# Roblox game API (contract, version 4)
+# Roblox game API (contract, version 5)
 
 The Roblox game talks to the website **only** through this API: never to Supabase directly. Built in phase 3;
 the Roblox side (phase 4 onwards) is built against this page. Code: `src/lib/game-api.ts` (route
 `src/app/api/game/route.ts`), database functions in `supabase/migrations/0036`, `0039`, `0041`, `0042` and `0043`.
 Version 3 added `boost`, `convert` and `spend` (and `convert` in `wallet`); version 4 adds `speedup_questions` and
-`speedup` (phase 8). Nothing older changed.
+`speedup` (phase 8); version 5 adds `leaderboard`, `track` and `tycoon_complete`, and an optional `game` name on
+`minigame_start` (phase 9). Nothing older changed.
 
 Rules for the Roblox side (from the plan): no site name or links in-game, never sell tokens, no Robux rewards.
 
@@ -46,7 +47,7 @@ Every refusal has the same body: `{"ok": false, "error": "<code>", "message": "<
 |---|---|---|---|
 | 200 | (none) | Success. Body as described per action | Use it |
 | 200 | `bad_code` | `link`: the code is wrong or expired | Show `message`, let them try again |
-| 200 | `not_linked` | `spend`, `convert`, `boost`, `speedup` for a Roblox account no student has linked (body also has `"linked": false`) | Don't give the item; show `message` |
+| 200 | `not_linked` | `spend`, `convert`, `boost`, `speedup`, `tycoon_complete` for a Roblox account no student has linked (body also has `"linked": false`) | Don't give the item; show `message` |
 | 200 | `unknown_match` | `minigame_finish`/`minigame_cancel` for a `match_id` that was never started | Bug in the game: log it |
 | 200 | `winner_not_in_match` | A winner wasn't one of the players in `minigame_start` | Bug in the game: log it |
 | 400 | `bad_request` | The body broke a rule (`message` says which; `issues` lists up to 3 field problems) | Bug in the game: don't retry |
@@ -62,7 +63,7 @@ they can still play, for nothing.
 ## 4. Actions
 
 ### `ping`: is everything set up?
-Request `{"action": "ping"}` → `{"ok": true, "api": 4, "db": 4, "time": "2026-12-15T05:30:00.000Z"}`.
+Request `{"action": "ping"}` → `{"ok": true, "api": 5, "db": 5, "time": "2026-12-15T05:30:00.000Z"}`.
 `db` is the version the database is ready for; a 503 means the SQL update isn't installed.
 
 ### `link`: connect a Roblox account to a student
@@ -272,6 +273,46 @@ Request:
 - Refusals (400, show `message`): `bad build id`, `build_seconds must be 1 to 2592000`,
   `answers must be a list of at most 20`, `bad answer: ...`; 200 `not_linked`.
 
+### Quiz Battle and any other mini-game (v5)
+Every mini-game uses `minigame_start` / `minigame_finish` / `minigame_cancel` with the same entry (5 tokens), payouts
+(the pot) and caps (10/15/20 a game, 30 a day, the repeat limit). `minigame_start` takes an optional
+`"game": "quiz_battle"` (1-30 characters `a-z 0-9 _`): the website accepts it and ignores it, so it changes nothing.
+Quiz Battle questions can come from `questions` (with the answers, for the server only).
+
+### `leaderboard`: the all-time and weekly boards (v5)
+Request `{"action": "leaderboard", "board": "alltime" | "weekly", "limit": 10, "roblox_id": 123456}`. `limit` is 1-50,
+default 10. `roblox_id` is optional and adds `me`. Answer:
+```json
+{"board": "weekly", "resets_at": "2026-12-20T20:00:00+00:00",
+ "rows": [{"rank": 1, "roblox_id": 123456, "name": "Ava", "title": "Academy Architect", "level": 14, "prestige": 0, "xp": 820}],
+ "me": {"rank": 4, "xp": 310, "level": 9, "on_board": true}}
+```
+- `alltime`: every XP ever earned, boosts included (the same as the website's All-time XP board), plus level.
+- `weekly`: XP since Monday 00:00 Mauritius time (`resets_at`), counted before any multiplier (tycoon/pet boost,
+  prestige, harder-content bonus).
+- A Level (fast track) students are on neither board. Their `me` is `{"rank": null, "on_board": false, "reason": "a_level_track", ...}`.
+- `roblox_id` in a row is `null` for students who haven't linked. `me` is `null` without `roblox_id`, or for an unlinked account.
+
+### `track`: the student's level track (v5)
+Request `{"action": "track", "roblox_id": 123456}` →
+```json
+{"linked": true, "track": "standard" | "as" | "a_fast", "tier": "O", "days_enrolled": 120, "weeks_enrolled": 17,
+ "tycoon": {"cost_percent": 100, "gate_divisor": 1}, "on_leaderboards": true, "as_year_at": null,
+ "title": "Academy Architect", "milestones": [{"key": "tycoon_complete", "granted_at": "...", "title": "Academy Architect"}]}
+```
+- `a_fast` (A Level, A2): multiply tycoon prices by `cost_percent`/100 (40) and divide week-gates by `gate_divisor`
+  (3.5). These are economy rules, so read them here rather than hard-coding them.
+- `as`: one-year course. At `as_year_at` (365 days enrolled) the student gets the "AS Graduate" title and a rare frame.
+  This call grants it on the spot if it's due, and a daily job does the same.
+- `title` is the title they wear. `milestones` lists what they've earned. These are kept for good: promotions,
+  prestige and comeback resets don't touch them. Not linked → `{"linked": false}`.
+
+### `tycoon_complete`: the whole tycoon is built (v5)
+Request `{"action": "tycoon_complete", "roblox_id": 123456}` →
+`{"ok": true, "linked": true, "new": true, "title": "Academy Architect", "items": [{"kind": "title", "code": "t-architect", "name": "Academy Architect"}, {"kind": "frame", "code": "architect", "name": "Architect Frame"}, {"kind": "name_style", "code": "architect", "name": "Architect Name"}], "granted_at": "..."}`
+- The first call gives the permanent title (worn at once) and two ultra-rare cosmetics, and sends the student a website
+  notification. Later calls answer `"new": false` and change nothing, so retries are safe. 200 `not_linked`.
+
 ## 5. Rate limits
 
 Per server instance of the website: 60 calls a minute per player (`roblox_id`), 60 a minute per `match_id` for the
@@ -310,6 +351,5 @@ call({ action = "minigame_finish", match_id = match, winners = { winner.UserId }
 
 ## 7. Not in the API yet
 
-Later phases add their own actions here: leaderboards, monthly items, the ultimate reward and level tracks
-(phase 9). The game must not take coins or tokens any other way than
+Phase 9 is the last phase in the plan. Monthly shop votes happen on the website only. The game must not take coins or tokens any other way than
 `minigame_start` (tokens) and `spend` (coins).

@@ -16,6 +16,7 @@ const KINDS = [
   { k: "season", label: "🏁 Season XP", unit: "XP" },
   { k: "ranked", label: "🏆 Ranked", unit: "RR" },
   { k: "xp", label: "All-time XP", unit: "XP" },
+  { k: "weekly", label: "This week", unit: "XP" },
   { k: "monthly", label: "This month", unit: "XP" },
   { k: "speedrun", label: "Speedrun", unit: "pts" },
   { k: "battles", label: "Battle wins", unit: "wins" },
@@ -89,6 +90,12 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
       <div className="mt-4 flex flex-wrap gap-2">
         {kinds.map((x) => <Link key={x.k} href={`/leaderboard?kind=${x.k}`} className={`btn btn-sm ${x.k === k.k ? "btn-primary" : "btn-ghost"}`}>{x.label}</Link>)}
       </div>
+      {(k.k === "xp" || k.k === "weekly") && (
+        <p className="mt-3 text-sm text-muted">
+          {k.k === "weekly" ? "XP earned since Monday (Mauritius time) before any boosts, so everyone starts level each week." : "Every XP ever earned, boosts included, and your level."}
+          {me.tier === "A" ? " A Level students are on the fast track and aren't on this board." : ""}
+        </p>
+      )}
       <div className="mt-6 space-y-2">
         {rows.length === 0 && <div className="card text-muted">{k.k === "season" && !active && upcoming
           ? `${upcoming.name} hasn't started yet. It begins on ${muDate(upcoming.starts_at)}: November is a warm-up, so practise now and be ready! 💪`

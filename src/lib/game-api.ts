@@ -8,7 +8,7 @@ import { z } from "zod";
  * The database (service role) does the real work and checks; this layer authenticates, validates and rate-limits.
  * Kept free of Next.js and Supabase imports so scripts/dev/game-api-check.ts can test it against the test database.
  */
-export const GAME_API_VERSION = 4;
+export const GAME_API_VERSION = 5;
 
 type RpcResult = { data: unknown; error: { message: string; code?: string } | null };
 export type GameDeps = {
@@ -34,6 +34,8 @@ const body = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("minigame_start"), match_id: matchId, mode: z.enum(["1v1", "team", "ffa"]),
+    // which mini-game (e.g. "quiz_battle"): optional, for the game's own logs; every mini-game has the same entry, payouts and caps
+    game: z.string().regex(/^[a-z0-9_]{1,30}$/).optional(),
     players: z.array(z.object({ roblox_id: robloxId, team: z.number().int().min(1).max(8).optional() })).min(2).max(16),
   }),
   z.object({ action: z.literal("minigame_finish"), match_id: matchId, winners: z.array(robloxId).max(16) }),
@@ -51,6 +53,10 @@ const body = z.discriminatedUnion("action", [
     action: z.literal("speedup"), roblox_id: robloxId, build_id: z.string().min(1).max(100), build_seconds: z.number().int().min(1).max(2_592_000),
     answers: z.array(z.object({ question_id: z.string().uuid(), choice: z.number().int().min(0).max(9).nullable() })).max(20).default([]),
   }),
+  // v5 (phase 9): boards, level track, tycoon completion
+  z.object({ action: z.literal("leaderboard"), board: z.enum(["alltime", "weekly"]), limit: z.number().int().min(1).max(50).default(10), roblox_id: robloxId.optional() }),
+  z.object({ action: z.literal("track"), roblox_id: robloxId }),
+  z.object({ action: z.literal("tycoon_complete"), roblox_id: robloxId }),
 ]);
 type Body = z.infer<typeof body>;
 
@@ -100,6 +106,9 @@ function dbCall(b: Body): [string, Record<string, unknown>] {
     case "spend": return ["game_spend", { p_roblox: b.roblox_id, p_coins: b.amount, p_item: b.item, p_request_id: b.request_id }];
     case "convert": return ["game_convert", { p_roblox: b.roblox_id, p_tokens: b.tokens, p_request_id: b.request_id }];
     case "boost": return ["game_set_boost", { p_roblox: b.roblox_id, p_stages: b.stages, p_pet: b.pet ?? "" }];
+    case "leaderboard": return ["game_leaderboard", { p_board: b.board, p_limit: b.limit, ...(b.roblox_id === undefined ? {} : { p_roblox: b.roblox_id }) }];
+    case "track": return ["game_track", { p_roblox: b.roblox_id }];
+    case "tycoon_complete": return ["game_tycoon_complete", { p_roblox: b.roblox_id }];
     case "speedup_questions": return ["game_speedup_questions", { p_roblox: b.roblox_id, p_count: b.count }];
     case "speedup": return ["game_speedup", { p_roblox: b.roblox_id, p_build: b.build_id, p_build_seconds: b.build_seconds, p_answers: b.answers }];
   }
@@ -115,7 +124,7 @@ export async function handleGame(req: Request, deps: GameDeps): Promise<Response
 
   // per player for player calls, per match for mini-game calls (the database also makes every call safe to repeat)
   if (b.action === "link" && !deps.limit("game-link:" + b.roblox_id, 5, 60_000)) return fail(429, "rate_limited", "Too many tries. Wait a minute.");
-  const bucket = "roblox_id" in b ? "game:" + b.roblox_id : "match_id" in b ? "game-match:" + b.match_id : "game-ping";
+  const bucket = "roblox_id" in b && b.roblox_id !== undefined ? "game:" + b.roblox_id : "match_id" in b ? "game-match:" + b.match_id : "game-" + b.action;
   if (!deps.limit(bucket, b.action === "ping" ? 30 : 60, 60_000)) return fail(429, "rate_limited", "Slow down");
 
   const [fn, args] = dbCall(b);
@@ -134,7 +143,7 @@ export async function handleGame(req: Request, deps: GameDeps): Promise<Response
     return json({ ok: false, error: "bad_code", message: (data as { error?: string }).error ?? "That code is wrong or has expired." });
   }
   // spend, convert, boost and speedup change things, so an unlinked player is a refusal (ok: false), not just { linked: false }
-  if ((b.action === "spend" || b.action === "convert" || b.action === "boost" || b.action === "speedup") && (data as { linked?: boolean } | null)?.linked === false) {
+  if ((b.action === "spend" || b.action === "convert" || b.action === "boost" || b.action === "speedup" || b.action === "tycoon_complete") && (data as { linked?: boolean } | null)?.linked === false) {
     return json({ ok: false, linked: false, error: "not_linked", message: "This Roblox account isn't linked to a student on the website yet." });
   }
   return json(data);

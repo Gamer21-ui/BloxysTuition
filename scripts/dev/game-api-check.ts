@@ -59,7 +59,7 @@ async function main() {
   r = await call({ action: "ping" }, { key: NEXT, deps: { keys: [KEY, NEXT] } });
   check(r.status === 200, "the next key works while rotating");
   r = await call({ action: "ping" });
-  check(r.status === 200 && r.body.ok === true && r.body.api === 4 && r.body.db === 4, "ping: api 4, database ready", r.body);
+  check(r.status === 200 && r.body.ok === true && r.body.api === 5 && r.body.db === 5, "ping: api 5, database ready", r.body);
 
   // ---------------------------------------------------------------- validation
   r = await call(null, { raw: "{not json" });
@@ -167,6 +167,28 @@ async function main() {
   check(r.body.ok === false && r.body.error === "not_linked", "speedup: not linked");
   r = await call({ action: "speedup_questions", roblox_id: 7199 });
   check(r.status === 200 && r.body.linked === false, "speedup_questions: not linked");
+
+  // ---------------------------------------------------------------- v5: Quiz Battle, boards, track, tycoon completion
+  r = await call({ action: "minigame_start", match_id: "api-qb-0001", mode: "1v1", game: "quiz_battle", players: [{ roblox_id: 7171 }, { roblox_id: 7172 }] });
+  check(r.status === 200 && r.body.pot === 10 && r.body.players.every((p: { paid: number }) => p.paid === 5), "Quiz Battle: same 5-token entry", r.body);
+  r = await call({ action: "minigame_finish", match_id: "api-qb-0001", winners: [7172] });
+  check(r.status === 200 && r.body.players.find((p: { roblox_id: number }) => p.roblox_id === 7172)?.payout === 10, "Quiz Battle: same payout (the pot, under the caps)", r.body);
+  r = await call({ action: "minigame_start", match_id: "api-qb-0002", mode: "1v1", game: "Quiz Battle!", players: [{ roblox_id: 7171 }, { roblox_id: 7172 }] });
+  check(r.status === 400, "mini-game names are simple ids");
+  r = await call({ action: "leaderboard", board: "weekly" });
+  check(r.status === 200 && Array.isArray(r.body.rows) && r.body.me === null && r.body.resets_at, "leaderboard: weekly board", r.body);
+  r = await call({ action: "leaderboard", board: "alltime", limit: 5, roblox_id: 7171 });
+  check(r.status === 200 && r.body.rows.length <= 5 && r.body.me?.on_board === true && typeof r.body.rows[0]?.level === "number", "leaderboard: all-time with my place", r.body);
+  r = await call({ action: "leaderboard", board: "monthly" });
+  check(r.status === 400, "leaderboard: alltime or weekly only");
+  r = await call({ action: "track", roblox_id: 7171 });
+  check(r.status === 200 && r.body.linked === true && r.body.track === "standard" && r.body.tycoon?.cost_percent === 100 && r.body.on_leaderboards === true, "track: standard", r.body);
+  r = await call({ action: "tycoon_complete", roblox_id: 7171 });
+  check(r.status === 200 && r.body.ok === true && r.body.new === true && r.body.title === "Academy Architect" && r.body.items?.length === 3, "tycoon_complete: title and cosmetics", r.body);
+  r = await call({ action: "tycoon_complete", roblox_id: 7171 });
+  check(r.body.ok === true && r.body.new === false, "tycoon_complete again: nothing new", r.body);
+  r = await call({ action: "tycoon_complete", roblox_id: 7199 });
+  check(r.body.ok === false && r.body.error === "not_linked", "tycoon_complete: not linked");
 
   // ---------------------------------------------------------------- limits and missing SQL
   r = await call({ action: "link", roblox_id: 7199, code: "NOPE99" }, { deps: { limit: (k) => !k.startsWith("game-link:") } });

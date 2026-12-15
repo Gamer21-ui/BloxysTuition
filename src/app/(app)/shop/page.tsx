@@ -6,6 +6,7 @@ import { ShopGrid, type Item } from "./shop-grid";
 import { SecretDoor, ShopTitle } from "./secret-door";
 import { unlockLevel } from "@/lib/prestige";
 import { TokenWallet, type Rules, type Wallet } from "./token-wallet";
+import { ShopVote, type VoteState } from "./shop-vote";
 
 export const metadata: Metadata = { title: "Shop" };
 export const dynamic = "force-dynamic";
@@ -24,12 +25,16 @@ export default async function Shop() {
     sb.rpc("my_tokens"),
     sb.from("economy_rules").select("key, value"),
   ]);
+  // monthly vote (phase 9): release last month's winner, then this month's vote. Hidden until that update is run.
+  await sb.rpc("shop_vote_tick");
+  const vote = await sb.rpc("shop_vote_state");
   const ownedIds = new Set((mine || []).map((m) => m.item_id));
   return (
     <div className="mx-auto max-w-5xl">
       <ShopTitle />
       <p className="text-muted">Spend coins on cosmetics and a few study power-ups (Streak Freeze, Homework Extension). Cosmetics never give an advantage: they just look cool. Earn coins from quizzes, battles, homework, classes and quests, or by converting study tokens.</p>
       {!wallet.error && wallet.data && <TokenWallet w={wallet.data as Wallet} r={Object.fromEntries((rules || []).map((x) => [x.key, Number(x.value)])) as Rules} />}
+      {!vote.error && vote.data && <ShopVote s={vote.data as VoteState} canVote={me.role === "student"} />}
       <ShopGrid
         items={((items as Item[]) || []).filter((i) => (i.reward_only ? ownedIds.has(i.id) : i.active || (i.tutor_only && me.role === "tutor")))}
         owned={(mine || []).map((m) => m.item_id)}

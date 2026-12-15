@@ -86,6 +86,28 @@ export async function addNote(fd: FormData) {
   revalidatePath(`/tutor/students/${id}`);
 }
 
+// Phase 9: this month's vote for a new shop item. Only items that aren't in the shop yet (and aren't rewards) go up.
+export async function addVoteItem(fd: FormData) {
+  await requireTutor();
+  const item = uuid.parse(str(fd, "item"));
+  const admin = createAdminClient();
+  const { data: it } = await admin.from("shop_items").select("active, reward_only, tutor_only").eq("id", item).maybeSingle();
+  if (!it || it.active || it.reward_only || it.tutor_only) throw new Error("Only items that aren't in the shop yet can go up for the vote");
+  const { data: month } = await admin.rpc("month_local");
+  await admin.from("shop_vote_items").upsert({ month, item_id: item }, { onConflict: "month,item_id", ignoreDuplicates: true });
+  revalidatePath("/tutor/shop");
+  revalidatePath("/shop");
+}
+
+export async function removeVoteItem(fd: FormData) {
+  await requireTutor();
+  const admin = createAdminClient();
+  const { data: month } = await admin.rpc("month_local");
+  await admin.from("shop_vote_items").delete().eq("month", month).eq("item_id", uuid.parse(str(fd, "item")));
+  revalidatePath("/tutor/shop");
+  revalidatePath("/shop");
+}
+
 // Phase 8b: the tutor's own revision questions for one student (the Roblox game asks them first)
 export async function addRevision(fd: FormData) {
   await requireTutor();

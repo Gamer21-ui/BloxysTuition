@@ -12,6 +12,8 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Not allowed" }, { status: 401 });
   }
   const admin = createAdminClient();
+  await admin.rpc("track_tick"); // AS students a year in get their title and frame
+  await admin.rpc("shop_vote_tick"); // last month's most-voted item goes into the shop
   await admin.rpc("season_tick"); // start/end leaderboard seasons on time, even if nobody opens the leaderboard
   const { count, error } = await admin.from("courses").select("id", { count: "exact", head: true });
   if (error) return NextResponse.json({ ok: false }, { status: 500 });
