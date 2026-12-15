@@ -35,5 +35,6 @@ return function(origin: CFrame): Model
 	Kit.lamp(Kit.glow(Kit.ball(m, 1, Kit.at(origin, 0, 2 + H + 13.6, 1), C.Gold), C.Gold, 14))
 	local sign = Kit.block(m, Vector3.new(12, 1.8, 0.4), Kit.at(origin, 0, 2 + H - 2, -D / 2 - 0.2), C.Navy)
 	Kit.label(sign, "GREAT HALL", Enum.NormalId.Front, C.Gold)
+	Kit.place(m, "great_hall", Kit.at(origin, 0, 5, 5.5))
 	return Kit.anchor(m, origin)
 end

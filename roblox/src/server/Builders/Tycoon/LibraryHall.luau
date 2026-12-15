@@ -39,10 +39,14 @@ return function(origin: CFrame): Model
 	-- back wall
 	Kit.block(m, Vector3.new(W, H, 1), Kit.at(origin, 0, 1 + H / 2, D / 2 - 0.5), C.Deep)
 	-- front wall with a big arched doorway
-	local front = Kit.block(m, Vector3.new(W, H, 1), Kit.at(origin, 0, 1 + H / 2, -D / 2 + 0.5), C.Deep)
-	local door = Kit.cutter(Vector3.new(6, 7, 3), Kit.at(origin, 0, 1 + 3.5, -D / 2 + 0.5))
-	local doorTop = Kit.cutter(Vector3.new(3, 6, 6), Kit.at(origin, 0, 1 + 7, -D / 2 + 0.5) * CFrame.Angles(0, math.rad(90), 0), Enum.PartType.Cylinder)
-	Kit.subtract(front, { door, doorTop })
+	-- (built round the doorway, 6 wide and 7 high, so it stays open even where the arch cut can't be made)
+	local fz = -D / 2 + 0.5
+	local side = (W - 6) / 2
+	Kit.block(m, Vector3.new(side, H, 1), Kit.at(origin, -(3 + side / 2), 1 + H / 2, fz), C.Deep)
+	Kit.block(m, Vector3.new(side, H, 1), Kit.at(origin, 3 + side / 2, 1 + H / 2, fz), C.Deep)
+	local head = Kit.block(m, Vector3.new(6, H - 7, 1), Kit.at(origin, 0, 8 + (H - 7) / 2, fz), C.Deep)
+	local doorTop = Kit.cutter(Vector3.new(3, 6, 6), Kit.at(origin, 0, 1 + 7, fz) * CFrame.Angles(0, math.rad(90), 0), Enum.PartType.Cylinder)
+	Kit.subtract(head, { doorTop })
 	-- columns either side of the door
 	for _, x in { -5, 5 } do
 		Kit.cylinder(m, H, 1.6, Kit.at(origin, x, 1 + H / 2, -D / 2 - 0.4), C.Ice)
@@ -53,5 +57,6 @@ return function(origin: CFrame): Model
 	Kit.gableRoof(m, W + 2, D + 2, 5, Kit.at(origin, 0, 1 + H + 0.6, 0), C.Royal)
 	local sign = Kit.block(m, Vector3.new(10, 1.6, 0.4), Kit.at(origin, 0, 1 + H - 1.6, -D / 2 - 0.2), C.Navy)
 	Kit.label(sign, "LIBRARY", Enum.NormalId.Front, C.Gold)
+	Kit.place(m, "library", Kit.at(origin, -3, 3.5, 6))
 	return Kit.anchor(m, origin)
 end

@@ -36,5 +36,6 @@ return function(origin: CFrame): Model
 			Kit.block(m, Vector3.new(1.4, 1.4, 1.4), Kit.at(origin, x, 3, z, 45), C.Leaf)
 		end
 	end
+	Kit.place(m, "greenhouse", Kit.at(origin, 0, 2.5, 1))
 	return Kit.anchor(m, origin)
 end

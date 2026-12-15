@@ -1,19 +1,39 @@
 --!strict
--- A tall clock tower: stone base, tapering shaft, four glowing clock faces, a belfry and a spire.
+-- A tall clock tower: stone base, a hollow shaft you can walk into (a tall room under the clock), four glowing
+-- clock faces, a belfry and a spire.
 local Kit = require(script.Parent.Parent.Kit)
 local C = Kit.C
 
 return function(origin: CFrame): Model
 	local m = Kit.model("ClockTower")
-	Kit.block(m, Vector3.new(10, 2, 10), Kit.at(origin, 0, 1, 0), C.Stone)
-	Kit.block(m, Vector3.new(8, 24, 8), Kit.at(origin, 0, 14, 0), C.Deep)
+	local S = 10 -- shaft width: the room inside is about 13 studs across once built
+	Kit.block(m, Vector3.new(S + 2, 2, S + 2), Kit.at(origin, 0, 1, 0), C.Stone)
+	Kit.block(m, Vector3.new(7, 1, 1.5), Kit.at(origin, 0, 0.5, -S / 2 - 1.75), C.Ice) -- step up to the door
+	-- shaft walls (0.8 thick) with a doorway in the front, 5 wide and 6 high, framed in gold
+	local t, dw, dh = 0.8, 5, 6
+	Kit.block(m, Vector3.new(S, 24, t), Kit.at(origin, 0, 14, S / 2 - t / 2), C.Deep)
+	Kit.block(m, Vector3.new(t, 24, S - 2 * t), Kit.at(origin, -S / 2 + t / 2, 14, 0), C.Deep)
+	Kit.block(m, Vector3.new(t, 24, S - 2 * t), Kit.at(origin, S / 2 - t / 2, 14, 0), C.Deep)
+	local fz = -S / 2 + t / 2
+	local side = (S - dw) / 2
+	Kit.block(m, Vector3.new(side, 24, t), Kit.at(origin, -(dw / 2 + side / 2), 14, fz), C.Deep)
+	Kit.block(m, Vector3.new(side, 24, t), Kit.at(origin, dw / 2 + side / 2, 14, fz), C.Deep)
+	Kit.block(m, Vector3.new(dw, 24 - dh, t), Kit.at(origin, 0, 2 + dh + (24 - dh) / 2, fz), C.Deep)
+	-- frame stands 0.1 into the doorway and below the wall, so no face shares a plane with the wall's
+	Kit.block(m, Vector3.new(dw + 1, 0.9, t + 0.4), Kit.at(origin, 0, 2 + dh + 0.35, fz), C.Gold)
+	for _, sx in { -1, 1 } do
+		Kit.block(m, Vector3.new(0.7, dh - 0.1, t + 0.4), Kit.at(origin, sx * (dw / 2 + 0.25), 2 + (dh - 0.1) / 2 + 0.05, fz), C.Gold)
+	end
+	Kit.block(m, Vector3.new(S - 0.4, 0.2, S - 0.4), Kit.at(origin, 0, 2.1, 0), C.Wood) -- floor inside
+	Kit.glow(Kit.block(m, Vector3.new(1.2, 0.4, 1.2), Kit.at(origin, 0, 25.6, 0), C.Gold), C.Gold, 18) -- light in the roof
+	Kit.place(m, "clock_tower", Kit.at(origin, 0, 4.5, 0.5))
 	-- corner pilasters
-	for _, x in { -4, 4 } do
-		for _, z in { -4, 4 } do
+	for _, x in { -S / 2, S / 2 } do
+		for _, z in { -S / 2, S / 2 } do
 			Kit.block(m, Vector3.new(1, 24, 1), Kit.at(origin, x, 14, z), C.Royal)
 		end
 	end
-	Kit.block(m, Vector3.new(9.4, 1, 9.4), Kit.at(origin, 0, 26.5, 0), C.Gold) -- wider than the corner posts (4.5)
+	Kit.block(m, Vector3.new(S + 1.4, 1, S + 1.4), Kit.at(origin, 0, 26.5, 0), C.Gold) -- wider than the corner posts
 	-- clock section with faces on all four sides
 	Kit.block(m, Vector3.new(8, 8, 8), Kit.at(origin, 0, 31, 0), C.Navy)
 	local clock = Kit.model("Clock", m)

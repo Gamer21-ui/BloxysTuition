@@ -261,6 +261,13 @@ same name and returns a Model at the given origin. Nothing else needs to change.
   front cross path, a courtyard ring, a back cross path, side lanes and steps up to each door.
 - `Catalog.DecorSlots` lists open spots (with radius) for later player customisation. The tests check that every
   slot stays clear of every building.
+- Walk-in places: every building can be walked into by a group, and each has one interaction spot
+  (`Kit.place(model, id, cf)`, an invisible marker). `Shared/Places.luau` lists the places (building, prompt text,
+  where the spot is). `Services/PlaceService.luau` puts a prompt on the spot when the building goes up and sends
+  each use to that place's own module in `Server/Places/<id>.luau`. Those are placeholders ("coming soon") for now,
+  one file per place, so each interaction can be written on its own. Check doorways and room size with
+  `python3 tools/preview/walkin.py tycoon.json` after a harness `tycoon` dump: it walks a player-sized body in
+  from each front door.
 - Book page text: `PAGE_TEXT_ROTATION` in `World/Hub.luau` (90). If the text reads upside down in Studio, use -90.
 - Flicker check: dump a built stage with the harness and look for coplanar faces of different colour,
   material or transparency that overlap. The fully built campus has none.
@@ -269,7 +276,7 @@ same name and returns a Model at the given origin. Nothing else needs to change.
 
 ```
 cd roblox
-lune run tests/run                                 # rules + layout: [OK] 383 passed
+lune run tests/run                                 # rules + layout: [OK] 416 passed
 rojo sourcemap default.project.json -o sourcemap.json
 luau-lsp analyze --definitions=globalTypes.d.luau --sourcemap=sourcemap.json src   # Roblox type check, clean
 rojo build default.project.json -o /tmp/academy.rbxlx

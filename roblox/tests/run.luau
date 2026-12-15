@@ -1,5 +1,5 @@
 -- Run from the roblox/ folder:  lune run tests/run
--- Tests the pure rule modules (economy maths). Prints one line per failure and a summary.
+-- Tests the pure rule modules (economy maths) and the campus layout. Prints one line per failure and a summary.
 local load = require("./loader")
 local Config = load("Config")
 local Catalog = load("TycoonCatalog")
@@ -12,6 +12,8 @@ local Boost = load("BoostRules")
 local Theme = load("Theme")
 local Motivation = load("Motivation")
 local DayCycle = load("DayCycle")
+local Places = load("Places")
+local fs = require("@lune/fs")
 
 local passed, failed = 0, 0
 local function check(ok: boolean, msg: string)
@@ -316,6 +318,21 @@ do
 		end
 		check(clear, "decoration slot " .. i .. " is clear of every building")
 	end
+end
+
+-- ---------------------------------------------------------------- walk-in places (one interaction per building)
+do
+	for _, p in Places.List do
+		local u = Catalog.ById[p.building]
+		check(u ~= nil, p.id .. " is put up by a catalog upgrade")
+		if u then
+			local src = fs.readFile("src/server/Builders/Tycoon/" .. u.builder .. ".luau")
+			check(string.find(src, 'Kit.place(m, "' .. p.id .. '"', 1, true) ~= nil, p.id .. " builder marks its interaction spot")
+		end
+		check(fs.isFile("src/server/Places/" .. p.id .. ".luau"), p.id .. " has its own handler module")
+		check(#p.action > 0 and #p.action <= 24, p.id .. " prompt text is short")
+	end
+	check(Places.PromptDistance >= 6 and Places.Cooldown > 0, "place prompts have a reach and a cooldown")
 end
 
 -- ---------------------------------------------------------------- book pages and day/night

@@ -143,7 +143,7 @@ Catalog.Stages = {
 		name = "Towers",
 		weekGate = 28,
 		upgrades = {
-			up("clock_tower", "Clock Tower", "A tall tower behind the Great Hall.", 800, 3 * D, "ClockTower", 0, 132, 0, 10, 10, 50),
+			up("clock_tower", "Clock Tower", "A tall tower behind the Great Hall.", 800, 3 * D, "ClockTower", 0, 132, 0, 12, 12, 50),
 			up("observatory", "Observatory", "A domed telescope for star-gazing.", 900, 3 * D, "Observatory", 114, 120, 0, 18, 18, 22),
 		},
 	},

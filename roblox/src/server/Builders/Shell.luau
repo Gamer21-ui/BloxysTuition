@@ -8,7 +8,7 @@ export type Options = {
 	wall: Color3?,
 	trim: Color3?,
 	windows: number?, -- windows per side wall
-	glassFront: boolean?, -- whole front is glass (tech block)
+	glassFront: boolean?, -- whole front is glass with a doorway between the middle posts (tech block)
 	doorWidth: number?,
 	doorHeight: number?,
 	thickness: number?,
@@ -49,7 +49,14 @@ return function(parent: Instance, origin: CFrame, w: number, d: number, h: numbe
 		-- frame: posts and a top beam that stand a little proud of the glass and sit INSIDE the side walls,
 		-- so no frame face lies in the same plane as a wall face (that flickers)
 		local inner = w / 2 - t -- inside face of the side walls
-		Kit.glass(m, Vector3.new(w - 2 * t - 0.4, h - 2, t * 0.6), Kit.at(origin, 0, h / 2 + 0.5, fz)) -- ends hidden in the posts
+		-- glass either side of the doorway (the gap between the two middle posts) and a pane above it;
+		-- every pane's ends are hidden in a post
+		local pane = inner - 0.2 - w / 6
+		for _, sx in { -1, 1 } do
+			Kit.glass(m, Vector3.new(pane, h - 2, t * 0.6), Kit.at(origin, sx * (w / 6 + pane / 2), h / 2 + 0.5, fz))
+		end
+		Kit.glass(m, Vector3.new(w / 3, h - 0.9 - dh, t * 0.6), Kit.at(origin, 0, (dh + 0.4 + h - 0.5) / 2, fz))
+		Kit.block(m, Vector3.new(w / 3 - 0.2, 0.8, t + 0.2), Kit.at(origin, 0, dh + 0.2, fz), C.Navy) -- door head
 		for _, x in { -inner + 0.5, -w / 6, w / 6, inner - 0.5 } do
 			Kit.block(m, Vector3.new(1, h - 0.1, t + 0.3), Kit.at(origin, x, (h - 0.1) / 2, fz), C.Navy)
 		end

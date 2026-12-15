@@ -11,10 +11,10 @@ return function(origin: CFrame): Model
 	Kit.label(screen, "y = mx + c", Enum.NormalId.Front, C.Navy)
 	-- teacher's desk
 	Kit.block(m, Vector3.new(5, 2.6, 2), Kit.at(origin, -5, y0 + 1.3, 5.5), C.Wood)
-	-- student desks
-	for row = 0, 2 do
+	-- student desks: two rows of three, leaving room by the door to walk in and gather
+	for row = 0, 1 do
 		for col = -1, 1 do
-			local cf = Kit.at(origin, col * 6, y0, 1 - row * 4.2)
+			local cf = Kit.at(origin, col * 6, y0, 2.2 - row * 5.2)
 			Kit.block(m, Vector3.new(3.6, 0.3, 1.8), cf * CFrame.new(0, 2.6, 0), C.WoodLight)
 			Kit.block(m, Vector3.new(3.2, 2.5, 0.3), cf * CFrame.new(0, 1.25, 0.6), C.Wood)
 			Kit.block(m, Vector3.new(1.4, 1.6, 1.4), cf * CFrame.new(0, 0.8, -1.6), C.Royal)

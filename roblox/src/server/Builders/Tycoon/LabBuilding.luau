@@ -22,5 +22,6 @@ return function(origin: CFrame): Model
 	Kit.label(sign, "SCIENCE", Enum.NormalId.Front, C.Glow)
 	-- a beaker logo above the sign
 	Kit.glow(Kit.cylinder(m, 1.2, 1.4, Kit.at(origin, 7, 11.8, -10.6), C.Good))
+	Kit.place(m, "science", Kit.at(origin, 0, 4.6, -4.8)) -- at the front edge of the front bench
 	return Kit.anchor(m, origin)
 end

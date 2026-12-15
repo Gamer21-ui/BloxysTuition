@@ -307,6 +307,23 @@ function Kit.scale(root: Instance, origin: CFrame, f: number)
 	end
 end
 
+-- Marks the spot inside a walk-in building where its interaction lives (see Shared/Places). An invisible,
+-- non-colliding part; PlaceService puts the prompt on it once the building is placed.
+function Kit.place(parent: Instance, id: string, cf: CFrame): Part
+	local p = Instance.new("Part")
+	p.Name = "PlaceSpot"
+	p.Size = Vector3.new(2, 2, 2)
+	p.CFrame = cf
+	p.Transparency = 1
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Anchored = true
+	p:SetAttribute("Place", id)
+	p.Parent = parent
+	return p
+end
+
 function Kit.anchor(m: Model, origin: CFrame): Model
 	local root = Instance.new("Part")
 	root.Name = "Root"

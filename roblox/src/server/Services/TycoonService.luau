@@ -24,6 +24,7 @@ local Store = require(script.Parent.Store)
 local Plots = require(ServerScriptService.Server.World.Plots)
 local Scaffold = require(ServerScriptService.Server.Builders.Scaffold)
 local Campus = require(ServerScriptService.Server.Builders.Campus)
+local PlaceService = require(script.Parent.PlaceService)
 
 local BuildersFolder = ServerScriptService.Server.Builders.Tycoon
 
@@ -136,6 +137,7 @@ local function placeBuilt(player: Player, id: string)
 	model.Name = id
 	model.Parent = plot.built
 	collectMovers(model)
+	PlaceService.attach(model, player)
 end
 
 local function placeSite(player: Player, b: Rules.Building)

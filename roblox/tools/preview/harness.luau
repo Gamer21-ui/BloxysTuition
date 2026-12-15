@@ -62,8 +62,13 @@ local SSS = game:GetService("ServerScriptService")
 local Builders = SSS.Server.Builders
 local which = process.args[2]
 local out = {}
+local places = {} -- walk-in place markers (Kit.place), written to <out>.places.json
 local function dump(root)
 	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") and d:GetAttribute("Place") then
+			local pos = d.CFrame.Position
+			table.insert(places, { id = d:GetAttribute("Place"), p = { pos.X, pos.Y, pos.Z } })
+		end
 		if d:IsA("BasePart") and d.Transparency < 1 then
 			local cf = d.CFrame
 			local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cf:GetComponents()
@@ -72,7 +77,7 @@ local function dump(root)
 				r = { r00, r01, r02, r10, r11, r12, r20, r21, r22 },
 				col = { d.Color.R, d.Color.G, d.Color.B },
 				sh = if d:IsA("Part") then d.Shape.Name else "Block",
-				m = d.Material.Name, t = d.Transparency,
+				m = d.Material.Name, t = d.Transparency, cc = d.CanCollide,
 			})
 		end
 	end
@@ -139,4 +144,5 @@ elseif which == "hub" then
 	dump(workspace)
 end
 fs.writeFile(process.args[4] or "out.json", serde.encode("json", out))
+fs.writeFile((process.args[4] or "out.json") .. ".places.json", serde.encode("json", places))
 print(which, #out, "parts", errors, "errors")
