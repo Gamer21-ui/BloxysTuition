@@ -32,6 +32,7 @@ Net.Events = {
 	"Toast", -- server -> client: (text, kind)
 	"Open", -- server -> client: (panelName) when a world prompt is used
 	"Match", -- server -> client: (kind, data) match lifecycle
+	"Book", -- server -> client: (message, notes = { string }) the book flips to a page with this message
 }
 
 Net.FolderName = "Remotes"

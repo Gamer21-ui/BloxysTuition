@@ -32,6 +32,26 @@ Motivation.Messages = {
 	"Learn it, try it, use it. That's how theory turns into skill.",
 }
 
+-- Written on the pages that flip past when nobody's notes are available (the website doesn't send notes yet;
+-- test mode uses fake notes instead). Short study snippets, any subject.
+Motivation.Doodles = {
+	"a² + b² = c²",
+	"Photosynthesis: light + water + CO2 -> glucose + oxygen",
+	"speed = distance / time",
+	"Mitochondria: where respiration happens",
+	"x² - 9 = (x - 3)(x + 3)",
+	"A noun names it, a verb does it",
+	"Area of a circle = πr²",
+	"H2O: two hydrogen, one oxygen",
+	"Force = mass × acceleration",
+	"Their / there / they're",
+	"Angles in a triangle add up to 180°",
+	"Plan, draft, check, then hand in",
+}
+
+Motivation.PageCount = 5 -- pages flipped through before the message
+Motivation.NoteMax = 140 -- longest note written on a page (characters)
+
 -- a random message index, never the same as `last` when there's a choice
 function Motivation.pick(last: number?, rng: Random?): number
 	local n = #Motivation.Messages

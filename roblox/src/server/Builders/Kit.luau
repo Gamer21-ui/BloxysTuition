@@ -97,8 +97,18 @@ function Kit.glow(part: BasePart, color: Color3?, range: number?, brightness: nu
 		light.Range = range
 		light.Brightness = brightness or 1.2
 		light.Shadows = false
+		light:SetAttribute("Base", light.Brightness)
+		light:AddTag("NightLight") -- dims by day (client/DayNight.luau)
 		light.Parent = part
 	end
+	return part
+end
+
+-- Marks a glowing part as a lamp: by day it's switched off (plain, no light), at night it glows. With dayLevel > 0
+-- it stays lit by day at that fraction of its night brightness (the book's light of knowledge).
+function Kit.lamp(part: BasePart, dayLevel: number?): BasePart
+	part:SetAttribute("DayLevel", dayLevel or 0)
+	part:AddTag("Lamp")
 	return part
 end
 

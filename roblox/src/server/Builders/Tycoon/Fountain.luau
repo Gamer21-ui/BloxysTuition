@@ -22,7 +22,7 @@ return function(origin: CFrame): Model
 	Kit.cylinder(m, 0.6, 5, Kit.at(origin, 0, 4.4, 0), C.Ice)
 	Kit.cylinder(m, 2.4, 0.8, Kit.at(origin, 0, 5.8, 0), C.Ice)
 	Kit.cylinder(m, 0.5, 2.6, Kit.at(origin, 0, 7.1, 0), C.Ice)
-	local top = Kit.glow(Kit.ball(m, 1, Kit.at(origin, 0, 7.8, 0), C.Glow), C.Glow, 18, 1.4)
+	local top = Kit.lamp(Kit.glow(Kit.ball(m, 1, Kit.at(origin, 0, 7.8, 0), C.Glow), C.Glow, 18, 1.4))
 	local spray = Instance.new("ParticleEmitter")
 	spray.Color = ColorSequence.new(C.Glow)
 	spray.LightEmission = 0.8

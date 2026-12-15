@@ -33,7 +33,7 @@ return function(origin: CFrame): Model
 	Kit.cylinder(m, 2, 9, Kit.at(origin, 0, 2 + H + 6.5, 1), C.Ice)
 	Kit.ball(m, 9, Kit.at(origin, 0, 2 + H + 7.5, 1), C.Sky)
 	Kit.cylinder(m, 1.6, 0.4, Kit.at(origin, 0, 2 + H + 12.6, 1), C.Gold)
-	Kit.glow(Kit.ball(m, 1, Kit.at(origin, 0, 2 + H + 13.6, 1), C.Gold), C.Gold, 14)
+	Kit.lamp(Kit.glow(Kit.ball(m, 1, Kit.at(origin, 0, 2 + H + 13.6, 1), C.Gold), C.Gold, 14))
 	local sign = Kit.block(m, Vector3.new(12, 1.8, 0.4), Kit.at(origin, 0, 2 + H - 2, -D / 2 - 0.2), C.Navy)
 	Kit.label(sign, "GREAT HALL", Enum.NormalId.Front, C.Gold)
 	return Kit.anchor(m, origin)

@@ -152,10 +152,19 @@ Mini-game prizes, conversions and tokens are never boosted. Pets are bought like
 request id, so each is charged once ever) and are saved in the `Pets_v1` DataStore. Pet models: `Builders/Pets/`.
 
 ### Book of Knowledge and Comeback (hub)
-An open book floats above the spawn with the light of knowledge over it (`buildBook` in `src/server/World/Hub.luau`;
-the gentle bob and turn run on each player's screen, `src/client/Float.luau`). Touching the light (prompt or click)
-shows a random motivational message. Edit the messages in `src/shared/Motivation.luau` (keep them under 120
-characters, no links). One message per player every 8 seconds; it gives no coins or tokens.
+An open book floats above the spawn with the light of knowledge over it (`buildBook` in `src/server/World/Hub.luau`).
+Each player's screen bobs and turns it (`src/client/Float.luau`) and flips its pages (`src/client/BookPages.luau`):
+slowly while you stand within 30 studs, quickly when you touch the light (prompt or click), stopping on a page with
+a random motivational message. Edit the messages, the doodles shown on flipping pages, the page count and the cooldown
+in `src/shared/Motivation.luau`. One message per player every 8 seconds; it gives no coins or tokens.
+- Notes on the flipping pages: test mode uses fake notes. The website doesn't send notes yet; `Api.notes` asks the
+  proposed `notes` action once `Api.NotesLive` is set to true. Until then the pages show the doodles.
+- If the page writing shows upside down, set `PAGE_TEXT_ROTATION` to 180 in `Hub.luau`.
+
+### Day and night
+One day takes `Config.DayNight.CycleMinutes` (20) minutes, the same moment for everyone (`src/shared/DayCycle.luau`,
+`src/client/DayNight.luau`). Lamps (`Kit.lamp`) are off by day and glow at night; other lights dim to 30% by day; the
+book's light stays on by day at 45% and is brightest at night.
 
 ### Buying and mini-game locks
 - Every purchase (tycoon stages, pets, token conversions) asks first in a box that names the item and the price.

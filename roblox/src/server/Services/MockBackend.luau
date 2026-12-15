@@ -259,6 +259,25 @@ function MockBackend.handle(action: string, body: { [string]: any }): (boolean, 
 			})
 		end
 		return true, 200, { linked = true, questions = list }
+	elseif action == "notes" then
+		local fake: { { topic: string, text: string, from_tutor: boolean? } } = {
+			{ topic = "Algebra", text = "Factorise first: x² + 5x + 6 = (x + 2)(x + 3)" },
+			{ topic = "Biology", text = "Enzymes speed up reactions. Too hot and they denature." },
+			{ topic = "Chemistry", text = "Acid + alkali -> salt + water (neutralisation)" },
+			{ topic = "Physics", text = "Ohm's law: V = I × R. Check the units!" },
+			{ topic = "English", text = "PEE: Point, Evidence, Explain" },
+			{ topic = "History", text = "Causes: long-term, short-term, trigger" },
+			{ topic = "Geography", text = "Erosion: hydraulic action, abrasion, attrition, solution" },
+			{ topic = "Maths", text = "Gradient = rise / run" },
+			{ topic = "Tutor tip", text = "Do past papers under timed conditions", from_tutor = true },
+			{ topic = "Computer Science", text = "Binary 1010 = 10 in denary" },
+		}
+		local list = {}
+		for i = 1, math.min(#fake, math.clamp(tonumber(body.count) or 8, 1, 20)) do
+			local n = fake[i]
+			table.insert(list, { id = "note-" .. i, topic = n.topic, text = n.text, from_tutor = n.from_tutor == true })
+		end
+		return true, 200, { linked = true, notes = list }
 	elseif action == "speedup" then
 		local bid, secs = body.build_id, body.build_seconds
 		if type(bid) ~= "string" or #bid < 1 or #bid > 100 then

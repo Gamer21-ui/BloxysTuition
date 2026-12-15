@@ -43,6 +43,6 @@ return function(origin: CFrame): Model
 		Kit.wedge(m, Vector3.new(8.6, 8, 4.3), spire * CFrame.Angles(0, math.rad(i * 90), 0) * CFrame.new(0, 4, -2.15), C.Royal)
 	end
 	Kit.cylinder(m, 3, 0.3, Kit.at(origin, 0, 50.7, 0), C.Gold)
-	Kit.glow(Kit.ball(m, 0.9, Kit.at(origin, 0, 52.4, 0), C.Gold), C.Gold, 20)
+	Kit.lamp(Kit.glow(Kit.ball(m, 0.9, Kit.at(origin, 0, 52.4, 0), C.Gold), C.Gold, 20))
 	return Kit.anchor(m, origin)
 end

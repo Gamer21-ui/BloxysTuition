@@ -17,6 +17,8 @@ local Confirm = require(script.Parent.UI.Confirm)
 local UI = require(script.Parent.UI.Kit)
 local Theme = require(game:GetService("ReplicatedStorage").Shared.Theme)
 local Float = require(script.Parent.Float)
+local BookPages = require(script.Parent.BookPages)
+local DayNight = require(script.Parent.DayNight)
 
 local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
@@ -134,6 +136,8 @@ ClientState.event("Open").OnClientEvent:Connect(function(name: string)
 end)
 
 Float.start() -- the hub's floating book and its light
+BookPages.start() -- its turning pages and the message page
+DayNight.start() -- day and night, lamps on at night
 
 ClientState.set(ClientState.invoke("GetState"))
 

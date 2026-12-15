@@ -40,7 +40,11 @@ Api.Actions = {
 	boost = true, -- v3: { roblox_id, stages 0-7, pet } -> { linked, xp_mult, coin_mult }
 	speedup_questions = true, -- v4: { roblox_id, count 1-10 } -> { linked, questions = { { id, kind, prompt, options, correct, explanation } } }
 	speedup = true, -- v4: { roblox_id, build_id, build_seconds, answers } -> { ok, right, wrong, ignored, cut_seconds, ... }
+	-- PROPOSED, not on the website yet (only the test-mode fake website answers it; see Api.NotesLive):
+	notes = true, -- { roblox_id, count 1-20 } -> { linked, notes = { { id, topic, text, from_tutor } } }
 }
+-- Set to true once the website answers "notes". Until then only test mode asks for notes.
+Api.NotesLive = false
 Api.Timeout = 15
 Api.Retries = 2 -- extra tries on network errors, 429 and 5xx (v2: every call can be repeated with the same body)
 
@@ -438,6 +442,23 @@ function Api.speedupQuestions(userId: number, count: number): (Result, { Speedup
 				explanation = if type(q.explanation) == "string" then q.explanation else nil,
 				topic = if type(q.topic) == "string" then q.topic else nil,
 			})
+		end
+	end
+	return r, list
+end
+
+export type Note = { topic: string?, text: string }
+
+-- Study notes for the book's flipping pages: the student's own notes and their tutor's shared notes (proposed).
+function Api.notes(userId: number, count: number): (Result, { Note }?)
+	local r = Api.request("notes", { roblox_id = userId, count = math.clamp(math.floor(count), 1, 20) })
+	if not r.ok or type(r.data) ~= "table" or r.data.linked == false then
+		return r, nil
+	end
+	local list: { Note } = {}
+	for _, n in (if type(r.data.notes) == "table" then r.data.notes else {}) do
+		if type(n) == "table" and type(n.text) == "string" and n.text ~= "" then
+			table.insert(list, { topic = if type(n.topic) == "string" then n.topic else nil, text = n.text })
 		end
 	end
 	return r, list

@@ -1,36 +1,71 @@
 --!strict
--- The Book of Knowledge and Comeback at the hub: touching its light (prompt or click) shows a random motivational
--- message from Shared/Motivation. A short cooldown per player stops spam. It gives nothing: no coins, no tokens.
+-- The Book of Knowledge and Comeback at the hub: touching its light (prompt or click) makes the book flip through
+-- pages of study notes on that player's screen and stop on a page with a random motivational message from
+-- Shared/Motivation. A short cooldown per player stops spam. It gives nothing: no coins, no tokens.
+-- Notes: the student's own and their tutor's, from the website's proposed "notes" action (test mode: fake notes).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Motivation = require(ReplicatedStorage.Shared.Motivation)
 local Remotes = require(script.Parent.Remotes)
+local Api = require(script.Parent.Api)
 
 local BookService = {}
 
+local NEAR = 30 -- closer than this the player sees the page; further away they also get a toast
+local NOTES_FOR = 300 -- seconds a player's notes are kept before asking again
+
 local lastAt: { [Player]: number } = {}
 local lastIndex: { [Player]: number } = {}
+local notesCache: { [Player]: { at: number, list: { string } } } = {}
 local rng = Random.new()
+local centre = Vector3.zero
+
+local function notesFor(player: Player): { string }
+	if not (Api.isMock() or Api.NotesLive) then
+		return {}
+	end
+	local c = notesCache[player]
+	if c and os.clock() - c.at < NOTES_FOR then
+		return c.list
+	end
+	local list = {}
+	local ok, r, notes = pcall(Api.notes, player.UserId, 12)
+	if ok and r.ok and notes then
+		for _, n in notes do
+			local text = if n.topic then n.topic .. "\n" .. n.text else n.text
+			table.insert(list, string.sub(text, 1, Motivation.NoteMax))
+		end
+	end
+	notesCache[player] = { at = os.clock(), list = list }
+	return list
+end
 
 function BookService.read(player: Player)
 	local now = os.clock()
 	local at = lastAt[player]
 	if at and now - at < Motivation.Cooldown then
-		return -- quietly ignore: the message from a moment ago is still on screen
+		return -- quietly ignore: the book is still showing the last message
 	end
 	lastAt[player] = now
 	local i = Motivation.pick(lastIndex[player], rng)
 	lastIndex[player] = i
-	Remotes.toast(player, Motivation.Messages[i], "good")
+	local message = Motivation.Messages[i]
+	Remotes.fire(player, "Book", message, notesFor(player))
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart") and (root.Position - centre).Magnitude <= NEAR) then
+		Remotes.toast(player, message, "good") -- clicked from afar: the page is too far to read
+	end
 end
 
-function BookService.start(prompt: ProximityPrompt, click: ClickDetector)
+function BookService.start(prompt: ProximityPrompt, click: ClickDetector, bookCentre: Vector3)
+	centre = bookCentre
 	prompt.Triggered:Connect(BookService.read)
 	click.MouseClick:Connect(BookService.read)
 	Players.PlayerRemoving:Connect(function(player)
 		lastAt[player] = nil
 		lastIndex[player] = nil
+		notesCache[player] = nil
 	end)
 end
 

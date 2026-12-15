@@ -44,7 +44,8 @@ function Float.start()
 			task.wait() -- let the whole (atomic) model arrive
 			add(c)
 		end)
-		RunService.RenderStepped:Connect(function()
+		-- runs just before client/BookPages.luau (priority 301), which places the turning page on the moved book
+		RunService:BindToRenderStep("HubFloat", 300, function()
 			local t = os.clock()
 			for i = #items, 1, -1 do
 				local it = items[i]

@@ -95,23 +95,65 @@ end
 -- with the light of knowledge hovering over it. The client bobs both and slowly turns the book (Float/Spin
 -- attributes, see client/Float.luau). Touching the light shows a motivational message (BookService).
 local BOOK_AT = Vector3.new(0, 11, 0)
+Hub.BookCentre = BOOK_AT
+-- Page text is a SurfaceGui on the top (and, for the turning page, bottom) face. If it shows upside down in
+-- Studio, set this to 180.
+local PAGE_TEXT_ROTATION = 0
+
+-- a page's writing: wrapped, scaled to fit, padded so it stays inside the page
+local function pageText(part: BasePart, face: Enum.NormalId, text: string)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Page" .. face.Name
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0.2
+	gui.MaxDistance = 120
+	gui.Parent = part
+	local t = Instance.new("TextLabel")
+	t.Name = "Text"
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.fromScale(1, 1)
+	t.Rotation = PAGE_TEXT_ROTATION
+	t.Text = text
+	t.TextWrapped = true
+	t.TextScaled = true
+	t.Font = Enum.Font.PatrickHand
+	t.TextColor3 = C.Deep
+	t.Parent = gui
+	local pad = Instance.new("UIPadding")
+	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
+		(pad :: any)[side] = UDim.new(0, 16)
+	end
+	pad.Parent = t
+	local size = Instance.new("UITextSizeConstraint")
+	size.MaxTextSize = 30
+	size.MinTextSize = 8
+	size.Parent = t
+end
 local LIGHT_AT = Vector3.new(0, 16.5, 0)
 local function buildBook(folder: Instance): (ProximityPrompt, ClickDetector)
 	local book = Kit.model("Book", folder)
-	local base = CFrame.new(BOOK_AT) * CFrame.Angles(math.rad(-22), 0, 0) -- pages tilted toward one side; the client turns it
+	-- tilted so the pages face +Z (the far edge is raised); the client turns the whole book slowly
+	local base = CFrame.new(BOOK_AT) * CFrame.Angles(math.rad(22), 0, 0)
 	for _, s in { -1, 1 } do
 		-- each half slopes up from the spine (a shallow V, like a book lying open)
 		local half = base * CFrame.Angles(0, 0, s * math.rad(10))
 		Kit.block(book, Vector3.new(5.4, 0.3, 7.4), half * CFrame.new(s * 2.75, 0, 0), C.Royal) -- cover
 		Kit.block(book, Vector3.new(0.3, 0.6, 7.4), half * CFrame.new(s * 5.3, 0.4, 0), C.Gold) -- cover edge trim
 		local pages = Kit.block(book, Vector3.new(5, 0.7, 7), half * CFrame.new(s * 2.6, 0.5, 0), C.White) -- page block
-		Kit.label(pages, if s < 0 then "KNOWLEDGE" else "COMEBACK", Enum.NormalId.Top, C.Deep)
-		if s > 0 then
-			-- a page turning: lifts a little off the right-hand pages
-			local lift = half * CFrame.new(0.15, 0.88, 0) * CFrame.Angles(0, 0, math.rad(6))
-			Kit.block(book, Vector3.new(4.4, 0.06, 6.6), lift * CFrame.new(2.25, 0, 0), C.Ice)
-		end
+		pages.Name = if s < 0 then "LeftPage" else "RightPage"
+		pageText(pages, Enum.NormalId.Top, if s < 0 then "KNOWLEDGE" else "COMEBACK")
 	end
+	-- the turning page swings about the hinge (just above the spine), from resting on the right to the left.
+	-- client/BookPages.luau moves it and writes on it; it starts resting on the right-hand pages.
+	local hinge = Kit.block(book, Vector3.new(0.2, 0.2, 0.2), base * CFrame.new(0, 0.88, 0), C.White)
+	hinge.Name = "Hinge"
+	hinge.Transparency = 1
+	local flip = Kit.block(book, Vector3.new(5, 0.06, 7), hinge.CFrame * CFrame.Angles(0, 0, math.rad(11)) * CFrame.new(2.6, 0.03, 0), C.White)
+	flip.Name = "FlipPage"
+	pageText(flip, Enum.NormalId.Top, "COMEBACK")
+	pageText(flip, Enum.NormalId.Bottom, "")
 	Kit.rod(book, 7.6, 0.7, base * CFrame.new(0, -0.05, 0) * CFrame.Angles(math.rad(90), 0, 0), C.Deep) -- spine
 	for _, p in book:GetDescendants() do
 		if p:IsA("BasePart") then
@@ -124,7 +166,8 @@ local function buildBook(folder: Instance): (ProximityPrompt, ClickDetector)
 	book:SetAttribute("Centre", BOOK_AT)
 
 	local lightModel = Kit.model("KnowledgeLight", folder)
-	local orb = Kit.glow(Kit.ball(lightModel, 1.8, CFrame.new(LIGHT_AT), C.Gold), C.Gold, 40, 1.6)
+	-- the light of knowledge: always glowing, brighter at night (Kit.lamp day level 0.45, client/DayNight.luau)
+	local orb = Kit.lamp(Kit.glow(Kit.ball(lightModel, 1.8, CFrame.new(LIGHT_AT), C.Gold), C.Gold, 40, 1.6), 0.45)
 	local halo = Kit.glow(Kit.ball(lightModel, 3.2, CFrame.new(LIGHT_AT), C.Glow))
 	halo.Transparency = 0.75
 	local ring = Kit.glow(Kit.cylinder(lightModel, 0.15, 4.6, CFrame.new(LIGHT_AT), C.Gold))
@@ -225,7 +268,7 @@ function Hub.build(): Built
 			for _, side in { -1, 1 } do
 				local cf = CFrame.lookAt(p, p + d) * CFrame.new(side * 6, 0, 0)
 				Kit.cylinder(folder, 6, 0.4, cf * CFrame.new(0, 3, 0), C.Navy)
-				Kit.glow(Kit.ball(folder, 1, cf * CFrame.new(0, 6.4, 0), C.Glow), C.Glow, 12)
+				Kit.lamp(Kit.glow(Kit.ball(folder, 1, cf * CFrame.new(0, 6.4, 0), C.Glow), C.Glow, 12))
 			end
 		end
 	end

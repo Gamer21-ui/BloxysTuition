@@ -28,7 +28,7 @@ Boosts.start()
 PetService.start()
 SpeedupService.start()
 SettingsService.start()
-BookService.start(hub.bookPrompt, hub.bookClick)
+BookService.start(hub.bookPrompt, hub.bookClick, Hub.BookCentre)
 
 -- world prompts open the matching panel on that player's screen
 hub.linkPrompt.Triggered:Connect(function(player)

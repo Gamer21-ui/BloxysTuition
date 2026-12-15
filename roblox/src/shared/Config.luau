@@ -85,4 +85,11 @@ Config.Convert = {
 	CoinsPerToken = 2.5,
 }
 
+-- Day and night. One full day (dawn, day, dusk, night) takes CycleMinutes of real time, the same moment for every
+-- player on every server. Lamps switch off by day and on at night; other lights dim by day.
+Config.DayNight = {
+	CycleMinutes = 20, -- change this to make days longer or shorter
+	Enabled = true,
+}
+
 return Config

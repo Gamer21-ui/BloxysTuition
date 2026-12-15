@@ -11,6 +11,7 @@ local Pets = load("PetCatalog")
 local Boost = load("BoostRules")
 local Theme = load("Theme")
 local Motivation = load("Motivation")
+local DayCycle = load("DayCycle")
 
 local passed, failed = 0, 0
 local function check(ok: boolean, msg: string)
@@ -295,6 +296,35 @@ do
 	eq(repeats, 0, "book never shows the same message twice in a row")
 	eq(outOfRange, 0, "book picks are in range")
 end
+
+-- ---------------------------------------------------------------- book pages and day/night
+for i, d in Motivation.Doodles do
+	check(#d > 0 and #d <= Motivation.NoteMax, "doodle " .. i .. " fits on a page")
+end
+check(Motivation.PageCount >= 1 and Motivation.PageCount <= 10, "book flips 1-10 pages before the message")
+check(Config.DayNight.CycleMinutes >= 1, "day/night cycle is at least a minute")
+eq(DayCycle.clockAt(0, 20), 6, "day starts at 06:00")
+eq(DayCycle.clockAt(600, 20), 18, "half a 20-minute cycle later it's 18:00")
+eq(DayCycle.clockAt(1200, 20), 6, "a full cycle wraps round")
+eq(DayCycle.night(12), 0, "noon is day")
+eq(DayCycle.night(0), 1, "midnight is night")
+eq(DayCycle.night(18), 0.5, "18:00 is half way through dusk")
+eq(DayCycle.night(6), 0.5, "06:00 is half way through dawn")
+do
+	local prev = DayCycle.night(17)
+	local smooth = true
+	for c = 17, 19, 0.1 do
+		local n = DayCycle.night(c)
+		if n < prev - 1e-9 or n - prev > 0.2 then
+			smooth = false
+		end
+		prev = n
+	end
+	check(smooth, "dusk darkens smoothly")
+end
+eq(DayCycle.level(0, 0), 0, "lamps are off by day")
+eq(DayCycle.level(1, 0), 1, "lamps are full at night")
+eq(DayCycle.level(0, 0.45), 0.45, "the book's light still glows by day")
 
 print(string.format("%s %d passed, %d failed", if failed == 0 then "[OK]" else "[!]", passed, failed))
 if failed > 0 then
