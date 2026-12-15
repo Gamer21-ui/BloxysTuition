@@ -58,6 +58,8 @@ shows a yellow **TEST MODE** badge. It never runs in the published game.
 - Link codes: `ABC234` = O Level student, `FAST22` = A Level student (fast track).
 - Test students start with 9,000 coins, 60 tokens and 57 weeks enrolled, so every stage is open
   (change `START` at the top of MockBackend to try the week-gates).
+- **Build all** on the TEST MODE badge finishes every stage at once, to see the whole school. The server refuses it
+  outside test mode, and a school built this way is never saved.
 - Mini-games need 2+ players: Test tab > Clients and Servers > **2 players** (1v1) or **4 players** (Team), Start.
   Each test window links with its own code.
 
@@ -148,6 +150,14 @@ when a stage finishes and when a pet is bought). The website works the multiplie
 on the website branch, which sets the 2.75x ceiling as economy rule `game_boost_xp_max`; run by hand).
 Mini-game prizes, conversions and tokens are never boosted. Pets are bought like upgrades (`pet-<userId>-<petId>`
 request id, so each is charged once ever) and are saved in the `Pets_v1` DataStore. Pet models: `Builders/Pets/`.
+
+### Buying and mini-game locks
+- Every purchase (tycoon stages, pets, token conversions) asks first in a box that names the item and the price.
+  Its Confirm button unlocks after 2.5 seconds (a bar fills across it); Cancel works at once.
+- There are no refunds. Coins live on the website, which has no refund action, and the confirm box covers accidental
+  clicks. Mini-game entries come back automatically when a match is cancelled or drawn.
+- During a mini-game the menu buttons are hidden, open panels close, and the server refuses menu actions
+  (`Net.LockedInMatch`) until the game ends.
 
 ### GUI theme
 

@@ -8,6 +8,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Rules = require(ReplicatedStorage.Shared.TycoonRules)
 local UI = require(script.Parent.Kit)
+local Confirm = require(script.Parent.Confirm)
 local ClientState = require(script.Parent.Parent.ClientState)
 
 local BuildPanel = {}
@@ -67,10 +68,12 @@ local function row(parent: Instance, order: number, u: Catalog.Upgrade, state: R
 			if busy then
 				return
 			end
-			busy = true
-			local r = ClientState.invoke("Build", u.id)
-			busy = false
-			toastFn(r.message or "", if r.ok then "good" else "warn")
+			Confirm.ask(u.name, Format.number(Rules.cost(u.id, student.tier)) .. " coins", function()
+				busy = true
+				local r = ClientState.invoke("Build", u.id)
+				busy = false
+				toastFn(r.message or "", if r.ok then "good" else "warn")
+			end)
 		end, { Parent = f, Position = right, Size = UDim2.fromOffset(96, 36), TextColor3 = UI.C.Night })
 	else
 		UI.text({ Parent = f, Text = why or "Locked", TextSize = 12, TextColor3 = UI.C.Steel, Position = right, Size = UDim2.fromOffset(96, 36) })

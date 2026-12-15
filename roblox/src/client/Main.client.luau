@@ -13,6 +13,7 @@ local GamesPanel = require(script.Parent.UI.GamesPanel)
 local PetsPanel = require(script.Parent.UI.PetsPanel)
 local SpeedupPanel = require(script.Parent.UI.SpeedupPanel)
 local ThemePanel = require(script.Parent.UI.ThemePanel)
+local Confirm = require(script.Parent.UI.Confirm)
 local UI = require(script.Parent.UI.Kit)
 local Theme = require(game:GetService("ReplicatedStorage").Shared.Theme)
 
@@ -33,7 +34,13 @@ local panels: { [string]: Panel } = {
 	Pets = PetsPanel :: any,
 	Speedup = SpeedupPanel :: any,
 	Theme = ThemePanel :: any,
+	Confirm = Confirm :: any,
 }
+
+-- menus are locked during a mini-game (the server sets the InMatch attribute and refuses them too)
+local function inMatch(): boolean
+	return player:GetAttribute("InMatch") == true
+end
 
 local function closeAll()
 	for _, p in panels do
@@ -44,6 +51,10 @@ end
 local function open(name: string)
 	local p = panels[name]
 	if not p then
+		return
+	end
+	if inMatch() then
+		Toasts.show("Finish your game first.", "warn")
 		return
 	end
 	closeAll()
@@ -58,11 +69,13 @@ GamesPanel.mount(gui, closeAll, Toasts.show)
 PetsPanel.mount(gui, closeAll, Toasts.show)
 SpeedupPanel.mount(gui, closeAll, Toasts.show)
 ThemePanel.mount(gui, closeAll, Toasts.show)
+Confirm.mount(gui)
 BuildPanel.onSpeedup = function()
 	open("Speedup")
 end
 Hud.mount(gui, {
 	open = open,
+	toast = Toasts.show,
 	goToPlot = function()
 		closeAll()
 		local r = ClientState.invoke("GoToPlot")
@@ -102,6 +115,14 @@ UserInputService.InputBegan:Connect(function(input, _gameProcessed)
 		closeAll()
 	end
 end)
+
+player:GetAttributeChangedSignal("InMatch"):Connect(function()
+	if inMatch() then
+		closeAll()
+	end
+	Hud.setLocked(inMatch())
+end)
+Hud.setLocked(inMatch())
 
 ClientState.event("State").OnClientEvent:Connect(ClientState.set)
 ClientState.event("Toast").OnClientEvent:Connect(function(text: string, kind: string?)

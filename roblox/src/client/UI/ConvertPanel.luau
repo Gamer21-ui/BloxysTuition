@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Format = require(ReplicatedStorage.Shared.Format)
 local UI = require(script.Parent.Kit)
+local Confirm = require(script.Parent.Confirm)
 local ClientState = require(script.Parent.Parent.ClientState)
 
 local ConvertPanel = {}
@@ -95,14 +96,18 @@ function ConvertPanel.mount(gui: ScreenGui, close: () -> (), toast: (string, str
 		if busy or amount <= 0 then
 			return
 		end
-		busy = true
-		local r = ClientState.invoke("Convert", amount)
-		busy = false
-		toast(r.message or "", if r.ok then "good" else "warn")
-		if r.ok then
-			amount = 0
-			redraw()
-		end
+		local chosen = amount
+		local _, rate = limits()
+		Confirm.ask(Format.number(math.floor(chosen * rate)) .. " coins", Format.number(chosen) .. " tokens", function()
+			busy = true
+			local r = ClientState.invoke("Convert", chosen)
+			busy = false
+			toast(r.message or "", if r.ok then "good" else "warn")
+			if r.ok then
+				amount = 0
+				redraw()
+			end
+		end)
 	end, { Parent = body, Position = UDim2.fromOffset(0, 156), Size = UDim2.new(1, 0, 0, 42) })
 end
 

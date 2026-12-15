@@ -6,10 +6,11 @@ local TweenService = game:GetService("TweenService")
 
 local Format = require(ReplicatedStorage.Shared.Format)
 local UI = require(script.Parent.Kit)
+local ClientState = require(script.Parent.Parent.ClientState)
 
 local Hud = {}
 
-export type Actions = { open: (string) -> (), goToPlot: () -> () }
+export type Actions = { open: (string) -> (), goToPlot: () -> (), toast: ((string, string?) -> ())? }
 
 local nameLabel: TextLabel
 local coinsLabel: TextLabel
@@ -18,9 +19,16 @@ local boostLabel: TextLabel
 local linkButton: TextButton
 local testBadge: TextLabel
 local stats: Frame
+local menu: Frame
 local toggle: TextButton
 local lastTokens: number? = nil
 local lastLinked: boolean? = nil
+-- during a mini-game the menu buttons are hidden (the server refuses them too)
+function Hud.setLocked(locked: boolean)
+	if menu then
+		menu.Visible = not locked
+	end
+end
 
 local function pill(parent: Instance, color: Color3, order: number): TextLabel
 	local f = UI.new("Frame", {
@@ -101,20 +109,27 @@ function Hud.mount(gui: ScreenGui, actions: Actions)
 
 	testBadge = UI.text({
 		Parent = group,
-		Text = "TEST MODE: fake website (Studio only)",
+		Text = "  TEST MODE (Studio only)",
 		Font = UI.F.Bold,
 		TextSize = 14,
 		TextColor3 = UI.C.Night,
 		BackgroundColor3 = UI.C.Gold,
 		BackgroundTransparency = 0,
-		TextXAlignment = Enum.TextXAlignment.Center,
+		TextXAlignment = Enum.TextXAlignment.Left,
 		Position = UDim2.fromOffset(0, 114),
-		Size = UDim2.fromOffset(280, 24),
+		Size = UDim2.fromOffset(280, 28),
 		Visible = false,
 	})
 	UI.corner(6).Parent = testBadge
+	-- test mode only (the server refuses it otherwise): finish the whole school to see it
+	UI.button("Build all", UI.C.Night, function()
+		local r = ClientState.invoke("TestBuildAll")
+		if r.message and actions.toast then
+			actions.toast(r.message, if r.ok then "good" else "warn")
+		end
+	end, { Parent = testBadge, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -3, 0.5, 0), Size = UDim2.fromOffset(86, 22), TextSize = 13 })
 
-	local menu = UI.new("Frame", {
+	menu = UI.new("Frame", {
 		Parent = gui,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -16, 0.5, 0),

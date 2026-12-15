@@ -18,7 +18,14 @@ Net.Functions = {
 	"EquipPet", -- (petId or nil) -> { ok, message }
 	"SpeedupQuestions", -- () -> { ok, message, build, questions = { { id, prompt, options, topic, fromTutor } }, cut, maxCut }
 	"SpeedupAnswer", -- (questionId, choice 0-based or nil) -> { ok, message, right, correct, explanation, cut, maxCut }
+	"TestBuildAll", -- () -> { ok, message } TEST MODE ONLY (fake website in Studio): finishes the whole school
 }
+
+-- Refused while the player is in a mini-game (the menus are locked until it ends).
+Net.LockedInMatch = {
+	Link = true, Build = true, Convert = true, GoToPlot = true, BuyPet = true, EquipPet = true,
+	SetTheme = true, SpeedupQuestions = true, SpeedupAnswer = true, TestBuildAll = true,
+} :: { [string]: boolean }
 
 Net.Events = {
 	"State", -- server -> client: full state (after any change)

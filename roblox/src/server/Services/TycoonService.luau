@@ -35,6 +35,7 @@ type Session = {
 	loaded: boolean,
 	dirty: boolean,
 	signs: { [string]: TextLabel }, -- construction site countdown labels
+	testOnly: boolean?, -- TEST MODE build-all was used: never save this session
 }
 
 local sessions: { [Player]: Session } = {}
@@ -199,7 +200,7 @@ end
 
 local function save(player: Player)
 	local sess = sessions[player]
-	if not sess or not sess.loaded or not sess.dirty then
+	if not sess or not sess.loaded or not sess.dirty or sess.testOnly then
 		return
 	end
 	sess.dirty = false
@@ -378,6 +379,33 @@ function TycoonService.start()
 			result = { ok = ok, message = message }
 		end)
 		return result
+	end)
+
+	-- TEST MODE ONLY: finish every stage at once to see the whole school. Refused unless the game is using the
+	-- fake website (Studio with no API key), and the result is never saved.
+	Remotes.handle("TestBuildAll", 4, function(player)
+		local sess = sessions[player]
+		if not Api.isMock() then
+			return { ok = false, message = "Only in test mode." }
+		end
+		if not sess or not sess.loaded then
+			return { ok = false, message = "Your school is still loading." }
+		end
+		sess.testOnly = true
+		local now = os.time()
+		for _, b in sess.state.building do
+			removeSite(player, b.id)
+		end
+		sess.state.building = {}
+		for id in Catalog.ById do
+			if not sess.state.built[id] then
+				sess.state.built[id] = now
+				placeBuilt(player, id)
+			end
+		end
+		Boosts.setStages(player, Rules.stagesComplete(sess.state))
+		State.push(player)
+		return { ok = true, message = "Test mode: whole school built (not saved)." }
 	end)
 
 	Remotes.handle("GoToPlot", 10, function(player)

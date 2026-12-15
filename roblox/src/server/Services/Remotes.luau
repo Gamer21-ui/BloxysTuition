@@ -64,6 +64,9 @@ function Remotes.handle(name: string, perMinute: number, handler: (Player, ...an
 		if not allowed(player, name, perMinute) then
 			return { ok = false, message = "Slow down a little." }
 		end
+		if Net.LockedInMatch[name] and player:GetAttribute("InMatch") then
+			return { ok = false, message = "Finish your game first." }
+		end
 		local ok, result = pcall(handler, player, ...)
 		if not ok then
 			warn("[Remotes] " .. name .. " failed for " .. player.Name .. ": " .. tostring(result))

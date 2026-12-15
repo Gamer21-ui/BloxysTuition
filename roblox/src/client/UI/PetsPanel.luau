@@ -6,6 +6,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Pets = require(ReplicatedStorage.Shared.PetCatalog)
 local UI = require(script.Parent.Kit)
+local Confirm = require(script.Parent.Confirm)
 local ClientState = require(script.Parent.Parent.ClientState)
 
 local PetsPanel = {}
@@ -66,17 +67,21 @@ function PetsPanel.mount(gui: ScreenGui, close: () -> (), toast: (string, string
 			if busy then
 				return
 			end
-			busy = true
 			local owned = ((state.pets or {}).owned or {})[pet.id]
-			local r
 			if owned then
+				busy = true
 				local out = (state.pets or {}).equipped == pet.id
-				r = ClientState.invoke("EquipPet", if out then nil else pet.id)
-			else
-				r = ClientState.invoke("BuyPet", pet.id)
+				local r = ClientState.invoke("EquipPet", if out then nil else pet.id)
+				busy = false
+				toast(r.message or "", if r.ok then "good" else "warn")
+				return
 			end
-			busy = false
-			toast(r.message or "", if r.ok then "good" else "warn")
+			Confirm.ask(pet.name, Format.number(pet.cost) .. " coins", function()
+				busy = true
+				local r = ClientState.invoke("BuyPet", pet.id)
+				busy = false
+				toast(r.message or "", if r.ok then "good" else "warn")
+			end)
 		end, { Parent = row, Position = UDim2.new(1, -100, 0, 2), Size = UDim2.fromOffset(100, 34) })
 		rows[pet.id] = { status = status, button = button }
 	end
