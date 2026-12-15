@@ -51,8 +51,12 @@ export interface BlockyConfig {
   face?: "smile" | "cool" | "wink" | "grin" | "focused";
   hat?: "none" | "cap" | "crown" | "tophat" | "headphones" | "halo" | "viking" | "wizard" | "cowboy" | "beanie" | "party" | "chef" | "ninja" | "owner_crown"
     | "fedora" | "horns" | "frost_crown" | "neon_phones" | "bunny" | "mushroom" | "tricorn" | "kabuto" | "astronaut";
-  face_acc?: "none" | "shades" | "nerd" | "eyepatch" | "monocle" | "laser_visor";
-  back?: "none" | "angel_wings" | "demon_wings" | "butterfly" | "cape" | "blade" | "jetpack" | "shadow_aura";
+  face_acc?: "none" | "shades" | "nerd" | "eyepatch" | "monocle" | "laser_visor"
+    | "warden_helm" | "anvilstar_visor" | "riftwalker_cowl" | "tidebreaker_mask" | "voltfox_mask" | "bytefire_visor" | "gearjack_goggles" | "paperstorm_mask";
+  back?: "none" | "angel_wings" | "demon_wings" | "butterfly" | "cape" | "blade" | "jetpack" | "shadow_aura"
+    | "warden_cloak" | "anvilstar_mantle" | "riftwalker_portal" | "tidebreaker_cape";
+  /** Doomsday Heroes suits (drawn over the shirt and trousers) */
+  suit?: "none" | "warden_armour" | "anvilstar_suit" | "riftwalker_suit" | "tidebreaker_suit" | "voltfox_suit" | "bytefire_suit" | "gearjack_suit" | "paperstorm_suit";
   pattern?: "none" | "stars" | "checker" | "stripes" | "grass" | "galaxy" | "owner";
   bg?: string;
 }

@@ -1,9 +1,15 @@
 import type { BlockyConfig } from "@/lib/types";
 import { PIXEL_BACK, PIXEL_FACE, PIXEL_HATS } from "@/components/pixel-items";
+import { HERO_BACK, HERO_FACE, HERO_SUITS } from "@/components/hero-items";
 
 export const BLOCKY_DEFAULT: Required<BlockyConfig> = {
-  skin: "#f5c89a", shirt: "#1cb0f6", pants: "#334155", face: "smile", hat: "none", bg: "#58cc02", pattern: "none", face_acc: "none", back: "none",
+  skin: "#f5c89a", shirt: "#1cb0f6", pants: "#334155", face: "smile", hat: "none", bg: "#58cc02", pattern: "none", face_acc: "none", back: "none", suit: "none",
 };
+
+/** Every shop item that draws into a slot, by code (the profile save checks codes against these). */
+export const FACE_ITEMS = { ...PIXEL_FACE, ...HERO_FACE };
+export const BACK_ITEMS = { ...PIXEL_BACK, ...HERO_BACK };
+export const SUIT_ITEMS = HERO_SUITS;
 
 /** Free hats unlock with level (shown as locked in the editor until reached). Shop hats are bought with coins. */
 export const HAT_UNLOCKS: Partial<Record<NonNullable<BlockyConfig["hat"]>, number>> = {
@@ -97,7 +103,7 @@ export function BlockyAvatar({ config, size = 64, className }: { config?: Blocky
     <svg viewBox="0 0 100 100" width={size} height={size} className={className} role="img" aria-label="Blocky avatar">
       <rect width="100" height="100" fill={c.bg} />
       <Pattern pattern={c.pattern} />
-      {c.back && c.back !== "none" && PIXEL_BACK[c.back]?.()}
+      {c.back && c.back !== "none" && BACK_ITEMS[c.back]?.()}
       {/* legs */}
       <rect x="36" y="82" width="13" height="18" fill={c.pants} />
       <rect x="51" y="82" width="13" height="18" fill={c.pants} />
@@ -109,10 +115,11 @@ export function BlockyAvatar({ config, size = 64, className }: { config?: Blocky
       {/* torso */}
       <rect x="31" y="56" width="38" height="28" fill={c.shirt} />
       <rect x="31" y="56" width="38" height="5" fill="rgb(0 0 0 / 0.12)" />
+      {c.suit && c.suit !== "none" && SUIT_ITEMS[c.suit]?.()}
       {/* head */}
       <rect x="29" y="14" width="42" height="42" rx="7" fill={c.skin} />
       <Face face={c.face} />
-      {c.face_acc && c.face_acc !== "none" && PIXEL_FACE[c.face_acc]?.()}
+      {c.face_acc && c.face_acc !== "none" && FACE_ITEMS[c.face_acc]?.()}
       <Hat hat={c.hat} />
     </svg>
   );

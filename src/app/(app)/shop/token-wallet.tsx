@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Coins, Ticket } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -34,6 +34,12 @@ export function TokenWallet({ w, r }: { w: Wallet; r: Rules }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
   const ok = n >= step && n % step === 0 && n <= w.convert_max;
+  // the update tour can suggest an amount ("convert 4 to see how it works")
+  useEffect(() => {
+    const suggest = (e: Event) => { const v = Number((e as CustomEvent).detail); if (v > 0) setN(v); };
+    window.addEventListener("fb:wallet-amount", suggest);
+    return () => window.removeEventListener("fb:wallet-amount", suggest);
+  }, []);
   const v = (k: string) => r[k] ?? 0;
 
   async function convert() {
@@ -43,11 +49,12 @@ export function TokenWallet({ w, r }: { w: Wallet; r: Rules }) {
     if (error) return setMsg({ text: error.message, bad: true });
     rid.current = newId();
     setMsg({ text: `Converted ${data?.tokens ?? n} tokens into ${data?.coins ?? 0} coins.` });
+    window.dispatchEvent(new CustomEvent("fb:converted", { detail: { tokens: data?.tokens ?? n, coins: data?.coins ?? 0 } }));
     router.refresh();
   }
 
   return (
-    <section className="card mt-4" aria-labelledby="tokens-title">
+    <section id="token-wallet" className="card mt-4 scroll-mt-24" aria-labelledby="tokens-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="tokens-title" className="flex items-center gap-2 text-xl"><Ticket size={20} aria-hidden="true" /> Study tokens</h2>
         <span className="chip text-base font-bold"><Ticket size={16} aria-hidden="true" /> {w.balance.toLocaleString()}<span className="sr-only"> tokens</span></span>

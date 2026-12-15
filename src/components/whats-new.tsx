@@ -15,17 +15,18 @@ const CHANGES: { title: string; text: string }[] = [
   { title: "Vote to skip", text: "In Past-paper Duels and Order Races, skip the answer screen once everyone is ready. Duels also have their own chill revision music now." },
 ];
 
-export function WhatsNew({ skip = false }: { skip?: boolean }) {
+export function WhatsNew({ skip = false, hold = false }: { skip?: boolean; hold?: boolean }) {
   const [open, setOpen] = useState(false);
   const key = `fb_seen_update_${UPDATE_ID}`;
   useEffect(() => {
     try {
       if (localStorage.getItem(key)) return;
       if (skip) { localStorage.setItem(key, "1"); return; }   // brand-new students get the site tour instead
+      if (hold) return;                                        // the update tour is showing: open on a later visit
       const t = setTimeout(() => setOpen(true), 900);
       return () => clearTimeout(t);
     } catch { /* storage blocked: just don't show it */ }
-  }, [key, skip]);
+  }, [key, skip, hold]);
   const close = () => { setOpen(false); try { localStorage.setItem(key, "1"); } catch { /* ignore */ } };
 
   return (

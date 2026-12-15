@@ -88,6 +88,7 @@ export function Tutorial({ show, isStudent, seen }: { show: boolean; isStudent: 
 
   function close() {
     setOpen(false);
+    window.dispatchEvent(new Event("fb:tutorial-done"));
     if (isStudent) sb.rpc("finish_tutorial").then(() => {});
   }
 

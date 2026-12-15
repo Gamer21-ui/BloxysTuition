@@ -34,7 +34,7 @@ function Swatches({ value, options, onPick, label }: { value?: string; options: 
   );
 }
 
-export function AvatarEditor({ level, initial, ownedHats = [], ownedPatterns = [], ownedFace = [], ownedBack = [], frame }: { level: number; initial: Init; ownedHats?: string[]; ownedPatterns?: string[]; ownedFace?: string[]; ownedBack?: string[]; frame?: string | null }) {
+export function AvatarEditor({ level, initial, ownedHats = [], ownedPatterns = [], ownedFace = [], ownedBack = [], ownedSuit = [], frame }: { level: number; initial: Init; ownedHats?: string[]; ownedPatterns?: string[]; ownedFace?: string[]; ownedBack?: string[]; ownedSuit?: string[]; frame?: string | null }) {
   const HATS = [...LEVEL_HATS, ...(ownedHats as NonNullable<BlockyConfig["hat"]>[])];
   const [mode, setMode] = useState(initial.mode);
   const [b, setB] = useState<Required<BlockyConfig>>({ ...BLOCKY_DEFAULT, ...(initial.blocky || {}) });
@@ -122,7 +122,7 @@ export function AvatarEditor({ level, initial, ownedHats = [], ownedPatterns = [
             })}
           </div>
         </div>
-        {([["face_acc", "Face item", ownedFace], ["back", "Back item", ownedBack]] as const).map(([slot, label, owned]) => (
+        {([["face_acc", "Face item", ownedFace], ["suit", "Suit", ownedSuit], ["back", "Back item", ownedBack]] as const).map(([slot, label, owned]) => (
           <div key={slot}>
             <div className="label">{label} {owned.length === 0 && <span className="text-muted">(get some in the <a className="underline" href="/shop">shop</a>)</span>}</div>
             <div className="flex flex-wrap gap-2">

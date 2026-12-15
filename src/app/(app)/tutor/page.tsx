@@ -9,6 +9,8 @@ import { TutorialControl } from "./tutorial-control";
 import { SeasonControl } from "./season-control";
 import { NavControl } from "./nav-control";
 import { GameControl } from "./game-control";
+import { TourControl, type TourStats } from "./tour-control";
+import { UPDATE_TOUR_ID } from "@/lib/update-tour";
 
 export const metadata: Metadata = { title: "Tutor overview" };
 export const dynamic = "force-dynamic";
@@ -33,11 +35,22 @@ export default async function TutorHome({ searchParams }: { searchParams: Promis
   const navStyle = (nav?.nav_style as "new" | "classic" | undefined) ?? null;
   // null until the Roblox game SQL update is run (the columns don't exist yet)
   const { data: game } = await admin.from("site_settings").select("game_xp_cap, game_coin_cap").maybeSingle();
+  // update tour: null until the heroes + tour SQL update is run (the table doesn't exist yet)
+  const [tours, { data: gameLink }] = await Promise.all([
+    admin.from("update_tours").select("user_id, done_at, skipped").eq("tour", UPDATE_TOUR_ID),
+    admin.from("site_settings").select("roblox_game_url").maybeSingle(),
+  ]);
   await admin.rpc("season_tick");
   const { data: season } = await admin.from("seasons").select("id, name, starts_at, ends_at, status").in("status", ["active", "upcoming"]).order("number").limit(1).maybeSingle();
 
   const approved = (studs || []).filter((s) => s.status === "approved");
   const pending = (studs || []).filter((s) => s.status === "pending");
+  const tourStats: TourStats | null = tours.error ? null : (() => {
+    const ids = new Set(approved.map((s) => s.id));
+    const rows = (tours.data || []).filter((t) => ids.has(t.user_id));
+    const done = rows.filter((t) => t.done_at && !t.skipped).length, skipped = rows.filter((t) => t.skipped).length;
+    return { done, skipped, going: rows.length - done - skipped, notYet: approved.length - rows.length };
+  })();
 
   // XP + active students per day (Mauritius days)
   const days: { day: string; xp: number; active: number }[] = [];
@@ -112,7 +125,7 @@ export default async function TutorHome({ searchParams }: { searchParams: Promis
         <Stat label="Quizzes done (30 days)" value={qa.length} />
         <Stat label="Suspiciously fast quizzes" value={flagged} />
       </div>
-      <div className="mt-6 grid gap-4 lg:grid-cols-2"><SeasonControl season={season ?? null} /><TutorialControl launchedAt={site?.tutorial_launched_at ?? null} /><NavControl current={navStyle} /><GameControl xpCap={game?.game_xp_cap ?? null} coinCap={game?.game_coin_cap ?? null} /></div>
+      <div className="mt-6 grid gap-4 lg:grid-cols-2"><SeasonControl season={season ?? null} /><TutorialControl launchedAt={site?.tutorial_launched_at ?? null} /><NavControl current={navStyle} /><GameControl xpCap={game?.game_xp_cap ?? null} coinCap={game?.game_coin_cap ?? null} /><TourControl gameUrl={(gameLink as { roblox_game_url?: string | null } | null)?.roblox_game_url ?? null} stats={tourStats} /></div>
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card><h2 className="mb-2 text-lg">Engagement, last 14 days</h2><XpLine data={days} /></Card>
         <Card><h2 className="mb-2 text-lg">Average quiz score by subject (30 days)</h2>{courseBars.length ? <ScoreBars data={courseBars} /> : <p className="text-muted">No quizzes yet.</p>}</Card>

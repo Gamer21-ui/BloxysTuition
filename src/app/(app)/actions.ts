@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { postToDiscord, siteUrl } from "@/lib/discord";
 import { levelFromXp, rankName } from "@/lib/xp";
-import { HAT_UNLOCKS } from "@/components/blocky-avatar";
+import { BACK_ITEMS, FACE_ITEMS, HAT_UNLOCKS, SUIT_ITEMS } from "@/components/blocky-avatar";
 import { ownedCodes } from "@/lib/shop";
 import { unlockLevel } from "@/lib/prestige";
 
@@ -41,6 +41,7 @@ export async function markAllRead() {
   revalidatePath("/", "layout");
 }
 
+const slotCodes = (items: Record<string, unknown>) => z.enum(["none", ...Object.keys(items)] as [string, ...string[]]);
 const blockySchema = z.object({
   skin: z.string().regex(/^#[0-9a-f]{6}$/i),
   shirt: z.string().regex(/^#[0-9a-f]{6}$/i),
@@ -48,8 +49,10 @@ const blockySchema = z.object({
   bg: z.string().regex(/^#[0-9a-f]{6}$/i),
   face: z.enum(["smile", "cool", "wink", "grin", "focused"]),
   hat: z.enum(["none", "cap", "crown", "tophat", "headphones", "halo", "viking", "wizard", "cowboy", "beanie", "party", "chef", "ninja", "owner_crown", "fedora", "horns", "frost_crown", "neon_phones", "bunny", "mushroom", "tricorn", "kabuto", "astronaut"]),
-  face_acc: z.enum(["none", "shades", "nerd", "eyepatch", "monocle", "laser_visor"]).default("none"),
-  back: z.enum(["none", "angel_wings", "demon_wings", "butterfly", "cape", "blade", "jetpack", "shadow_aura"]).default("none"),
+  // every face, back and suit item the avatar can draw (shop items, including the Doomsday Heroes pack)
+  face_acc: slotCodes(FACE_ITEMS).default("none"),
+  back: slotCodes(BACK_ITEMS).default("none"),
+  suit: slotCodes(SUIT_ITEMS).default("none"),
   pattern: z.enum(["none", "stars", "checker", "stripes", "grass", "galaxy", "owner"]).default("none"),
 });
 
@@ -66,6 +69,7 @@ export async function saveAvatar(input: { mode: string; blocky: unknown; display
   if (blocky.pattern !== "none" && !owned.some((o) => o.kind === "pattern" && o.code === blocky.pattern)) throw new Error("You don't own that background");
   if (blocky.face_acc !== "none" && !owned.some((o) => o.kind === "face_acc" && o.code === blocky.face_acc)) throw new Error("You don't own that face item");
   if (blocky.back !== "none" && !owned.some((o) => o.kind === "back" && o.code === blocky.back)) throw new Error("You don't own that back item");
+  if (blocky.suit !== "none" && !owned.some((o) => o.kind === "suit" && o.code === blocky.suit)) throw new Error("You don't own that suit");
   // students can't write the avatar columns directly, so the server saves them after the checks above
   const { error } = await createAdminClient().from("profiles").update({ blocky, avatar_mode: mode, display_name: displayName }).eq("id", me.id);
   if (error) throw new Error(error.message);

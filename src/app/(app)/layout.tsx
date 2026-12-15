@@ -20,6 +20,8 @@ import { emblem } from "@/lib/prestige";
 import { Heartbeat } from "@/components/heartbeat";
 import { LiveBanner } from "@/components/live-banner";
 import { WhatsNew } from "@/components/whats-new";
+import { UpdateTour } from "@/components/update-tour";
+import { UPDATE_TOUR_ID } from "@/lib/update-tour";
 import type { NavStyle } from "@/components/nav";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -32,7 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const sb = await createClient();
   const tutor = me.role === "tutor";
   const now = new Date().toISOString();
-  const [{ data: site }, { count }, { data: asg }, { data: subs }, { count: due }, pending, toMark, { count: frReq }, { count: partyInv }] = await Promise.all([
+  const [{ data: site }, { count }, { data: asg }, { data: subs }, { count: due }, pending, toMark, { count: frReq }, { count: partyInv }, tourRow, gameUrl] = await Promise.all([
     sb.from("site_settings").select("tutorial_version").maybeSingle(),
     sb.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
     sb.from("assignments").select("id, course:courses(slug)"),
@@ -42,7 +44,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     tutor ? sb.from("submissions").select("id", { count: "exact", head: true }).is("graded_at", null) : Promise.resolve({ count: 0 }),
     sb.from("friendships").select("requester", { count: "exact", head: true }).eq("addressee", me.id).eq("status", "pending"),
     sb.from("party_invites").select("party_id", { count: "exact", head: true }).eq("to_id", me.id),
+    // the update tour (game + Doomsday Heroes): errors until its database update is in, and then it just doesn't show
+    tutor ? Promise.resolve(null) : sb.from("update_tours").select("step, done_at").eq("user_id", me.id).eq("tour", UPDATE_TOUR_ID).maybeSingle(),
+    sb.from("site_settings").select("roblox_game_url").maybeSingle(),
   ]);
+  const tour = tourRow && !tourRow.error && !tourRow.data?.done_at ? { step: tourRow.data?.step ?? 1 } : null;
+  const tutorialDue = !tutor && !!site && me.tutorial_version !== undefined && me.tutorial_version < site.tutorial_version;
   // menu style (new hubs by default; the tutor can switch everyone back to the classic menu)
   const { data: nav } = await sb.from("site_settings").select("nav_style").maybeSingle();
   const style: NavStyle = nav?.nav_style === "classic" ? "classic" : "new";
@@ -99,11 +106,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Heartbeat />
       {!tutor && <LivePoll meId={me.id} />}
       {/* thank-you + what's new, once per update; brand-new students (first 2 days) get the site tour instead */}
-      <WhatsNew skip={!tutor && Date.now() - new Date(me.created_at).getTime() < 2 * 86_400_000} />
+      <WhatsNew skip={!tutor && Date.now() - new Date(me.created_at).getTime() < 2 * 86_400_000} hold={!!tour} />
       {/* site tour: new students, or everyone after the tutor relaunches it (skipped until the database update is in) */}
       {site && me.tutorial_version !== undefined && (
         <Tutorial show={!tutor && me.tutorial_version < site.tutorial_version} isStudent={!tutor} seen={me.tutorial_version} />
       )}
+      {/* update tour, once per student (resumes where they left off); the tutor gets a dry run from Tutor HQ */}
+      {tour && (
+        <UpdateTour mode="student" userId={me.id} startStep={tour.step} linked={!!me.game_roblox_id} afterTutorial={tutorialDue}
+          gameUrl={(gameUrl?.data as { roblox_game_url?: string | null } | null)?.roblox_game_url ?? null} />
+      )}
+      {tutor && <UpdateTour mode="preview" gameUrl={(gameUrl?.data as { roblox_game_url?: string | null } | null)?.roblox_game_url ?? null} />}
     </div>
   );
 }

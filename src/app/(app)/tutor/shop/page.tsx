@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Shop (tutor)" };
 export const dynamic = "force-dynamic";
 
 const KIND: Record<string, string> = {
-  hat: "Hat", face_acc: "Face", back: "Back", pattern: "Background", frame: "Frame", name_style: "Name colour", title: "Title",
+  hat: "Hat", face_acc: "Face", suit: "Suit", back: "Back", pattern: "Background", frame: "Frame", name_style: "Name colour", title: "Title",
   streak_freeze: "Power-up", powerup: "Power-up",
 };
 const tiers = Object.entries(PRICE_TIER).map(([r, [lo, hi]]) => `${r} ${lo.toLocaleString()}-${hi.toLocaleString()}`).join(", ");

@@ -7,6 +7,7 @@ import { SecretDoor, ShopTitle } from "./secret-door";
 import { unlockLevel } from "@/lib/prestige";
 import { TokenWallet, type Rules, type Wallet } from "./token-wallet";
 import { ShopVote, type VoteState } from "./shop-vote";
+import { DoomsdayPack } from "./doomsday-pack";
 
 export const metadata: Metadata = { title: "Shop" };
 export const dynamic = "force-dynamic";
@@ -29,10 +30,14 @@ export default async function Shop() {
   await sb.rpc("shop_vote_tick");
   const vote = await sb.rpc("shop_vote_state");
   const ownedIds = new Set((mine || []).map((m) => m.item_id));
+  const level = unlockLevel(me.xp, me.prestige ?? 0);
   return (
     <div className="mx-auto max-w-5xl">
       <ShopTitle />
       <p className="text-muted">Spend coins on cosmetics and a few study power-ups (Streak Freeze, Homework Extension). Cosmetics never give an advantage: they just look cool. Earn coins from quizzes, battles, homework, classes and quests, or by converting study tokens.</p>
+      {/* featured: the Doomsday Heroes pack (shows once the heroes database update is in) */}
+      <DoomsdayPack items={((items as Item[]) || []).filter((i) => i.active && i.data?.pack === "doomsday")} owned={(mine || []).map((m) => m.item_id)}
+        me={{ coins: me.coins, level, blocky: me.blocky }} />
       {!wallet.error && wallet.data && <TokenWallet w={wallet.data as Wallet} r={Object.fromEntries((rules || []).map((x) => [x.key, Number(x.value)])) as Rules} />}
       {!vote.error && vote.data && <ShopVote s={vote.data as VoteState} canVote={me.role === "student"} />}
       <ShopGrid
@@ -40,7 +45,7 @@ export default async function Shop() {
         owned={(mine || []).map((m) => m.item_id)}
         powerups={Object.fromEntries((pu || []).map((p) => [p.code, p.qty]))}
         me={{
-          id: me.id, name: me.display_name, coins: me.coins, level: unlockLevel(me.xp, me.prestige ?? 0), title: me.title, nameStyle: me.name_style,
+          id: me.id, name: me.display_name, coins: me.coins, level, title: me.title, nameStyle: me.name_style,
           frame: me.frame, blocky: me.blocky, avatarMode: me.avatar_mode, discordUrl: me.discord_avatar_url, robloxUrl: me.roblox_headshot_url,
           freezes: me.streak_freezes, streak: me.streak,
         }}

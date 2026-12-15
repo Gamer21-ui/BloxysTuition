@@ -10,6 +10,7 @@ import { subjectName } from "@/lib/subjects";
 import { ReplayTutorialButton } from "@/components/tutorial";
 import { PrestigeCard } from "./prestige-card";
 import { unlockLevel } from "@/lib/prestige";
+import { GameLink } from "../me/game-link";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -19,6 +20,7 @@ export default async function Profile() {
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="page-title">Profile</h1>
+      {me.role === "student" && <GameLink linkedAt={me.game_roblox_id ? me.game_linked_at ?? null : null} />}
       {me.role === "student" && me.prestige !== undefined && (<>
         <SectionTitle>Prestige</SectionTitle>
         <PrestigeCard xp={me.xp} prestige={me.prestige} lifetime={me.lifetime_xp ?? 0} />
@@ -32,6 +34,7 @@ export default async function Profile() {
         ownedPatterns={owned.filter((o) => o.kind === "pattern").map((o) => o.code)}
         ownedFace={owned.filter((o) => o.kind === "face_acc").map((o) => o.code)}
         ownedBack={owned.filter((o) => o.kind === "back").map((o) => o.code)}
+        ownedSuit={owned.filter((o) => o.kind === "suit").map((o) => o.code)}
         frame={me.frame}
         initial={{ mode: me.avatar_mode, blocky: me.blocky, displayName: me.display_name, roblox: me.roblox_username, robloxImg: me.roblox_headshot_url, discordImg: me.discord_avatar_url }}
       />

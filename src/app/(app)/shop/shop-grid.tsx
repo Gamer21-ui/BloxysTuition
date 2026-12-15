@@ -9,14 +9,14 @@ import { NameTag } from "@/components/name-tag";
 import type { BlockyConfig, Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export type Item = { id: string; code: string; kind: string; name: string; description: string | null; price: number; rarity: string; min_level: number; data: { text?: string }; sort: number; tutor_only?: boolean; active?: boolean; reward_only?: boolean };
+export type Item = { id: string; code: string; kind: string; name: string; description: string | null; price: number; rarity: string; min_level: number; data: { text?: string; pack?: string; hero?: string }; sort: number; tutor_only?: boolean; active?: boolean; reward_only?: boolean };
 type Me = {
   id: string; name: string; coins: number; level: number; title: string | null; nameStyle: string | null; frame: string | null;
   blocky: BlockyConfig; avatarMode: Profile["avatar_mode"]; discordUrl: string | null; robloxUrl: string | null; freezes: number; streak: number;
 };
 
 const TABS = [
-  { kind: "hat", label: "Hats" }, { kind: "face_acc", label: "Face" }, { kind: "back", label: "Back" }, { kind: "pattern", label: "Backgrounds" }, { kind: "frame", label: "Frames" },
+  { kind: "hat", label: "Hats" }, { kind: "face_acc", label: "Face" }, { kind: "suit", label: "Suits" }, { kind: "back", label: "Back" }, { kind: "pattern", label: "Backgrounds" }, { kind: "frame", label: "Frames" },
   { kind: "name_style", label: "Name colours" }, { kind: "title", label: "Titles" }, { kind: "streak_freeze", label: "Power-ups" },
 ];
 const RARITY: Record<string, string> = { common: "text-muted", rare: "text-accent", epic: "text-[#a855f7]", legendary: "text-xp" };
@@ -30,7 +30,8 @@ export function ShopGrid({ items, owned, me, powerups = {} }: { items: Item[]; o
   const equipped = (it: Item) =>
     it.kind === "title" ? me.title === it.data.text : it.kind === "name_style" ? me.nameStyle === it.code : it.kind === "frame" ? me.frame === it.code
       : it.kind === "hat" ? me.blocky?.hat === it.code : it.kind === "pattern" ? me.blocky?.pattern === it.code
-      : it.kind === "face_acc" ? me.blocky?.face_acc === it.code : it.kind === "back" ? me.blocky?.back === it.code : false;
+      : it.kind === "face_acc" ? me.blocky?.face_acc === it.code : it.kind === "back" ? me.blocky?.back === it.code
+      : it.kind === "suit" ? me.blocky?.suit === it.code : false;
 
   async function run(id: string, fn: "buy_item" | "equip_item", args: Record<string, unknown>, ok: string) {
     setBusy(id); setMsg(null);
@@ -48,6 +49,7 @@ export function ShopGrid({ items, owned, me, powerups = {} }: { items: Item[]; o
       case "pattern": return <BlockyAvatar config={{ ...blocky, pattern: it.code as BlockyConfig["pattern"] }} size={88} />;
       case "face_acc": return <BlockyAvatar config={{ ...blocky, face_acc: it.code as BlockyConfig["face_acc"] }} size={88} />;
       case "back": return <BlockyAvatar config={{ ...blocky, back: it.code as BlockyConfig["back"] }} size={88} />;
+      case "suit": return <BlockyAvatar config={{ ...blocky, suit: it.code as BlockyConfig["suit"] }} size={88} />;
       case "frame": return <Avatar name={me.name} mode={me.avatarMode} blocky={me.blocky} discordUrl={me.discordUrl} robloxUrl={me.robloxUrl} size={88} frame={it.code} />;
       case "name_style": return <div className="grid h-[88px] min-w-[150px] place-items-center px-2 font-display text-xl"><NameTag name={me.name} style={it.code} /></div>;
       case "title": return <div className="grid h-[88px] min-w-[150px] place-items-center px-2 text-center"><div><div className="font-display">{me.name}</div><div className="text-sm text-muted">{it.data.text}</div></div></div>;
@@ -82,6 +84,7 @@ export function ShopGrid({ items, owned, me, powerups = {} }: { items: Item[]; o
               <div className="relative">{preview(it)}{locked && <span className="absolute inset-0 grid place-items-center rounded bg-black/55 text-xs font-bold text-white"><span className="flex items-center gap-1"><Lock size={14} aria-hidden="true" /> Lv {it.min_level}</span></span>}</div>
               <div className="font-bold leading-tight">{it.name}</div>
               <div className={cn("text-xs font-bold uppercase", it.tutor_only ? "fb-owner-name" : RARITY[it.rarity])}>{it.tutor_only ? "👑 Owner exclusive" : it.reward_only ? "🏆 Season reward" : it.rarity}</div>
+              {it.data?.pack === "doomsday" && <div className="-mt-1 text-[11px] font-bold text-[#ea580c]">Doomsday Heroes</div>}
               {it.description && <div className="text-xs text-muted">{it.description}</div>}
               <div className="mt-auto w-full pt-1">
                 {freeze || power || !own ? (
@@ -99,7 +102,7 @@ export function ShopGrid({ items, owned, me, powerups = {} }: { items: Item[]; o
           );
         })}
       </div>
-      {["hat", "pattern", "face_acc", "back"].includes(tab) && <p className="mt-4 text-xs text-muted">Hats, face items, back items and backgrounds show on your blocky avatar. Pick “Blocky” or “Both” in your Profile to show it off.</p>}
+      {["hat", "pattern", "face_acc", "back", "suit"].includes(tab) && <p className="mt-4 text-xs text-muted">Hats, face items, suits, back items and backgrounds show on your blocky avatar. Pick “Blocky” or “Both” in your Profile to show it off.</p>}
     </div>
   );
 }

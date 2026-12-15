@@ -43,7 +43,7 @@ export function GameLink({ linkedAt }: { linkedAt: string | null }) {
   }
 
   return (
-    <div className="card mt-4 space-y-2">
+    <div id="game-link" className="card mt-4 scroll-mt-24 space-y-2">
       <h2 className="text-lg">🎮 Roblox game</h2>
       {linkedAt ? (
         <>

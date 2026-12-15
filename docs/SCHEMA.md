@@ -44,16 +44,17 @@ Source of truth: `supabase/migrations/`. 0001 = tables, 0002 = game logic functi
 | `game_answers`, `game_matches` | Roblox game: every answer (checked on the website) and one reward row per student per match. API `quiz_answers` (0045) counts each question once per student per match, so a match can report its answers in several calls |
 | `game_duels` / `game_duel_players` | Roblox Duel Arena results (0045, API `duel_result`): one row per match and per player (linked student or not, right answers, health left, win/loss/draw). `counted` duels (5 a day, 3 a day against the same player) pay XP and add to the Battle wins board. Students read their own rows |
 | `study_notes` | Notes for the Roblox game's Book of Knowledge (0045): a student's own (at most 50, from the Me page), the tutor's for one student, or the tutor's for everyone taking a course (`student_id` null). At most 140 characters, no links or @names. Written only by `note_add` / `note_delete` |
+| `update_tours` | 0046: how far each student got through an update tour (`tour` = e.g. `game-heroes-2026-12`, `step`, `done_at` once finished or skipped, `skipped`). Read your own (the tutor reads all); written only by `tour_save`, and a finished row never changes. The Roblox game link the tour opens is `site_settings.roblox_game_url` (set on Tutor HQ) |
 | `game_link_codes` | 10-minute codes that link a Roblox account (`profiles.game_roblox_id`); server-only |
 | `minigame_matches`, `minigame_players` | Roblox mini-games (0039): one row per match (mode, status, entry, pot) and per player (team, entry paid or why not, won, payout, refund). Written only by the game server through /api/game; students can read their own |
-| `token_ledger` | Study tokens (0037): one row per change, balance = sum of `amount`. `request_id` is unique per student so nothing pays twice; append-only (fix mistakes with a correcting row). Paid by triggers on quiz_attempts, submissions, attendance and battles, plus the streak day in `award_xp`; Roblox mini-game entries, prizes and refunds (0039) |
+| `token_ledger` | Study tokens (0037): one row per change, balance = sum of `amount`. `request_id` is unique per student so nothing pays twice; append-only (fix mistakes with a correcting row). Paid by triggers on quiz_attempts, submissions, attendance and battles, plus the streak day in `award_xp`; Roblox mini-game entries, prizes and refunds (0039); the update tour's one-off starter tokens (0046, source `starter`, request id `starter`, economy rule `starter_tokens`) |
 | `economy_rules` | Every token/coin number (rates, caps, Scholar threshold) as key + value; change a value to retune without code |
 | `study_days` | One row per day a student really studied (Streak Freeze days never get one); Scholar status counts these |
 | `comebacks` | When a student used a comeback (restarts their Scholar window, gives the title The Comeback Kid) |
 | `friendships` | Friend requests (pending/accepted) between two students |
 | `parties` / `party_members` / `party_invites` | Up to 4 friends; when the leader creates or joins a battle, members are added to it |
 | `chat_messages` | Chat, including battle requests (`kind = 'battle'` with code, mode, level) |
-| `shop_items` / `user_items` | Shop catalogue (unique per kind + code) and what each student owns. Equipped cosmetics live on `profiles` (`title`, `name_style`, `frame`, `blocky.hat`, `blocky.pattern`); `profiles.streak_freezes` counts freezes held |
+| `shop_items` / `user_items` | Shop catalogue (unique per kind + code) and what each student owns. Equipped cosmetics live on `profiles` (`title`, `name_style`, `frame`, `blocky.hat`, `blocky.pattern`); `profiles.streak_freezes` counts freezes held. Avatar items sit in `profiles.blocky` (`hat`, `pattern`, `face_acc`, `back`, and `suit` since 0046). The Doomsday Heroes pack (0046) is 20 items with `data.pack = 'doomsday'` and `data.hero`; their art is `src/components/hero-items.tsx` |
 | (shop rules, 0038) | Cosmetics only. `shop_items_price_tier` keeps sellable cosmetics in their rarity tier: common 120-250, rare 250-450, epic 450-800, legendary 1,000-1,300 with level lock 10+ (owner exclusives, `reward_only` items and the two power-ups are outside the tiers). Streak Freeze 69, Homework Extension 250 |
 | `assignment_overrides.extended_at` | When the student used a Homework Extension on that homework (0038): usable once every 30 days (Mauritius days from the last use), and that homework keeps its normal XP but gets no on-time quest progress or on-time tokens |
 
@@ -78,9 +79,11 @@ Source of truth: `supabase/migrations/`. 0001 = tables, 0002 = game logic functi
 | `buy_item(item)`, `equip_item(kind, code)` | student | Spend coins (checks level and balance) and equip/take off cosmetics |
 | `tutor_award`, `mark_attendance`, `grade_submission` | tutor | Award XP through the same ledger |
 | `my_tokens()`, `convert_tokens(tokens, request_id)` | student | Token balance, today's caps, weekly coin room; convert tokens to coins (steps of 2, 2.5 coins each, inside the weekly coin cap) |
+| `tour_save(tour, step, done?, skipped?)`, `claim_starter_tokens()` | student | Save update-tour progress; the tour's 14 starter tokens, once ever, students only, after the Roblox game is linked (0046) |
 | `my_scholar()`, `use_comeback()` | student | Scholar status over the last 30 days; use a comeback (once per 30 days) |
 | `my_notes()`, `note_add(body, topic?, student?, course?)`, `note_delete(id)` | student / tutor | The game book's notes: a student adds to and deletes from their own; the tutor writes for a student or a course and deletes any |
 | `tutor_grant_tokens`, `tutor_remove_tokens`, `token_overview()` | tutor | Give or take tokens with a reason the student sees; every student's tokens and Scholar status (also works in the SQL editor) |
+| `tutor_set_game_url(url)` | tutor | The Roblox game link for the update tour (https on roblox.com or ro.blox.com; empty clears it) (0046) |
 
 Internal (not callable from the browser): `award_xp` (also applies the weekly coin cap and pays the streak token), `bump_challenge`, `check_achievements`, `notify`, `battle_reveal`, `battle_finish`, `token_earn`, `token_balance`, `scholar_status`, `econ`.
 
