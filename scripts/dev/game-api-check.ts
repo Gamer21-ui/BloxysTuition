@@ -59,7 +59,7 @@ async function main() {
   r = await call({ action: "ping" }, { key: NEXT, deps: { keys: [KEY, NEXT] } });
   check(r.status === 200, "the next key works while rotating");
   r = await call({ action: "ping" });
-  check(r.status === 200 && r.body.ok === true && r.body.api === 2 && r.body.db === 2, "ping: api 2, database ready", r.body);
+  check(r.status === 200 && r.body.ok === true && r.body.api === 3 && r.body.db === 3, "ping: api 3, database ready", r.body);
 
   // ---------------------------------------------------------------- validation
   r = await call(null, { raw: "{not json" });
@@ -112,6 +112,45 @@ async function main() {
   check(r.status === 200 && r.body.ok === false && r.body.error === "unknown_match", "unknown match");
   r = await call({ action: "wallet", roblox_id: 7172 });
   check(r.body.tokens === 55 && r.body.minigames.won_today === 10, "wallet after the game", r.body);
+
+  // ---------------------------------------------------------------- v3: boost, convert, spend
+  psql(`update profiles set coins = 300 where id = '00000000-0000-0000-0000-000000000071'`);
+  r = await call({ action: "boost", roblox_id: 7171, stages: 7, pet: "dragon" });
+  check(r.status === 200 && r.body.linked === true && r.body.xp_mult === 2.75 && r.body.coin_mult === 1.4375, "boost: complete tycoon + dragon = 2.75x XP, 1.4375x coins", r.body);
+  r = await call({ action: "boost", roblox_id: 7171, stages: 2 });
+  check(r.status === 200 && r.body.xp_mult === 1.25 && r.body.pet === null, "boost: no pet", r.body);
+  r = await call({ action: "boost", roblox_id: 7171, stages: 9, pet: "" });
+  check(r.status === 400 && r.body.error === "bad_request", "boost: stages 0-7");
+  r = await call({ action: "boost", roblox_id: 7171, stages: 1, pet: "unicorn" });
+  check(r.status === 400 && /unknown pet/.test(r.body.message), "boost: unknown pet", r.body);
+  r = await call({ action: "boost", roblox_id: 7199, stages: 1, pet: "" });
+  check(r.status === 200 && r.body.ok === false && r.body.linked === false && r.body.error === "not_linked" && r.body.message, "boost: not linked", r.body);
+
+  r = await call({ action: "wallet", roblox_id: 7171 });
+  const step = r.body.convert?.step;
+  check(step > 0 && r.body.convert.rate > 0 && r.body.convert.max >= step, "wallet: what can be converted", r.body);
+  r = await call({ action: "convert", roblox_id: 7171, tokens: step, request_id: "cv-api-00000001" });
+  check(r.status === 200 && r.body.ok === true && r.body.duplicate === false && r.body.converted?.tokens === step
+    && r.body.coins === 300 + r.body.converted.coins && r.body.tokens === 45 - step && r.body.convert?.step === step, "convert: tokens to coins, with both balances", r.body);
+  const coins = r.body.coins;
+  r = await call({ action: "convert", roblox_id: 7171, tokens: step, request_id: "cv-api-00000001" });
+  check(r.body.ok === true && r.body.duplicate === true && r.body.coins === coins, "convert: the same request id converts once", r.body);
+  r = await call({ action: "convert", roblox_id: 7171, tokens: step + 1, request_id: "cv-api-00000002" });
+  check(r.status === 400 && r.body.error === "bad_request" && /steps of/.test(r.body.message), "convert: steps only", r.body);
+  r = await call({ action: "convert", roblox_id: 7199, tokens: step, request_id: "cv-api-00000003" });
+  check(r.body.ok === false && r.body.error === "not_linked", "convert: not linked");
+
+  r = await call({ action: "spend", roblox_id: 7171, currency: "coins", amount: 100, item: "pet:owl", request_id: "pet-7171-owl" });
+  check(r.status === 200 && r.body.ok === true && r.body.duplicate === false && r.body.coins === coins - 100
+    && r.body.spent?.coins === 100 && r.body.spent?.item === "pet:owl", "spend: 100 coins on a pet", r.body);
+  r = await call({ action: "spend", roblox_id: 7171, amount: 100, item: "pet:owl", request_id: "pet-7171-owl" });
+  check(r.body.ok === true && r.body.duplicate === true && r.body.coins === coins - 100, "spend: the same request id charges once (currency defaults to coins)", r.body);
+  r = await call({ action: "spend", roblox_id: 7171, currency: "coins", amount: 4999, item: "tycoon:dome", request_id: "ty-7171-dome" });
+  check(r.status === 400 && /not enough coins/.test(r.body.message), "spend: not enough coins", r.body);
+  r = await call({ action: "spend", roblox_id: 7171, currency: "tokens", amount: 5, item: "minigame:x", request_id: "mge-x-7171" });
+  check(r.status === 400 && r.body.error === "bad_request" && /minigame_start/.test(r.body.message), "spend: tokens only through minigame_start", r.body);
+  r = await call({ action: "spend", roblox_id: 7199, amount: 5, item: "pet:owl", request_id: "pet-7199-owl" });
+  check(r.body.ok === false && r.body.error === "not_linked", "spend: not linked");
 
   // ---------------------------------------------------------------- limits and missing SQL
   r = await call({ action: "link", roblox_id: 7199, code: "NOPE99" }, { deps: { limit: (k) => !k.startsWith("game-link:") } });

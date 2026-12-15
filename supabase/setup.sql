@@ -6876,6 +6876,358 @@ revoke execute on function bounty_settle(uuid) from public, anon, authenticated;
 grant execute on function bounty_settle(uuid) to service_role;
 
 
+-- ===== 0041_game_boosts.sql =====
+-- Bloxy's Academy x Roblox, phase 6: tycoon and pet boosts on XP and coins. Safe to run twice.
+-- Needs 0036-0040 first (branch claude/wizardly-cray-ucxf86). NOT run yet: Fun runs it by hand in Supabase.
+--
+-- The game server tells the website, through the API action "boost" (see the end of this file), how many tycoon
+-- stages the student has fully built (0-7) and the best pet they own. The website works the boost out itself:
+--   XP boost    = stage curve + pet bonus, at most 3.0x
+--                 stages 0 -> 1.00, 1 -> 1.05, 2 -> 1.25 (~week 2), 3 -> 1.50 (~wk 6), 4 -> 1.75 (~wk 12),
+--                 5 -> 2.00 (~wk 20), 6 -> 2.25 (~wk 30), 7 (complete) -> 2.50
+--                 pets: bookworm +0.05, owl +0.10, robocat +0.20, phoenix +0.35, dragon +0.50 (best one only)
+--   coins boost = a quarter of the XP bonus (2.5x XP -> 1.375x coins), at most 1.5x
+-- award_xp multiplies by it for study rewards, BEFORE the caps (the 175-a-week coin cap still holds).
+-- Not boosted: mini-game prizes (tokens, never touch award_xp), 'game' XP (game_record already fits it under the
+-- daily game XP cap), conversions, tutor bonuses, achievements, bounties, challenges, seasons, and tokens
+-- (token_earn's "phase 6" line is left at 1: the plan only boosts XP and coins).
+-- Keep the numbers in step with roblox/src/shared/Config.luau (Boosts) and roblox/src/shared/PetCatalog.luau.
+
+-- ================================================================ what the game reported
+create table if not exists game_boosts (
+  user_id uuid primary key references profiles(id) on delete cascade,
+  stages int not null default 0 check (stages between 0 and 7),
+  pet text,
+  updated_at timestamptz not null default now()
+);
+alter table game_boosts enable row level security;
+drop policy if exists game_boosts_select on game_boosts;
+create policy game_boosts_select on game_boosts for select using (user_id = auth.uid() or is_tutor());
+revoke all on game_boosts from anon, authenticated;
+grant select on game_boosts to authenticated;
+grant all on game_boosts to service_role;
+
+-- ================================================================ the numbers
+create or replace function game_stage_xp(p_stages int) returns numeric language sql immutable as $$
+  select case greatest(0, least(7, coalesce(p_stages, 0)))
+    when 0 then 1.00 when 1 then 1.05 when 2 then 1.25 when 3 then 1.50
+    when 4 then 1.75 when 5 then 2.00 when 6 then 2.25 else 2.50 end::numeric;
+$$;
+
+create or replace function game_pet_xp_bonus(p_pet text) returns numeric language sql immutable as $$
+  select case p_pet
+    when 'bookworm' then 0.05 when 'owl' then 0.10 when 'robocat' then 0.20
+    when 'phoenix' then 0.35 when 'dragon' then 0.50 else 0 end::numeric;
+$$;
+
+-- which award_xp reasons the boost applies to (study rewards)
+create or replace function game_boost_reason(p_reason text) returns boolean language sql immutable as $$
+  select coalesce(p_reason in ('quiz', 'homework', 'attendance', 'arcade', 'battle', 'duel', 'race', 'live', 'present', 'heist'), false);
+$$;
+
+-- xp and coin multipliers for a student (1, 1 when the game never reported anything)
+create or replace function game_boost(p_user uuid, out xp_mult numeric, out coin_mult numeric)
+language plpgsql stable security definer set search_path = public as $$
+declare g game_boosts%rowtype;
+begin
+  select * into g from game_boosts where user_id = p_user;
+  if not found then xp_mult := 1; coin_mult := 1; return; end if;
+  xp_mult := least(3.0, game_stage_xp(g.stages) + game_pet_xp_bonus(g.pet));
+  coin_mult := least(1.5, 1 + (xp_mult - 1) * 0.25);
+end $$;
+
+-- ================================================================ the game server reports stages and pet
+create or replace function game_set_boost(p_roblox bigint, p_stages int, p_pet text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare uid uuid; b record; v_pet text := nullif(p_pet, '');
+begin
+  select id into uid from profiles where game_roblox_id = p_roblox and status = 'approved';
+  if not found then return jsonb_build_object('linked', false); end if;
+  if p_stages is null or p_stages not between 0 and 7 then raise exception 'bad stages'; end if;
+  if v_pet is not null and game_pet_xp_bonus(v_pet) = 0 then raise exception 'unknown pet'; end if;
+  insert into game_boosts(user_id, stages, pet) values (uid, p_stages, v_pet)
+  on conflict (user_id) do update set stages = excluded.stages, pet = excluded.pet, updated_at = now()
+  where game_boosts.user_id = uid;
+  select * into b from game_boost(uid);
+  return jsonb_build_object('linked', true, 'stages', p_stages, 'pet', v_pet, 'xp_mult', b.xp_mult, 'coin_mult', b.coin_mult);
+end $$;
+
+-- ================================================================ award_xp
+-- award_xp (last changed in 0037) with one addition, marked "0041": the game boost multiplies XP and coins for
+-- study rewards, before the weekly coin cap. Everything else is unchanged.
+create or replace function award_xp(
+  p_user uuid, p_base int, p_reason text, p_ref text default null,
+  p_content_tier tier default null, p_coins int default 0, p_counts_study boolean default true
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  prof profiles%rowtype;
+  mult numeric := 1;
+  gained int;
+  v_coins int := coalesce(p_coins, 0);
+  lvl_before int;
+  lvl_after int;
+  today date := today_local();
+  new_day boolean := false;
+  missed int;
+  keeps boolean;
+  boost record;
+begin
+  select * into prof from profiles where id = p_user for update;
+  if not found or (p_base <= 0 and p_coins <= 0 and not p_counts_study) then
+    return jsonb_build_object('xp', 0, 'coins', 0, 'leveled_up', false);
+  end if;
+  if p_content_tier is not null then
+    mult := 1 + 0.25 * greatest(0, tier_rank(p_content_tier) - tier_rank(prof.tier));
+  end if;
+  mult := mult * (1 + 0.15 * coalesce(prof.prestige, 0));   -- prestige boost: +0.15x per prestige
+  -- 0041: tycoon + pet boost from the game, on study rewards only, before any cap
+  if game_boost_reason(p_reason) then
+    select * into boost from game_boost(p_user);
+    mult := mult * boost.xp_mult;
+    if v_coins > 0 then v_coins := round(v_coins * boost.coin_mult); end if;
+  end if;
+  gained := round(greatest(p_base, 0) * mult);
+  lvl_before := level_from_xp(prof.xp);
+
+  -- 0037: quizzes, the arcade, battles and conversions share one coin allowance a week
+  if v_coins > 0 and coin_capped_reason(p_reason) then
+    v_coins := least(v_coins, greatest(0, econ_int('cap_coins_weekly') - weekly_capped_coins(p_user)));
+  end if;
+
+  if gained > 0 or v_coins > 0 then
+    insert into xp_events(user_id, amount, coins, multiplier, reason, ref)
+    values (p_user, gained, v_coins, mult, p_reason, p_ref);
+    update profiles set xp = xp + gained, coins = coins + v_coins where id = p_user;
+  end if;
+
+  if p_counts_study and (prof.last_study_date is null or prof.last_study_date < today) then
+    new_day := true;
+    missed := case when prof.last_study_date is null then 999 else today - prof.last_study_date - 1 end;
+    -- streak continues if no day was missed, or if streak freezes cover every missed day
+    keeps := missed = 0 or (missed between 1 and prof.streak_freezes and prof.streak > 0);
+    update profiles set
+      streak = case when keeps then prof.streak + 1 else 1 end,
+      best_streak = greatest(prof.best_streak, case when keeps then prof.streak + 1 else 1 end),
+      streak_freezes = case when keeps and missed > 0 then prof.streak_freezes - missed else prof.streak_freezes end,
+      last_study_date = today
+    where id = p_user;
+    if keeps and missed > 0 then
+      perform notify(p_user, '🧊 Streak freeze used', 'You missed ' || missed || ' day' || case when missed > 1 then 's' else '' end
+        || ', but your ' || (prof.streak + 1) || '-day streak survived.', '/shop');
+    end if;
+    -- 0037: today is a real study day (frozen days never get a row), and the first activity of the day pays tokens
+    insert into study_days(user_id, day) values (p_user, today) on conflict do nothing;
+    perform token_earn(p_user, 'streak', econ_int('tokens_streak_day'), today::text, 'streak:' || today::text);
+  end if;
+
+  lvl_after := level_from_xp(prof.xp + gained);
+  if lvl_after > lvl_before then
+    perform notify(p_user, 'Level up! You reached Lv ' || lvl_after, null, '/dashboard');
+  end if;
+
+  if p_reason <> 'challenge' and gained > 0 then
+    perform bump_challenge(p_user, 'xp_earned', gained, null);
+  end if;
+  if new_day then
+    perform bump_challenge(p_user, 'study_days', 1, null);
+  end if;
+
+  return jsonb_build_object('xp', gained, 'coins', v_coins, 'multiplier', mult, 'level_before', lvl_before,
+                            'level_after', lvl_after, 'leveled_up', lvl_after > lvl_before);
+end $$;
+
+-- ================================================================ only the game server (service_role) may call these
+do $$ declare f text; begin
+  foreach f in array array['game_set_boost(bigint,integer,text)', 'game_boost(uuid)'] loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+end $$;
+
+-- API (to add on the website side, next to the other /api/game actions):
+--   { "action": "boost", "roblox_id": 123, "stages": 0-7, "pet": "owl" or "" }
+--   -> rpc game_set_boost(roblox_id, stages, pet) -> { linked, stages, pet, xp_mult, coin_mult }
+-- The game sends it whenever a stage finishes, a pet is bought, and on join. Optional: show xp_mult in game_profile.
+
+
+-- ===== 0042_game_spend_convert.sql =====
+-- Bloxy's Academy x Roblox: game API v3 (spend, convert, boost). Safe to run twice.
+-- Needs 0041_game_boosts.sql first (and 0036-0040 before it). NOT run yet: Fun runs it by hand in Supabase.
+--
+-- 1. The game boost (tycoon stages + best pet) now tops out at 2.75x XP, pets included (0041 said 3.0x).
+--    Coins stay at most 1.5x. Both ceilings are economy rules. award_xp (0041) is unchanged: the boost only
+--    touches study rewards and comes before the caps (the 175-a-week coin cap still holds).
+-- 2. game_convert: the game turns a student's tokens into coins with the shop page's rules (steps, rate,
+--    weekly coin cap, one conversion per request id). Conversions are never boosted.
+-- 3. game_spend: the game spends a student's coins on tycoon upgrades and pets. Coins only: tokens are only
+--    spent as a mini-game entry (minigame_start). One charge per request id.
+-- 4. game_wallet also says how many tokens the student can convert now ("convert": step, rate, max).
+-- 5. game_api_version() -> 3.
+
+do $$ begin
+  if to_regprocedure('public.game_set_boost(bigint,integer,text)') is null then
+    raise exception 'Run the game-boosts update (2026-12-15) first, then this one.';
+  end if;
+end $$;
+
+insert into economy_rules(key, value, note) values
+  ('game_boost_xp_max', 2.75, 'Highest XP boost from the Roblox game: tycoon stages + best pet'),
+  ('game_boost_coin_max', 1.5, 'Highest coin boost from the Roblox game'),
+  ('game_spend_max_coins', 5000, 'Most coins the game can spend in one go (one tycoon upgrade or pet)')
+on conflict (key) do nothing;
+
+-- ================================================================ the boost, with the new ceiling
+create or replace function game_boost(p_user uuid, out xp_mult numeric, out coin_mult numeric)
+language plpgsql stable security definer set search_path = public as $$
+declare g game_boosts%rowtype;
+begin
+  select * into g from game_boosts where user_id = p_user;
+  if not found then xp_mult := 1; coin_mult := 1; return; end if;
+  xp_mult := greatest(1, least(econ('game_boost_xp_max'), game_stage_xp(g.stages) + game_pet_xp_bonus(g.pet)));
+  coin_mult := greatest(1, least(econ('game_boost_coin_max'), 1 + (xp_mult - 1) * 0.25));
+end $$;
+
+-- ================================================================ tokens -> coins, for any student
+-- convert_tokens (0037) moved here unchanged, with the student passed in. The shop page still calls
+-- convert_tokens; the game calls game_convert. Both write the same rows, so the rules can't drift apart.
+create or replace function convert_tokens_for(p_user uuid, p_tokens int, p_request_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare rid text; prev token_ledger%rowtype; step int; rate numeric; v_coins int; room int; bal int;
+begin
+  if p_request_id is null or p_request_id !~ '^[A-Za-z0-9_-]{8,64}$' then raise exception 'bad request id'; end if;
+  rid := 'convert:' || p_request_id;
+  perform 1 from profiles where id = p_user for update;
+  select * into prev from token_ledger where user_id = p_user and request_id = rid;
+  if found then
+    return jsonb_build_object('tokens', -prev.amount, 'coins', prev.coins, 'balance', token_balance(p_user), 'duplicate', true);
+  end if;
+  step := greatest(1, econ_int('convert_step_tokens'));
+  rate := econ('convert_coins_per_token');
+  if rate <= 0 then raise exception 'converting tokens is switched off'; end if;
+  if p_tokens is null or p_tokens < step or p_tokens % step <> 0 then
+    raise exception 'convert tokens in steps of %', step;
+  end if;
+  bal := token_balance(p_user);
+  if bal < p_tokens then raise exception 'not enough tokens (you have %)', bal; end if;
+  v_coins := floor(p_tokens * rate)::int;
+  room := greatest(0, econ_int('cap_coins_weekly') - weekly_capped_coins(p_user));
+  if v_coins > room then
+    raise exception 'weekly coin limit: you can convert % more tokens this week', floor(room / (step * rate))::int * step;
+  end if;
+  insert into token_ledger(user_id, request_id, source, amount, requested, base, coins, ref)
+  values (p_user, rid, 'convert', -p_tokens, -p_tokens, -p_tokens, v_coins, p_request_id);
+  insert into xp_events(user_id, amount, coins, reason, ref) values (p_user, 0, v_coins, 'convert', p_request_id);
+  update profiles set coins = coins + v_coins where id = p_user;
+  return jsonb_build_object('tokens', p_tokens, 'coins', v_coins, 'balance', bal - p_tokens, 'duplicate', false);
+end $$;
+
+create or replace function convert_tokens(p_tokens int, p_request_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not is_approved() then raise exception 'not approved'; end if;
+  return convert_tokens_for(auth.uid(), p_tokens, p_request_id);
+end $$;
+
+-- ================================================================ what the game shows after a spend or a conversion
+create or replace function game_balance(p_user uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare bal int := token_balance(p_user); week int := weekly_capped_coins(p_user); cap int := econ_int('cap_coins_weekly');
+  step int := greatest(1, econ_int('convert_step_tokens')); rate numeric := econ('convert_coins_per_token');
+begin
+  return jsonb_build_object(
+    'linked', true, 'coins', (select coins from profiles where id = p_user), 'tokens', bal,
+    'week', jsonb_build_object('coins', week, 'cap', cap),
+    'convert', jsonb_build_object('step', step, 'rate', rate, 'max',
+      case when rate > 0 then greatest(0, least((bal / step) * step, floor(greatest(0, cap - week) / (step * rate))::int * step)) else 0 end));
+end $$;
+
+-- game_wallet (0039) plus "convert". Everything else is unchanged.
+create or replace function game_wallet(p_roblox bigint) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare p profiles%rowtype;
+begin
+  select * into p from profiles where game_roblox_id = p_roblox and status = 'approved';
+  if not found then return jsonb_build_object('linked', false); end if;
+  return jsonb_build_object(
+    'linked', true, 'tokens', token_balance(p.id), 'coins', p.coins,
+    'today', jsonb_build_object(
+      'tokens', (select coalesce(sum(amount), 0) from token_ledger
+                 where user_id = p.id and source in ('quiz', 'streak', 'battle') and created_at >= local_day_start()),
+      'cap', econ_int('cap_tokens_daily')),
+    'week', jsonb_build_object('coins', weekly_capped_coins(p.id), 'cap', econ_int('cap_coins_weekly')),
+    'minigames', jsonb_build_object(
+      'entry', econ_int('minigame_entry'), 'won_today', minigame_won_today(p.id), 'daily_cap', econ_int('minigame_cap_daily'),
+      'max_per_game', jsonb_build_object('1v1', econ_int('minigame_cap_1v1'), 'team', econ_int('minigame_cap_team'),
+                                         'ffa', econ_int('minigame_cap_ffa')),
+      'repeat_limit', econ_int('minigame_repeat_limit')),
+    'convert', game_balance(p.id) -> 'convert');
+end $$;
+
+-- ================================================================ the game converts tokens
+create or replace function game_convert(p_roblox bigint, p_tokens int, p_request_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare uid uuid; r jsonb;
+begin
+  select id into uid from profiles where game_roblox_id = p_roblox and status = 'approved';
+  if not found then return jsonb_build_object('linked', false); end if;
+  r := convert_tokens_for(uid, p_tokens, p_request_id);
+  return game_balance(uid) || jsonb_build_object('ok', true, 'duplicate', r -> 'duplicate',
+    'converted', jsonb_build_object('tokens', r -> 'tokens', 'coins', r -> 'coins'));
+end $$;
+
+-- ================================================================ the game spends coins (tycoon upgrades, pets)
+create table if not exists game_spends (
+  id bigserial primary key,
+  user_id uuid not null references profiles(id) on delete cascade,
+  request_id text not null,
+  item text not null,
+  coins int not null check (coins > 0),
+  created_at timestamptz not null default now(),
+  unique (user_id, request_id)
+);
+alter table game_spends enable row level security;
+drop policy if exists game_spends_select on game_spends;
+create policy game_spends_select on game_spends for select using (user_id = auth.uid() or is_tutor());
+revoke all on game_spends from anon, authenticated;
+grant select on game_spends to authenticated;
+grant all on game_spends to service_role;
+grant usage, select on sequence game_spends_id_seq to service_role;
+
+create or replace function game_spend(p_roblox bigint, p_coins int, p_item text, p_request_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare uid uuid; have int; most int := econ_int('game_spend_max_coins'); prev game_spends%rowtype;
+begin
+  select id into uid from profiles where game_roblox_id = p_roblox and status = 'approved';
+  if not found then return jsonb_build_object('linked', false); end if;
+  if p_request_id is null or p_request_id !~ '^[A-Za-z0-9_.:-]{4,100}$' then raise exception 'bad request id'; end if;
+  if p_item is null or p_item !~ '^[A-Za-z0-9_.:-]{1,60}$' then raise exception 'bad item'; end if;
+  select coins into have from profiles where id = uid for update;
+  select * into prev from game_spends where user_id = uid and request_id = p_request_id;
+  if found then
+    return game_balance(uid) || jsonb_build_object('ok', true, 'duplicate', true,
+      'spent', jsonb_build_object('coins', prev.coins, 'item', prev.item));
+  end if;
+  if p_coins is null or p_coins < 1 then raise exception 'spend at least 1 coin'; end if;
+  if p_coins > most then raise exception 'the game can spend at most % coins at a time', most; end if;
+  if have < p_coins then raise exception 'not enough coins (you have %)', have; end if;
+  update profiles set coins = coins - p_coins where id = uid;
+  insert into game_spends(user_id, request_id, item, coins) values (uid, p_request_id, p_item, p_coins);
+  return game_balance(uid) || jsonb_build_object('ok', true, 'duplicate', false,
+    'spent', jsonb_build_object('coins', p_coins, 'item', p_item));
+end $$;
+
+create or replace function game_api_version() returns int language sql immutable as $$ select 3 $$;
+
+-- ================================================================ only the game server (service_role) may call these
+do $$ declare f text; begin
+  foreach f in array array['convert_tokens_for(uuid,integer,text)', 'game_balance(uuid)',
+                           'game_convert(bigint,integer,text)', 'game_spend(bigint,integer,text,text)'] loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+end $$;
+
+
 -- ===== seed.sql =====
 -- Generated by scripts/build-seed.mjs. Do not edit by hand.
 begin;

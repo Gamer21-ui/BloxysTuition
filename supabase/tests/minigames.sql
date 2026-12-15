@@ -50,7 +50,7 @@ select pg_temp.check(not has_function_privilege('anon', 'minigame_cancel(text)',
   and has_function_privilege('service_role', 'minigame_start(text,text,jsonb)', 'execute'), 'mini-game functions are server-only');
 
 set role service_role;
-select pg_temp.check(game_api_version() = 2, 'API version 2');
+select pg_temp.check(game_api_version() >= 2, 'API version 2 or later');
 
 -- ---------------------------------------------------------------- A) 1v1: entries, pot, winner, no double pay
 select minigame_start('m-1v1-a', '1v1', '[{"roblox_id":6161},{"roblox_id":6162}]') as s \gset

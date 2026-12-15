@@ -8,7 +8,7 @@ import { z } from "zod";
  * The database (service role) does the real work and checks; this layer authenticates, validates and rate-limits.
  * Kept free of Next.js and Supabase imports so scripts/dev/game-api-check.ts can test it against the test database.
  */
-export const GAME_API_VERSION = 2;
+export const GAME_API_VERSION = 3;
 
 type RpcResult = { data: unknown; error: { message: string; code?: string } | null };
 export type GameDeps = {
@@ -38,6 +38,13 @@ const body = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("minigame_finish"), match_id: matchId, winners: z.array(robloxId).max(16) }),
   z.object({ action: z.literal("minigame_cancel"), match_id: matchId }),
+  // v3: the tycoon and pets spend coins, tokens turn into coins, the tycoon and pets boost study XP
+  z.object({
+    action: z.literal("spend"), roblox_id: robloxId, currency: z.enum(["coins", "tokens"]).default("coins"),
+    amount: z.number().int().min(1).max(1_000_000), item: z.string().min(1).max(60), request_id: z.string().min(4).max(100),
+  }),
+  z.object({ action: z.literal("convert"), roblox_id: robloxId, tokens: z.number().int().min(1).max(1_000_000), request_id: z.string().min(8).max(64) }),
+  z.object({ action: z.literal("boost"), roblox_id: robloxId, stages: z.number().int().min(0).max(7), pet: z.string().max(32).nullish() }),
 ]);
 type Body = z.infer<typeof body>;
 
@@ -60,6 +67,7 @@ function keyOk(got: string | null, keys: (string | undefined)[]) {
 
 /** rules zod can't express in a discriminated union */
 function shapeProblem(b: Body): string | null {
+  if (b.action === "spend" && b.currency === "tokens") return "tokens are only spent as a mini-game entry: use minigame_start";
   if (b.action !== "minigame_start") return null;
   const ids = b.players.map((p) => p.roblox_id);
   if (new Set(ids).size !== ids.length) return "each player can be listed once";
@@ -83,6 +91,9 @@ function dbCall(b: Body): [string, Record<string, unknown>] {
     case "minigame_start": return ["minigame_start", { p_match: b.match_id, p_mode: b.mode, p_players: b.players }];
     case "minigame_finish": return ["minigame_finish", { p_match: b.match_id, p_winners: b.winners }];
     case "minigame_cancel": return ["minigame_cancel", { p_match: b.match_id }];
+    case "spend": return ["game_spend", { p_roblox: b.roblox_id, p_coins: b.amount, p_item: b.item, p_request_id: b.request_id }];
+    case "convert": return ["game_convert", { p_roblox: b.roblox_id, p_tokens: b.tokens, p_request_id: b.request_id }];
+    case "boost": return ["game_set_boost", { p_roblox: b.roblox_id, p_stages: b.stages, p_pet: b.pet ?? "" }];
   }
 }
 
@@ -113,6 +124,10 @@ export async function handleGame(req: Request, deps: GameDeps): Promise<Response
   // a wrong or expired code: same shape as every other refusal
   if (b.action === "link" && (data as { ok?: boolean } | null)?.ok === false) {
     return json({ ok: false, error: "bad_code", message: (data as { error?: string }).error ?? "That code is wrong or has expired." });
+  }
+  // spend, convert and boost change things, so an unlinked player is a refusal (ok: false), not just { linked: false }
+  if ((b.action === "spend" || b.action === "convert" || b.action === "boost") && (data as { linked?: boolean } | null)?.linked === false) {
+    return json({ ok: false, linked: false, error: "not_linked", message: "This Roblox account isn't linked to a student on the website yet." });
   }
   return json(data);
 }

@@ -1,8 +1,9 @@
-# Roblox game API (contract, version 2)
+# Roblox game API (contract, version 3)
 
 The Roblox game talks to the website **only** through this API: never to Supabase directly. Built in phase 3;
 the Roblox side (phase 4 onwards) is built against this page. Code: `src/lib/game-api.ts` (route
-`src/app/api/game/route.ts`), database functions in `supabase/migrations/0036` and `0039`.
+`src/app/api/game/route.ts`), database functions in `supabase/migrations/0036`, `0039`, `0041` and `0042`.
+Version 3 adds `boost`, `convert` and `spend`, and `convert` in `wallet`; nothing from version 2 changed.
 
 Rules for the Roblox side (from the plan): no site name or links in-game, never sell tokens, no Robux rewards.
 
@@ -44,9 +45,11 @@ Every refusal has the same body: `{"ok": false, "error": "<code>", "message": "<
 |---|---|---|---|
 | 200 | (none) | Success. Body as described per action | Use it |
 | 200 | `bad_code` | `link`: the code is wrong or expired | Show `message`, let them try again |
+| 200 | `not_linked` | `spend`, `convert`, `boost` for a Roblox account no student has linked (body also has `"linked": false`) | Don't give the item; show `message` |
 | 200 | `unknown_match` | `minigame_finish`/`minigame_cancel` for a `match_id` that was never started | Bug in the game: log it |
 | 200 | `winner_not_in_match` | A winner wasn't one of the players in `minigame_start` | Bug in the game: log it |
 | 400 | `bad_request` | The body broke a rule (`message` says which; `issues` lists up to 3 field problems) | Bug in the game: don't retry |
+| 400 | `bad_request` | `spend`/`convert` refused by the economy rules: `not enough coins (you have 120)`, `not enough tokens (you have 3)`, `convert tokens in steps of 2`, `weekly coin limit: you can convert 4 more tokens this week` | Normal: show `message` (not `error`, which is only a code) |
 | 401 | `not_allowed` | Missing or wrong `x-game-key` | Check the key; don't retry |
 | 429 | `rate_limited` | Too many calls (section 5) | Wait, then retry |
 | 503 | `sql_update_needed` | The website's database update for the game isn't installed yet | Tell the owner; retry later |
@@ -58,7 +61,7 @@ they can still play, for nothing.
 ## 4. Actions
 
 ### `ping`: is everything set up?
-Request `{"action": "ping"}` → `{"ok": true, "api": 2, "db": 2, "time": "2026-12-15T05:30:00.000Z"}`.
+Request `{"action": "ping"}` → `{"ok": true, "api": 3, "db": 3, "time": "2026-12-15T05:30:00.000Z"}`.
 `db` is the version the database is ready for; a 503 means the SQL update isn't installed.
 
 ### `link`: connect a Roblox account to a student
@@ -92,12 +95,14 @@ Request `{"action": "wallet", "roblox_id": 123456}` →
  "today": {"tokens": 18, "cap": 50},
  "week": {"coins": 60, "cap": 175},
  "minigames": {"entry": 5, "won_today": 10, "daily_cap": 30,
-               "max_per_game": {"1v1": 10, "team": 15, "ffa": 20}, "repeat_limit": 3}}
+               "max_per_game": {"1v1": 10, "team": 15, "ffa": 20}, "repeat_limit": 3},
+ "convert": {"step": 2, "rate": 2.5, "max": 46}}
 ```
 - `today`: study tokens from quizzes, streak and battles today (homework and class tokens don't count).
 - `week`: coins this week from quizzes, the arcade, battles and converting, against the 175 cap.
 - `minigames`: the mini-game rules now (they're tunable on the website) and what this player has won today.
-- The game only shows tokens and coins: converting tokens into coins happens on the website.
+- `convert` (v3): tokens convert in steps of `step`, at `rate` coins each; `max` is the most tokens this player can
+  convert right now (their tokens, and what's left of the weekly coin cap).
 
 ### `questions`: questions for a match
 Request `{"action": "questions", "roblox_id": 123456, "count": 5}` (`count` 1-20, default 5) →
@@ -175,6 +180,54 @@ every entry back in `refund`. Use it when a match is abandoned (players left, th
 `game:BindToClose`). A match that is never finished or cancelled is cancelled and refunded automatically after
 2 hours. Cancelled matches don't count toward the 3-games-a-day limit.
 
+### `boost`: tycoon stages and best pet (v3)
+Request `{"action": "boost", "roblox_id": 123456, "stages": 7, "pet": "dragon"}` →
+`{"linked": true, "stages": 7, "pet": "dragon", "xp_mult": 2.75, "coin_mult": 1.4375}`
+- `stages`: tycoon stages fully built, 0-7. `pet`: the best pet owned (`bookworm`, `owl`, `robocat`, `phoenix`,
+  `dragon`), or `""`, `null` or left out for none (then `"pet": null` comes back).
+- The website works the boost out: stage curve (0-7: 1.00, 1.05, 1.25, 1.50, 1.75, 2.00, 2.25, 2.50) + pet
+  (+0.05, +0.10, +0.20, +0.35, +0.50), at most **2.75x XP** including pets (economy rule `game_boost_xp_max`).
+  Coins get a quarter of the XP bonus, at most **1.5x** (`game_boost_coin_max`).
+- It multiplies study rewards on the website (quizzes, homework, attendance, arcade, battles, duels, races, live
+  lessons, presentations, heists) **before** the caps, so the 175-a-week coin cap still holds. Never boosted:
+  mini-game prizes, tokens, conversions, game XP from `result`, tutor bonuses, achievements, bounties.
+- Send it on join, when a stage finishes and when a pet is bought: each report replaces the last one.
+- Refusals: 400 `bad stages`, 400 `unknown pet`, 200 `not_linked`.
+
+### `convert`: tokens into coins (v3)
+Request `{"action": "convert", "roblox_id": 123456, "tokens": 10, "request_id": "cv-0f3a9c41d2e84b7f"}` →
+```json
+{"ok": true, "duplicate": false, "converted": {"tokens": 10, "coins": 25},
+ "linked": true, "coins": 335, "tokens": 45,
+ "week": {"coins": 85, "cap": 175}, "convert": {"step": 2, "rate": 2.5, "max": 36}}
+```
+- Same rules as the website's shop page: steps of `step` tokens, `rate` coins a token (rounded down), and the coins
+  count toward the 175-a-week cap. Never boosted.
+- `request_id`: 8-64 characters `A-Z a-z 0-9 _ -`, new for each conversion. Sending the same one again converts
+  nothing and answers `"duplicate": true` with `converted` from the first time and today's balances.
+- `coins` and `tokens` are the balances **after** converting; `converted` is what this call moved.
+- Refusals (400, show `message`): `convert tokens in steps of 2`, `not enough tokens (you have 3)`,
+  `weekly coin limit: you can convert 4 more tokens this week`, `converting tokens is switched off`,
+  `bad request id`; 200 `not_linked`.
+
+### `spend`: coins for tycoon upgrades and pets (v3)
+Request `{"action": "spend", "roblox_id": 123456, "currency": "coins", "amount": 250, "item": "pet:owl", "request_id": "pet-123456-owl"}` →
+```json
+{"ok": true, "duplicate": false, "spent": {"coins": 250, "item": "pet:owl"},
+ "linked": true, "coins": 85, "tokens": 45,
+ "week": {"coins": 85, "cap": 175}, "convert": {"step": 2, "rate": 2.5, "max": 36}}
+```
+- Coins only: `currency` can be left out (`"coins"`); `"tokens"` is refused (400) because tokens are only spent as
+  a mini-game entry, through `minigame_start`.
+- `amount`: 1 to 5000 coins (economy rule `game_spend_max_coins`). The website doesn't know tycoon or pet prices:
+  the game decides them.
+- `item`: 1-60 characters `A-Z a-z 0-9 _ . : -`, e.g. `tycoon:front_path`, `pet:owl`. `request_id`: 4-100 of the
+  same characters, one per purchase. Sending the same one again charges nothing and answers `"duplicate": true`
+  with `spent` from the first time. Give the item when `ok` is true, whether `duplicate` is true or false.
+- Spending doesn't touch XP, the weekly coin cap or the website's shop. Every spend is a row in `game_spends`.
+- Refusals (400, show `message`): `not enough coins (you have 120)`, `the game can spend at most 5000 coins at a time`,
+  `bad item`, `bad request id`; 200 `not_linked`.
+
 ## 5. Rate limits
 
 Per server instance of the website: 60 calls a minute per player (`roblox_id`), 60 a minute per `match_id` for the
@@ -213,6 +266,6 @@ call({ action = "minigame_finish", match_id = match, winners = { winner.UserId }
 
 ## 7. Not in the API yet
 
-Later phases add their own actions here: the tycoon (phase 5: build with coins, stages by `weeks_enrolled`,
-build timers), boosts (phase 6), revision speed-ups (phase 8: O/AS/A Level questions only, not Excel or Microsoft
-Office) and leaderboards (phase 9). Until then the game must not take coins or tokens any other way.
+Later phases add their own actions here: revision speed-ups (phase 8: O/AS/A Level questions only, not Excel or
+Microsoft Office) and leaderboards (phase 9). The game must not take coins or tokens any other way than
+`minigame_start` (tokens) and `spend` (coins).
