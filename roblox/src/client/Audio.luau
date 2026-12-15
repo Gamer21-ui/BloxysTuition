@@ -1,11 +1,14 @@
 --!strict
 -- Everything the player hears (all sound IDs are in Config.Sounds; SoundKit plays them):
---   * music: Hub near the centre, Tycoon out at the plots, MiniGame during a match; cross-faded
+--   * music: a calm Day track and a softer Night track following the day and night cycle, MiniGame during a
+--     match; slow cross-fades (Intro is played once by the first-join cinematic)
 --   * footsteps for every character nearby: Roblox's own (faster when sprinting) on the Effects volume, or a step
---     sound of your own (Config.Sounds.Effects.Step); riding a pet plays the pet's steps instead
---   * pets now and then make their sound
+--     sound of your own (Config.Sounds.Effects.Step); with a PetStep id, riding plays the pet's steps instead
+--   * pets now and then make their sound (off unless Config.Sounds.PetsEnabled)
 --   * coins and tokens going up, buying something (the server says "Buy"), winning or losing a mini-game
---   * button clicks and menus opening, in the set of the GUI theme in use (Config.Sounds.Clicks)
+--   * button clicks and menus opening: one calm set (Config.Sounds.Click / MenuOpen); a theme can have its own
+--     click in Config.Sounds.ClickByTheme
+-- Any entry left "" is silent.
 --   * the Music and Effects volumes from the Theme menu, set on this player's copy of the two SoundGroups
 -- Hits are played by the server at the character that was hit (SoundKit.hit), so everyone nearby hears them.
 local Players = game:GetService("Players")
@@ -15,6 +18,7 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local DayCycle = require(ReplicatedStorage.Shared.DayCycle)
 local SoundKit = require(ReplicatedStorage.Shared.SoundKit)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local ClientState = require(script.Parent.ClientState)
@@ -24,8 +28,9 @@ local Audio = {}
 
 local S = Config.Sounds
 local player = Players.LocalPlayer
-local clickSet = "midnight"
 local lastMoney: { coins: number?, tokens: number? }? = nil
+local click = S.Click -- the click for the chosen theme
+local held = false -- the cinematic holds the background music
 
 -- ---------------------------------------------------------------- volumes and theme clicks
 
@@ -38,7 +43,7 @@ function Audio.update(state: { [string]: any })
 		SoundKit.group("Effects").Volume = settings.effects
 	end
 	local account = state.account or {}
-	clickSet = SoundKit.clickSet(settings.theme, Theme.siteKey(account.siteTheme))
+	click = SoundKit.clickFor(settings.theme, Theme.siteKey(account.siteTheme))
 	-- coins / tokens going up
 	if account.loaded and account.linked then
 		local now = { coins = tonumber(account.coins), tokens = tonumber(account.tokens) }
@@ -49,9 +54,6 @@ function Audio.update(state: { [string]: any })
 	end
 end
 
-local function clicks(): { click: SoundKit.Entry, open: SoundKit.Entry }
-	return S.Clicks[clickSet] or S.Clicks.midnight
-end
 
 -- ---------------------------------------------------------------- music
 
@@ -66,6 +68,9 @@ local function fadeTo(zone: string)
 	local fade = TweenInfo.new(S.FadeSeconds, Enum.EasingStyle.Sine)
 	for name, sound in music do
 		local entry = S.Music[name]
+		if name == "Intro" then
+			continue -- only the cinematic plays it
+		end
 		if name == zone then
 			if not sound.IsPlaying then
 				sound.Volume = 0
@@ -84,24 +89,42 @@ local function fadeTo(zone: string)
 	end
 end
 
+-- the first-join cinematic: hush the background music and play the Intro track once (false = back to normal)
+function Audio.cinematic(on: boolean)
+	held = on
+	local intro = music.Intro
+	if not intro then
+		return
+	end
+	if on then
+		intro.Looped = false
+		intro.TimePosition = 0
+		intro.Volume = S.Music.Intro.volume
+		intro:Play()
+	else
+		TweenService:Create(intro, TweenInfo.new(S.FadeSeconds), { Volume = 0 }):Play()
+	end
+end
+
 local function startMusic()
 	for name, entry in S.Music do
 		local s = SoundKit.make(entry, SoundService :: Instance, "Music")
 		if s then
 			s.Name = "Music" .. name
-			s.Looped = true
+			s.Looped = name ~= "Intro"
 			s.Volume = 0
 			music[name] = s
 		end
 	end
 	task.spawn(function()
 		while true do
-			local character = player.Character
-			local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
-			if root then
-				fadeTo(SoundKit.zone(root.Position.X, root.Position.Z, player:GetAttribute("InMatch") == true))
+			if held then
+				fadeTo("")
+			else
+				local clock = DayCycle.clockAt(workspace:GetServerTimeNow(), Config.DayNight.CycleMinutes)
+				fadeTo(SoundKit.musicFor(DayCycle.night(clock), player:GetAttribute("InMatch") == true))
 			end
-			task.wait(0.5)
+			task.wait(1)
 		end
 	end)
 end
@@ -148,7 +171,7 @@ local function setup(character: Model): Walker
 end
 
 local function stepFor(owner: Player?, speed: number): (SoundKit.Entry?, number)
-	if owner and owner:GetAttribute("Riding") ~= nil then
+	if owner and owner:GetAttribute("Riding") ~= nil and SoundKit.audible(S.Effects.PetStep) then
 		return S.Effects.PetStep, S.PetStride
 	end
 	if not customSteps() then
@@ -175,7 +198,7 @@ local function footsteps(dt: number)
 			local v = root.AssemblyLinearVelocity
 			local speed = Vector3.new(v.X, 0, v.Z).Magnitude
 			local entry, stride = stepFor(p, speed)
-			local riding = p:GetAttribute("Riding") ~= nil
+			local riding = p:GetAttribute("Riding") ~= nil and SoundKit.audible(S.Effects.PetStep)
 			if w.running then
 				w.running.Volume = if riding or customSteps() then 0 else w.baseVolume
 			end
@@ -184,7 +207,7 @@ local function footsteps(dt: number)
 				w.walked += speed * dt
 				if w.walked >= stride then
 					w.walked = 0
-					SoundKit.play(entry, root, rng:NextNumber(0.93, 1.07), rng:NextNumber(0.85, 1))
+					SoundKit.play(entry, root, rng:NextNumber(0.98, 1.02), rng:NextNumber(0.9, 1))
 				end
 			else
 				w.walked = 0
@@ -198,6 +221,9 @@ end
 local nextPetSound: { [Model]: number } = {}
 
 local function petSounds()
+	if not S.PetsEnabled then
+		return
+	end
 	local folder = workspace:FindFirstChild("Pets")
 	local camera = workspace.CurrentCamera
 	if not folder or not camera then
@@ -217,7 +243,7 @@ local function petSounds()
 			elseif now >= at then
 				nextPetSound[m] = now + rng:NextNumber(S.PetEvery[1], S.PetEvery[2])
 				if (part.Position - camera.CFrame.Position).Magnitude <= S.PetHear then
-					SoundKit.play(S.Pets[id], part, rng:NextNumber(0.95, 1.05))
+					SoundKit.play(S.Pets[id], part)
 				end
 			end
 		end
@@ -230,13 +256,13 @@ function Audio.start()
 	SoundKit.group("Music")
 	SoundKit.group("Effects")
 	UI.sounds.click = function()
-		SoundKit.play(clicks().click)
+		SoundKit.play(click)
 	end
 	UI.sounds.open = function()
-		SoundKit.play(clicks().open)
+		SoundKit.play(S.MenuOpen)
 	end
 	UI.sounds.close = function()
-		SoundKit.play(clicks().open, nil, 0.8, 0.7) -- the opening sound, lower and softer
+		SoundKit.play(S.MenuOpen, nil, 1, 0.6) -- the opening sound, softer
 	end
 	ClientState.event("Sfx").OnClientEvent:Connect(function(name: string)
 		SoundKit.play(S.Effects[name])

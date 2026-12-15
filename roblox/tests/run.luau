@@ -311,47 +311,48 @@ end
 check(Theme.textTone("Gold", true) ~= Theme.Color.Gold and Theme.textTone("Gold", false) == Theme.Color.Gold, "gold text is darker only on light themes")
 
 -- ---------------------------------------------------------------- sound (Config.Sounds, SoundKit)
-eq(SoundKit.zone(0, 0, false), "Hub", "the plaza plays the hub music")
-eq(SoundKit.zone(550, 0, false), "Tycoon", "the plots play the tycoon music")
-eq(SoundKit.zone(550, 0, true), "MiniGame", "a match plays the mini-game music anywhere")
+eq(SoundKit.musicFor(0, false), "Day", "daytime plays the day music")
+eq(SoundKit.musicFor(1, false), "Night", "night plays the softer night music")
+eq(SoundKit.musicFor(0.3, false), "Day", "early dusk is still day music")
+eq(SoundKit.musicFor(1, true), "MiniGame", "a match plays the mini-game music, day or night")
+check(Config.Sounds.Music.Night.volume <= Config.Sounds.Music.Day.volume, "the night track is no louder than the day one")
 local s1, v1 = SoundKit.hitTone(0.1)
 local s2, v2 = SoundKit.hitTone(1)
-check(s2 < s1 and v2 > v1, "a bigger hit sounds lower and louder")
-eq(SoundKit.clickSet("site", "retro"), "retro", "website theme Retro: retro clicks")
-eq(SoundKit.clickSet("gamer", nil), "gamer", "Dark Gamer: gamer clicks")
-eq(SoundKit.clickSet("site", nil), "midnight", "no website theme: the default clicks")
+check(s2 < s1 and v2 > v1, "a bigger hit sounds a little lower and louder")
+check(s1 <= 1 and s2 >= 0.85, "hits keep a natural pitch (no harsh pitch tricks)")
+eq(SoundKit.clickFor("site", "retro"), Config.Sounds.Click, "no theme click set: the one calm click")
+Config.Sounds.ClickByTheme.retro = { id = "rbxassetid://1", volume = 0.2 }
+eq(SoundKit.clickFor("site", "retro"), Config.Sounds.ClickByTheme.retro, "website theme Retro: its own click when one is set")
+eq(SoundKit.clickFor("retro", nil), Config.Sounds.ClickByTheme.retro, "Retro chosen in game: its own click")
+eq(SoundKit.clickFor("gamer", nil), Config.Sounds.Click, "other themes keep the calm click")
+Config.Sounds.ClickByTheme.retro = nil
 eq(#SoundKit.moneySounds(nil, { coins = 10, tokens = 5 }), 0, "joining isn't a gain")
 eq(SoundKit.moneySounds({ coins = 10, tokens = 5 }, { coins = 30, tokens = 5 })[1], "Coins", "coins up: the coin sound")
 eq(SoundKit.moneySounds({ coins = 10, tokens = 5 }, { coins = 10, tokens = 15 })[1], "Tokens", "tokens up: the token sound")
 eq(#SoundKit.moneySounds({ coins = 30, tokens = 5 }, { coins = 10, tokens = 5 }), 0, "spending makes no coin sound")
-for _, name in Theme.PresetOrder do
-	if name ~= "site" then
-		check(Config.Sounds.Clicks[name] ~= nil, name .. " theme has its own click sounds")
-	end
-end
 for _, pet in Pets.List do
-	check(Config.Sounds.Pets[pet.id] ~= nil, pet.id .. " has a sound")
+	check(Config.Sounds.Pets[pet.id] ~= nil, pet.id .. " has a sound entry")
 end
+-- every entry is silent (""), a confirmed Roblox built-in (rbxasset://sounds/...) or an uploaded id
 local function validEntry(e: any): boolean
-	return type(e) == "table" and type(e.id) == "string" and (e.id == "" or string.match(e.id, "^rbxasset") ~= nil)
-		and type(e.volume) == "number" and e.volume >= 0 and e.volume <= 1
+	return type(e) == "table" and type(e.id) == "string"
+		and (e.id == "" or string.match(e.id, "^rbxasset://sounds/") ~= nil or string.match(e.id, "^rbxassetid://%d+$") ~= nil)
+		and type(e.volume) == "number" and e.volume >= 0 and e.volume <= 0.6
 end
-for group, list in { Music = Config.Sounds.Music, Effects = Config.Sounds.Effects, Pets = Config.Sounds.Pets } do
+local S0 = Config.Sounds
+for group, list in { Music = S0.Music, Effects = S0.Effects, Pets = S0.Pets, Click = { Click = S0.Click, MenuOpen = S0.MenuOpen } } do
 	for name, e in list do
-		check(validEntry(e), "sound " .. group .. "." .. name .. " is a valid entry")
+		check(validEntry(e), "sound " .. group .. "." .. name .. " is a valid, calm entry")
 	end
 end
-for name in { Hub = 1, Tycoon = 1, MiniGame = 1 } do
-	check(Config.Sounds.Music[name] ~= nil, "music for " .. name)
+for _, name in { "Day", "Night", "MiniGame", "Intro" } do
+	check(S0.Music[name] ~= nil, "music entry " .. name)
 end
-for _, name in { "Buy", "Coins", "Tokens", "Victory", "Defeat", "Hit", "PetStep" } do
-	check(SoundKit.audible(Config.Sounds.Effects[name]), name .. " plays something")
+for _, name in { "Buy", "Coins", "Tokens", "Victory", "Defeat", "Hit", "Step", "PetStep" } do
+	check(S0.Effects[name] ~= nil, "effect entry " .. name)
 end
-local idsOf = function(e: any): string
-	return e.id .. "|" .. tostring(e.speed) .. "|" .. table.concat(e.notes or {}, ",")
-end
-local E = Config.Sounds.Effects
-check(idsOf(E.Buy) ~= idsOf(E.Coins) and idsOf(E.Coins) ~= idsOf(E.Tokens) and idsOf(E.Buy) ~= idsOf(E.Tokens), "buying, coins and tokens each sound different")
+check(S0.Effects.Hit.volume <= 0.3, "hits are subtle")
+check(S0.PetsEnabled == false or S0.PetEvery[1] >= 30, "pets are rare or off")
 check(Config.Sounds.DefaultVolume.Music >= 0 and Config.Sounds.DefaultVolume.Effects <= 1, "default volumes 0..1")
 
 -- ---------------------------------------------------------------- format

@@ -11,29 +11,27 @@ export type Entry = Config.SoundEntry
 
 -- ---------------------------------------------------------------- rules (no Roblox services: run in the tests)
 
--- which music to play: "MiniGame" in a match, "Tycoon" out at the plots, "Hub" near the centre
-function SoundKit.zone(x: number, z: number, inMatch: boolean): string
+-- which music to play: "MiniGame" in a match, otherwise "Day" or "Night" by the day cycle (night 0..1)
+function SoundKit.musicFor(night: number, inMatch: boolean): string
 	if inMatch then
 		return "MiniGame"
 	end
-	return if math.sqrt(x * x + z * z) > Config.Sounds.TycoonFrom then "Tycoon" else "Hub"
+	return if night >= Config.Sounds.NightFrom then "Night" else "Day"
 end
 
--- a hit's sound: share = damage / the biggest hit possible (0..1). More damage = lower, heavier and louder.
+-- the click for a theme choice: its own (ClickByTheme) if one is set, else the one calm Click.
+-- siteKey: the website theme (bloxy, gamer, retro) when the choice is "site".
+function SoundKit.clickFor(choice: string?, siteKey: string?): Entry
+	local key = if choice == nil or choice == "site" then siteKey else choice
+	local own = key and Config.Sounds.ClickByTheme[key]
+	return if own and SoundKit.audible(own) then own else Config.Sounds.Click
+end
+
+-- a hit's sound: share = damage / the biggest hit possible (0..1). Kept subtle: a big hit is only a little lower
+-- (speed 1.0 .. 0.9) and louder (60% .. 100% of the entry's volume) than a small one.
 function SoundKit.hitTone(share: number): (number, number)
 	local s = math.clamp(share, 0, 1)
-	local speed = 1.35 - 0.6 * s -- 1.35 (a tap) .. 0.75 (a big hit)
-	local volume = 0.45 + 0.55 * s -- times the entry's own volume
-	return speed, volume
-end
-
--- the click set for a GUI theme choice ("site" = the website's theme: bloxy, gamer or retro, else midnight)
-function SoundKit.clickSet(choice: string?, siteKey: string?): string
-	local c = choice or "site"
-	if c == "site" then
-		c = siteKey or "midnight"
-	end
-	return if Config.Sounds.Clicks[c] then c else "midnight"
+	return 1 - 0.1 * s, 0.6 + 0.4 * s
 end
 
 -- what a change in the balance sounds like: { "Coins" } / { "Tokens" } / both / none (spending makes no sound

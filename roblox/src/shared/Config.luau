@@ -193,82 +193,72 @@ Config.DayNight = {
 
 -- ---------------------------------------------------------------- sound
 -- EVERY sound the game plays is here, so it can be swapped in one place. Each entry:
---   id      "rbxassetid://<number>" from the Creator Store (Audio), or a built-in "rbxasset://sounds/..." file.
---           "" = silent (nothing plays; the game carries on).
---   volume  0..1 before the player's own Music / Effects volume (Theme menu)
---   speed   playback speed: >1 higher and shorter, <1 lower and longer (optional, default 1)
---   notes   optional: the same sound again at each of these speeds, `gap` seconds apart (a tiny jingle)
+--   id      "rbxassetid://<number>" from the Creator Store (Studio: Toolbox > Audio), or a built-in
+--           "rbxasset://sounds/..." file. "" = SILENT: nothing plays and the game carries on.
+--   volume  0..1, before the player's own Music / Effects volume (Theme menu)
+--   speed   playback speed (optional, default 1). Left at 1 so sounds keep their natural pitch.
+-- The aim is a plain, normal Roblox feel: quiet, few sounds, nothing pitched up or repeated.
 -- Tags in the comments:
---   [BUILT-IN]     a file that ships inside every Roblox client (the ones Roblox's own character sounds use):
---                  free to use, nothing to upload. Works now.
---   [PLACEHOLDER]  a stand-in made from a built-in file, or "" (silent). Works, but REPLACE it with Creator Store
---                  audio: Toolbox > Audio, keep to sounds uploaded by Roblox or marked free to use in experiences
---                  (Roblox's licensed music library), then paste "rbxassetid://<id>" here.
--- Music is always [PLACEHOLDER] "": there is no built-in music, so the game is quiet until music IDs are added.
-local PING = "rbxasset://sounds/electronicpingshort.wav" -- [BUILT-IN] classic short ping
-local THUD = "rbxasset://sounds/action_jump_land.mp3" -- [BUILT-IN]
-local WHOOSH = "rbxasset://sounds/action_swim.mp3" -- [BUILT-IN]
-local RUSTLE = "rbxasset://sounds/action_get_up.mp3" -- [BUILT-IN]
-local RUMBLE = "rbxasset://sounds/action_falling.mp3" -- [BUILT-IN]
+--   [ROBLOX]  a sound file built into every Roblox client: one of the files Roblox's own character sounds use
+--             (jump, landing, footsteps...). Free to use, nothing to upload. Works now.
+--   [SILENT]  "" on purpose: there is no fitting built-in sound. PICK ONE in Studio: Toolbox > Audio, choose a sound
+--             uploaded by Roblox (or marked free to use in experiences; music from Roblox's licensed library), copy
+--             its ID and paste "rbxassetid://<id>" here.
+local LANDING = "rbxasset://sounds/action_jump_land.mp3" -- [ROBLOX] the soft thud when a character lands
 
 export type SoundEntry = { id: string, volume: number, speed: number?, notes: { number }?, gap: number? }
 
 Config.Sounds = {
-	DefaultVolume = { Music = 0.5, Effects = 0.8 }, -- a new player's volumes (they change them in the Theme menu)
-	FadeSeconds = 2, -- music cross-fade when you move between areas
-	-- farther than this from the hub's centre (studs, flat) you hear the tycoon music: the plots are 550 studs out
-	TycoonFrom = 330,
+	DefaultVolume = { Music = 0.4, Effects = 0.5 }, -- a new player's volumes (they change them in the Theme menu)
+	FadeSeconds = 4, -- music cross-fade (day to night, into and out of a match)
+	NightFrom = 0.5, -- Day music below this much night (DayCycle.night: 0 = full day, 1 = full night), Night above
 	StepStride = 5, -- studs between your own footstep sounds (only with a Step id of your own)
-	PetStride = 7, -- studs between a ridden pet's steps
+	PetStride = 7, -- studs between a ridden pet's steps (only with a PetStep id)
 
+	-- Background music follows the day and night cycle (Config.DayNight) everywhere outside a match.
+	-- Suggested free, licence-clear tracks to upload are listed in roblox/README.md ("Sound").
 	Music = {
-		Hub = { id = "", volume = 0.35 }, -- [PLACEHOLDER] calm loop for the hub plaza
-		Tycoon = { id = "", volume = 0.35 }, -- [PLACEHOLDER] building / campus loop
-		MiniGame = { id = "", volume = 0.4 }, -- [PLACEHOLDER] upbeat loop for every mini-game
+		Day = { id = "", volume = 0.25 }, -- [SILENT] one calm, chill loop for the daytime
+		Night = { id = "", volume = 0.18 }, -- [SILENT] a softer, quieter loop for the night
+		MiniGame = { id = "", volume = 0.25 }, -- [SILENT] a light, a bit livelier loop during a match
+		Intro = { id = "", volume = 0.5 }, -- [SILENT] the first-join cinematic (epic, plays once, not looped)
 	} :: { [string]: SoundEntry },
 
 	Effects = {
-		-- Footsteps. Step "" = Roblox's own footsteps ([BUILT-IN] "rbxasset://sounds/action_footsteps_plastic.mp3"), which already
-		-- speed up when you sprint; they are put on the Effects volume. Give Step a ONE-footstep sound to use your own
-		-- instead: then one plays every StepStride studs walked (SprintStep when sprinting, "" = Step a bit higher).
-		Step = { id = "", volume = 0.35 }, -- [BUILT-IN] Roblox's footsteps
-		SprintStep = { id = "", volume = 0.45, speed = 1.15 },
-		-- riding a pet: Roblox's footsteps stop and the pet's steps play instead (every PetStride studs)
-		PetStep = { id = THUD, volume = 0.3, speed = 0.75 }, -- [PLACEHOLDER] swap for paws / hooves
-		-- money (each different, so you can tell them apart without looking)
-		Buy = { id = THUD, volume = 0.5, speed = 1.3, notes = { 1.3, 1.8 }, gap = 0.08 }, -- [PLACEHOLDER] a purchase
-		Coins = { id = PING, volume = 0.45, notes = { 1.5, 2 }, gap = 0.07 }, -- [PLACEHOLDER] coins went up
-		Tokens = { id = PING, volume = 0.45, notes = { 1.1, 1.4, 1.75 }, gap = 0.06 }, -- [PLACEHOLDER] tokens went up
+		-- Footsteps: Roblox's own (they already speed up when you sprint, and keep playing while riding), on the
+		-- Effects volume. Give Step a ONE-footstep sound to use your own instead (one every StepStride studs).
+		Step = { id = "", volume = 0.3 }, -- [ROBLOX] "" = Roblox's own footsteps
+		SprintStep = { id = "", volume = 0.35 }, -- only with a Step of your own ("" = Step)
+		PetStep = { id = "", volume = 0.25 }, -- [SILENT] riding: "" keeps Roblox's footsteps; an id replaces them
+		-- money: each its own sound once picked, so they can be told apart
+		Buy = { id = "", volume = 0.35 }, -- [SILENT] a purchase went through (tycoon upgrade, pet)
+		Coins = { id = "", volume = 0.3 }, -- [SILENT] coins went up (a coin / collect sound)
+		Tokens = { id = "", volume = 0.3 }, -- [SILENT] tokens went up (a different collect sound)
 		-- mini-games
-		Victory = { id = PING, volume = 0.6, notes = { 1, 1.26, 1.5, 2 }, gap = 0.12 }, -- [PLACEHOLDER] you won
-		Defeat = { id = PING, volume = 0.5, notes = { 1, 0.84, 0.67 }, gap = 0.2 }, -- [PLACEHOLDER] you lost
-		-- a hit: lower and louder the more damage it did (SoundKit.hitTone); heard by everyone nearby
-		Hit = { id = THUD, volume = 0.6, speed = 1 }, -- [PLACEHOLDER] swap for a punch / book slap
+		Victory = { id = "", volume = 0.4 }, -- [SILENT] you came first
+		Defeat = { id = "", volume = 0.3 }, -- [SILENT] you didn't
+		-- a hit: a soft thud, a little lower and louder the more damage (SoundKit.hitTone keeps it subtle)
+		Hit = { id = LANDING, volume = 0.25 }, -- [ROBLOX]
 	} :: { [string]: SoundEntry },
 
-	-- a pet now and then says something (every PetEvery seconds, at random, pets within PetHear studs)
-	PetEvery = { 8, 16 },
-	PetHear = 60,
+	-- pets saying something now and then: OFF by default (PetsEnabled), and rare when on
+	PetsEnabled = false,
+	PetEvery = { 45, 90 }, -- seconds between one pet's sounds, at random
+	PetHear = 40,
 	Pets = {
-		bookworm = { id = RUSTLE, volume = 0.3, speed = 1.8 }, -- [PLACEHOLDER] a page rustle / squeak
-		owl = { id = PING, volume = 0.3, notes = { 0.55, 0.5 }, gap = 0.35 }, -- [PLACEHOLDER] hoot hoot
-		robocat = { id = PING, volume = 0.3, notes = { 2, 2.4, 2 }, gap = 0.08 }, -- [PLACEHOLDER] robot meow
-		phoenix = { id = WHOOSH, volume = 0.35, speed = 1.4 }, -- [PLACEHOLDER] wings / fire
-		dragon = { id = RUMBLE, volume = 0.4, speed = 0.5 }, -- [PLACEHOLDER] a low growl
+		bookworm = { id = "", volume = 0.2 }, -- [SILENT]
+		owl = { id = "", volume = 0.2 }, -- [SILENT]
+		robocat = { id = "", volume = 0.2 }, -- [SILENT]
+		phoenix = { id = "", volume = 0.2 }, -- [SILENT]
+		dragon = { id = "", volume = 0.2 }, -- [SILENT]
 	} :: { [string]: SoundEntry },
 
-	-- button clicks and menus, by GUI theme (Theme.PresetOrder; "site" uses the website theme's own set)
-	Clicks = {
-		bloxy = { click = { id = PING, volume = 0.25, speed = 1.6 }, open = { id = PING, volume = 0.2, notes = { 1.3, 1.6 }, gap = 0.05 } }, -- [PLACEHOLDER] soft bubbly
-		gamer = { click = { id = THUD, volume = 0.35, speed = 1.9 }, open = { id = WHOOSH, volume = 0.25, speed = 1.8 } }, -- [PLACEHOLDER] punchy UI
-		retro = { click = { id = PING, volume = 0.25, speed = 2.6 }, open = { id = PING, volume = 0.2, notes = { 2, 2.5, 3 }, gap = 0.04 } }, -- [PLACEHOLDER] 8-bit bleeps
-		midnight = { click = { id = PING, volume = 0.2, speed = 1.3 }, open = { id = WHOOSH, volume = 0.2, speed = 1.5 } }, -- [PLACEHOLDER]
-		ocean = { click = { id = PING, volume = 0.2, speed = 1.1 }, open = { id = WHOOSH, volume = 0.2, speed = 1.2 } }, -- [PLACEHOLDER] watery
-		forest = { click = { id = RUSTLE, volume = 0.25, speed = 2 }, open = { id = RUSTLE, volume = 0.2, speed = 1.5 } }, -- [PLACEHOLDER] leafy
-		sunset = { click = { id = PING, volume = 0.2, speed = 0.9 }, open = { id = PING, volume = 0.2, notes = { 0.9, 1.2 }, gap = 0.06 } }, -- [PLACEHOLDER] warm
-		grape = { click = { id = PING, volume = 0.2, speed = 1.9 }, open = { id = PING, volume = 0.2, notes = { 1.5, 1.9 }, gap = 0.05 } }, -- [PLACEHOLDER] sparkly
-		mono = { click = { id = THUD, volume = 0.25, speed = 2.4 }, open = { id = THUD, volume = 0.2, speed = 1.6 } }, -- [PLACEHOLDER] plain tick
-	} :: { [string]: { click: SoundEntry, open: SoundEntry } },
+	-- one calm set for every theme: a button click, and a menu opening (closing plays it softer)
+	Click = { id = "", volume = 0.25 } :: SoundEntry, -- [SILENT] a short soft UI click
+	MenuOpen = { id = "", volume = 0.2 } :: SoundEntry, -- [SILENT] optional: "" = menus open quietly
+	-- optional: a theme's own click instead (keys: bloxy, gamer, retro, midnight, ocean, forest, sunset, grape,
+	-- mono; "My website theme" uses bloxy / gamer / retro). Keep them as soft as Click. Empty = Click for all.
+	ClickByTheme = {} :: { [string]: SoundEntry },
 }
 
 return Config

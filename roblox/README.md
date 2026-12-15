@@ -208,26 +208,44 @@ book's light stays on by day at 45% and is brightest at night.
   on the profile page and the game follows on its next profile refresh (within 90 seconds).
 
 ### Sound
-Every sound ID is in **`Config.Sounds`** (`src/shared/Config.luau`), with a volume and pitch each; swap them there.
-`src/shared/SoundKit.luau` plays them (rules tested), `src/client/Audio.luau` does the listening side.
-- **Music**: Hub near the plaza, Tycoon out at the plots (`TycoonFrom` studs from the centre), MiniGame during a
-  match, cross-faded over `FadeSeconds`.
-- **Footsteps** for every character near you: Roblox's own footsteps (they already speed up when you sprint), or a
-  one-footstep sound of your own in `Effects.Step` / `SprintStep`. Riding a pet silences them and plays `PetStep`.
-- **Pets** make their sound (`Sounds.Pets`, one per pet) every 8-16 seconds when you're within 60 studs.
-- **Money**: `Buy` when a purchase goes through (tycoon or pet, sent by the server), `Coins` when coins go up,
-  `Tokens` when tokens go up; three different sounds.
-- **Mini-games**: `Victory` for first place, `Defeat` otherwise; `Hit` when a book hits someone (Quiz Battle, Duel
-  Arena), played by the server at the one hit so everyone nearby hears it: lower and louder the more damage.
-- **Clicks**: every button, and menus opening and closing, in the set of the theme in use (`Sounds.Clicks`: Retro
-  bleeps, Dark Gamer punchy, Bloxy bubbly, one set per theme).
+Every sound ID is in **`Config.Sounds`** (`src/shared/Config.luau`) with its volume; swap them there.
+`src/shared/SoundKit.luau` plays them (rules tested), `src/client/Audio.luau` does the listening side. The aim is a
+calm, normal Roblox feel: soft clicks, quiet gains, no pitch tricks, nothing that repeats fast.
+- **Music** follows the day and night cycle: `Music.Day` (one calm track) by day, `Music.Night` (softer, quieter)
+  once it is more than half dark (`NightFrom`), `Music.MiniGame` during a match; slow cross-fades (`FadeSeconds`).
+  `Music.Intro` plays once in the first-join cinematic, with the background music hushed.
+- **Footsteps**: Roblox's own (they speed up when you sprint), on the Effects volume. `Effects.Step` / `SprintStep`
+  replace them only if you give them an id. Riding a pet keeps Roblox's footsteps unless `PetStep` has an id.
+- **Pets** are off (`PetsEnabled = false`); turned on, a pet makes its sound only every 45-90 seconds.
+- **Money**: `Buy` when a purchase goes through (sent by the server), `Coins` / `Tokens` when they go up; never on
+  spending. `Victory` / `Defeat` at the end of a mini-game with other players.
+- **Hits**: `Hit` (Roblox's own soft landing sound, quiet) at the one hit, a touch lower and louder for big hits.
+- **Clicks**: one calm `Click` for every button and `MenuOpen` when a menu opens (closing plays it softer). A theme
+  can have its own soft click in `ClickByTheme` (keys bloxy, gamer, retro, midnight, ...); empty = `Click` for all.
 - **Volume**: Menu > Theme has Music and Effects (0-100%, steps of 10), saved per player. Every sound plays through
   the `Music` or `Effects` SoundGroup, and each player's client sets its own copy, so it also covers server sounds.
-- [!] **Placeholders**: entries tagged `[BUILT-IN]` use sound files inside every Roblox client and work as they are.
-  Entries tagged `[PLACEHOLDER]` are stand-ins built from those files (a ping at different pitches, a thud, a
-  whoosh) or `""` (silent): all three **music** tracks are `""` (no music until IDs are added), and every effect,
-  pet and click sound is a stand-in to replace. Pick audio in Studio's Toolbox > Audio (sounds uploaded by Roblox, or
-  marked free to use; Roblox's licensed music library for music), then paste `"rbxassetid://<id>"` into the entry.
+- Tags in Config: `[ROBLOX]` = a sound file inside every Roblox client, works as it is. `[SILENT]` = `""`, plays
+  nothing until you paste an id. Silent now: Music Day / Night / MiniGame / Intro, Effects Buy / Coins / Tokens /
+  Victory / Defeat, Click, MenuOpen, all pets (and Step / SprintStep / PetStep, which keeps Roblox's footsteps).
+
+#### Audio to upload (free, licence-clear)
+Roblox only plays audio uploaded to Roblox. Either pick from Studio's Toolbox > Audio (filter "Creator: Roblox";
+Roblox's own uploads and its licensed music library are free to use in experiences), or upload these CC0 files
+(Creator Dashboard > Creations > Audio > Upload, mp3/ogg, under 7 minutes). Open each page and check the licence
+still says CC0 before you upload. Then paste `"rbxassetid://<number>"` into the `id` of the entry named.
+
+| Config.Sounds entry | Suggested file | Source | Licence |
+| --- | --- | --- | --- |
+| `Music.Day` | "Town Theme RPG" (cynicmusic), or a track from "JRPG Pack 4 Calm" | opengameart.org/content/town-theme-rpg, opengameart.org/content/jrpg-pack-4-calm | CC0 |
+| `Music.Night` | "Ambient Relaxing Loop" (isaiah658), or "calm track" | opengameart.org/content/ambient-relaxing-loop, opengameart.org/content/calm-track | CC0 |
+| `Music.MiniGame` | a livelier loop from "JRPG Pack 4 Calm" (SubspaceAudio) | opengameart.org/content/jrpg-pack-4-calm | CC0 |
+| `Music.Intro` | "Production Theme Intro [Epic Orchestra]" (nene), or "Fantasy Orchestral Theme" (Joth) | opengameart.org/content/production-theme-intro-epic-orchestra, opengameart.org/content/fantasy-orchestral-theme | CC0 |
+| `Click` | Kenney "Interface Sounds": a soft click (e.g. click_001) | kenney.nl/assets/interface-sounds | CC0 |
+| `MenuOpen` | Kenney "Interface Sounds": a soft open / switch sound | kenney.nl/assets/interface-sounds | CC0 |
+| `Effects.Coins` | one soft coin from "12 Coin Sound Effects" (StarNinjas) | opengameart.org/node/123368 | CC0 |
+| `Effects.Tokens` | a different, brighter coin from the same pack | opengameart.org/node/123368 | CC0 |
+| `Effects.Buy` | Kenney "50 RPG sound effects": a coin-bag / cloth sound | opengameart.org/content/50-rpg-sound-effects | CC0 |
+| `Effects.Victory` / `Defeat` | Kenney "UI Audio" or "Interface Sounds": a short rising / falling tone | kenney.nl/assets/ui-audio | CC0 |
 
 ### Revision speed-ups (Phase 8)
 
@@ -398,7 +416,7 @@ src/shared/                 ReplicatedStorage.Shared (server + client)
   LinkCode.luau, Theme.luau, Net.luau, Format.luau
   Tracks.luau, Boards.luau  level tracks and milestones; leaderboard week maths, Mauritius time (tested)
   IsoTime.luau              reads the website's dates (tested)
-  SoundKit.luau             plays Config.Sounds; music zones, hit tone, theme clicks (tested)
+  SoundKit.luau             plays Config.Sounds; day/night music, hit tone, clicks (tested)
   Titles.luau, VoteCatalog.luau  titles and trails; the monthly vote (tested)
   QuizBattleRules.luau      Quiz Battle edge and ranking (tested)
   QuestionPick.luau         choosing a player's questions: their own first, then general (tested)
