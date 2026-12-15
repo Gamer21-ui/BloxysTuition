@@ -1,10 +1,14 @@
 --!strict
--- Always-on HUD: the stats card (who you are, coins, tokens, boost; opens and closes with the small button
+-- Always-on HUD: the stats card (who you are, coins, tokens, level and prestige, boost; the owner's card has the
+-- shining gold name and the OWNER tag; opens and closes with the small button
 -- beside it) and the menu buttons. Token changes show on the counter as "-5" / "+3" that floats off the count.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
+local Owner = require(ReplicatedStorage.Shared.Owner)
 local UI = require(script.Parent.Kit)
 local ClientState = require(script.Parent.Parent.ClientState)
 
@@ -16,6 +20,9 @@ local nameLabel: TextLabel
 local coinsLabel: TextLabel
 local tokensLabel: TextLabel
 local boostLabel: TextLabel
+local levelLabel: TextLabel
+local ownerTag: TextLabel
+local ownerLook = false
 local linkButton: TextButton
 local testBadge: TextLabel
 local stats: Frame
@@ -91,13 +98,13 @@ function Hud.mount(gui: ScreenGui, actions: Actions)
 		Name = "Stats",
 		Parent = gui,
 		Position = UDim2.fromOffset(56, 16),
-		Size = UDim2.fromOffset(280, 146),
+		Size = UDim2.fromOffset(280, 168),
 		BackgroundTransparency = 1,
 	}, { UI.new("UIScale", {}) })
 	local group = UI.new("CanvasGroup", { Name = "Card", Parent = stats, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
 	local top = UI.new("Frame", {
 		Parent = group,
-		Size = UDim2.fromOffset(280, 108),
+		Size = UDim2.fromOffset(280, 130),
 		BackgroundColor3 = UI.C.Night,
 		BackgroundTransparency = 0.1,
 	}, { UI.corner(12), UI.stroke(UI.C.Royal, 2), UI.pad(10) })
@@ -105,7 +112,30 @@ function Hud.mount(gui: ScreenGui, actions: Actions)
 	local row = UI.new("Frame", { Parent = top, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 34) }, { UI.list(Enum.FillDirection.Horizontal, 8) })
 	coinsLabel = pill(row, UI.C.Gold, 1)
 	tokensLabel = pill(row, UI.C.Token, 2)
-	boostLabel = UI.text({ Parent = top, Text = "", TextSize = 14, TextColor3 = UI.C.Glow, Position = UDim2.fromOffset(0, 68), Size = UDim2.new(1, 0, 0, 18) })
+	levelLabel = UI.text({ Parent = top, Text = "", Font = UI.F.Bold, TextSize = 15, TextColor3 = UI.C.White, Position = UDim2.fromOffset(0, 68), Size = UDim2.new(1, 0, 0, 18) })
+	boostLabel = UI.text({ Parent = top, Text = "", TextSize = 14, TextColor3 = UI.C.Glow, Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 18) })
+	-- the owner's gold OWNER pill, like the website's (hidden for everyone else)
+	ownerTag = UI.text({
+		Parent = top,
+		Text = Config.Owner.Tag,
+		Font = UI.F.Title,
+		TextSize = 12,
+		TextColor3 = Config.Owner.TagText,
+		BackgroundColor3 = Config.Owner.TagColor,
+		BackgroundTransparency = 0,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 2),
+		Size = UDim2.fromOffset(64, 18),
+		Visible = false,
+	})
+	ownerTag:SetAttribute("NoTheme", true)
+	UI.corner(9).Parent = ownerTag
+	local edge = UI.stroke(Color3.new(1, 1, 1), 2)
+	edge:SetAttribute("NoTheme", true)
+	edge.Parent = ownerTag
+	local spin = UI.new("UIGradient", { Parent = edge, Color = Owner.rainbow() })
+	spin:AddTag("OwnerSpin")
 
 	testBadge = UI.text({
 		Parent = group,
@@ -116,7 +146,7 @@ function Hud.mount(gui: ScreenGui, actions: Actions)
 		BackgroundColor3 = UI.C.Gold,
 		BackgroundTransparency = 0,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Position = UDim2.fromOffset(0, 114),
+		Position = UDim2.fromOffset(0, 136),
 		Size = UDim2.fromOffset(280, 28),
 		Visible = false,
 	})
@@ -188,6 +218,31 @@ function Hud.update(state: { [string]: any })
 	end
 	linkButton.Visible = not a.linked
 	testBadge.Visible = a.mock == true
+	-- level and prestige from the website
+	if a.linked and a.level then
+		local p = tonumber(a.prestige) or 0
+		levelLabel.Text = "Level " .. tostring(a.level) .. (if p > 0 then "   Prestige " .. tostring(p) else "   No prestige yet")
+	else
+		levelLabel.Text = if a.linked then "" else "Link to see your level"
+	end
+	-- the owner's look: the server alone sets the Owner attribute
+	local owner = Players.LocalPlayer:GetAttribute("Owner") == true
+	if owner ~= ownerLook then
+		ownerLook = owner
+		ownerTag.Visible = owner
+		nameLabel.Size = UDim2.new(1, if owner then -70 else 0, 0, 22)
+		local shine = nameLabel:FindFirstChild("OwnerShine")
+		if owner and not shine then
+			nameLabel:SetAttribute("NoTheme", true)
+			nameLabel.TextColor3 = Color3.new(1, 1, 1)
+			local g = UI.new("UIGradient", { Name = "OwnerShine", Parent = nameLabel, Color = Owner.nameGradient() })
+			g:AddTag("OwnerShine")
+		elseif not owner and shine then
+			shine:Destroy()
+			nameLabel:SetAttribute("NoTheme", nil)
+			nameLabel.TextColor3 = UI.C.White
+		end
+	end
 	local b = state.boost
 	boostLabel.Text = if a.linked and b then string.format("Boost: %.2fx XP, %.2fx coins", b.xp or 1, b.coins or 1) else ""
 end

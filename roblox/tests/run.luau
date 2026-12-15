@@ -22,6 +22,7 @@ local QuestionPick = load("QuestionPick")
 local GameCatalog = load("MiniGameCatalog")
 local IsoTime = load("IsoTime")
 local SoundKit = load("SoundKit")
+local Owner = load("Owner")
 local fs = require("@lune/fs")
 
 local passed, failed = 0, 0
@@ -354,6 +355,18 @@ end
 check(S0.Effects.Hit.volume <= 0.3, "hits are subtle")
 check(S0.PetsEnabled == false or S0.PetEvery[1] >= 30, "pets are rare or off")
 check(Config.Sounds.DefaultVolume.Music >= 0 and Config.Sounds.DefaultVolume.Effects <= 1, "default volumes 0..1")
+
+-- ---------------------------------------------------------------- owner look (Owner.check)
+check(Owner.check(1001, "tutor", 0, false), "the website's tutor account is the owner")
+check(not Owner.check(1002, "student", 0, false), "a student is not the owner")
+check(not Owner.check(1002, nil, 0, false), "an unlinked player is not the owner")
+check(Owner.check(555, nil, 555, true), "the user the place is published on is the owner")
+check(not Owner.check(555, nil, 555, false), "a group id that matches a UserId gives nothing")
+check(not Owner.check(-1, "tutor", -1, true), "Studio test players are never the owner")
+table.insert(Config.Owner.UserIds, 777)
+check(Owner.check(777, nil, 0, false), "a UserId listed in Config.Owner is the owner")
+table.remove(Config.Owner.UserIds)
+check(not Owner.check(777, nil, 0, false), "and only while it is listed")
 
 -- ---------------------------------------------------------------- format
 eq(Format.duration(93784), "1d 2h", "duration days")

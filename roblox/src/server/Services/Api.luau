@@ -98,6 +98,7 @@ export type Balance = {
 	theme: { [string]: any }?, -- the GUI theme picked on the website: { name, background, surface, accent, text } ("#RRGGBB")
 	xp: number?, -- XP towards their level (starts again on prestige or a comeback reset)
 	level: number?,
+	prestige: number?, -- how many times they have prestiged on the website (0 = never)
 	alltimeXp: number?, -- every XP ever earned, boosts included (the all-time board's score)
 	weekXp: number?, -- XP since Monday 00:00 Mauritius time, before multipliers (the weekly board's score)
 	weekResetsAt: number?, -- unix time the week starts again (Sunday 20:00 UTC)
@@ -355,6 +356,7 @@ function Api.normalizeBalance(data: { [string]: any }?): Balance
 		theme = if type(p.theme) == "table" then p.theme :: any else nil,
 		xp = num(p.xp),
 		level = num(p.level),
+		prestige = num(p.prestige),
 		alltimeXp = num(p.alltime_xp),
 		weekXp = num(p.week_xp),
 		weekResetsAt = isoToUnix(p.week_resets_at),

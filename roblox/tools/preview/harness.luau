@@ -129,6 +129,11 @@ elseif which == "pets" then
 		end)
 		if ok then m.Parent = h else errors += 1; print("[!] " .. name .. ": " .. tostring(m)) end
 	end
+	-- the owner crown (worn on the head; here on its own beside the pets)
+	local ok, crown = pcall(function()
+		return req(Builders.Owner.Crown)(roblox.CFrame.new(21, 1, 0), 1.2)
+	end)
+	if ok then crown.Parent = h else errors += 1; print("[!] OwnerCrown: " .. tostring(crown)) end
 	dump(h)
 elseif which == "campus" then
 	-- the hub, the plots with their walkways, and a fully built school on plot 1

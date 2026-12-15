@@ -143,6 +143,22 @@ Config.Duel = {
 }
 
 -- Sprinting (hold Shift, or the Sprint button on touch screens). Off during mini-games, so matches stay fair.
+-- The owner's look (see Owner.luau). The server marks as owner: the website's tutor account (role "tutor") when
+-- linked, the account the place is published on (a user, not a group), and any UserId listed here.
+Config.Owner = {
+	UserIds = {} :: { number }, -- FunnyBlox's Roblox UserId can go here too (Studio step 2 in the README)
+	Tag = "OWNER",
+	Gold = { Color3.fromRGB(146, 64, 14), Color3.fromRGB(217, 119, 6), Color3.fromRGB(250, 204, 21) },
+	TagColor = Color3.fromRGB(250, 204, 21), -- the "OWNER" pill (#facc15), text #422006
+	TagText = Color3.fromRGB(66, 32, 6),
+	Rainbow = {
+		Color3.fromRGB(250, 204, 21), Color3.fromRGB(249, 115, 22), Color3.fromRGB(236, 72, 153),
+		Color3.fromRGB(168, 85, 247), Color3.fromRGB(59, 130, 246), Color3.fromRGB(34, 197, 94), Color3.fromRGB(250, 204, 21),
+	},
+	ShineSeconds = 2.5, -- like the website's fb-shine
+	SpinSeconds = 3, -- like fb-spin
+}
+
 Config.Sprint = {
 	Enabled = true,
 	WalkSpeed = 16, -- Roblox's normal speed

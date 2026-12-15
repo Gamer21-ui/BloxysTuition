@@ -27,6 +27,8 @@ function EconomyService.start()
 			coins = b.coins,
 			tokens = b.tokens,
 			tier = b.tier,
+			level = b.level,
+			prestige = b.prestige,
 			daysEnrolled = b.daysEnrolled,
 			track = if b.track then { name = b.track.name, costPercent = b.track.costPercent, gateDivisor = b.track.gateDivisor } else nil,
 			convertStep = b.convertStep or Config.Convert.StepTokens,

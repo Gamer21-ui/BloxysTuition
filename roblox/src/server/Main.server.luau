@@ -18,6 +18,7 @@ local SettingsService = require(script.Parent.Services.SettingsService)
 local BookService = require(script.Parent.Services.BookService)
 local LeaderboardService = require(script.Parent.Services.LeaderboardService)
 local AwardsService = require(script.Parent.Services.AwardsService)
+local OwnerService = require(script.Parent.Services.OwnerService)
 
 local Api = require(script.Parent.Services.Api)
 
@@ -43,6 +44,7 @@ SettingsService.start()
 BookService.start(hub.bookPrompt, hub.bookClick, Hub.BookCentre)
 LeaderboardService.start(hub.boards)
 AwardsService.start()
+OwnerService.start()
 
 -- world prompts open the matching panel on that player's screen
 hub.linkPrompt.Triggered:Connect(function(player)

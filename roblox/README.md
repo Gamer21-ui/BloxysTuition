@@ -247,6 +247,14 @@ still says CC0 before you upload. Then paste `"rbxassetid://<number>"` into the 
 | `Effects.Buy` | Kenney "50 RPG sound effects": a coin-bag / cloth sound | opengameart.org/content/50-rpg-sound-effects | CC0 |
 | `Effects.Victory` / `Defeat` | Kenney "UI Audio" or "Interface Sounds": a short rising / falling tone | kenney.nl/assets/ui-audio | CC0 |
 
+### Player card and the owner look
+- The card (top left) shows name, coins, tokens, **level and prestige** (from the website profile) and the boost.
+- **Owner (FunnyBlox)**: like the website's owner exclusives, a shining gold name, a gold OWNER pill with a turning
+  rainbow edge, the owner crown (built from Parts, `Builders/Owner/Crown.luau`) and a gold [OWNER] before chat
+  messages. Only the server decides who is the owner (`Owner.check`, tested): the website's tutor account once
+  linked, the user account the place is published on, or a UserId in `Config.Owner.UserIds`. Nobody can buy, win
+  or equip it. Studio test players (Player1, Player2) never get it.
+
 ### Revision speed-ups (Phase 8)
 
 - Build menu > **Revise: build faster** (shown while a build runs and it can still be cut): 3 questions at a time.
@@ -416,6 +424,7 @@ src/shared/                 ReplicatedStorage.Shared (server + client)
   LinkCode.luau, Theme.luau, Net.luau, Format.luau
   Tracks.luau, Boards.luau  level tracks and milestones; leaderboard week maths, Mauritius time (tested)
   IsoTime.luau              reads the website's dates (tested)
+  Owner.luau                who is the owner (server only) and the owner colours (tested)
   SoundKit.luau             plays Config.Sounds; day/night music, hit tone, clicks (tested)
   Titles.luau, VoteCatalog.luau  titles and trails; the monthly vote (tested)
   QuizBattleRules.luau      Quiz Battle edge and ranking (tested)

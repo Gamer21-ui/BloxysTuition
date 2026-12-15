@@ -24,6 +24,7 @@ local Float = require(script.Parent.Float)
 local BookPages = require(script.Parent.BookPages)
 local DayNight = require(script.Parent.DayNight)
 local Audio = require(script.Parent.Audio)
+local OwnerFx = require(script.Parent.OwnerFx)
 
 local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
@@ -136,6 +137,9 @@ player:GetAttributeChangedSignal("InMatch"):Connect(function()
 	Hud.setLocked(inMatch())
 end)
 Hud.setLocked(inMatch())
+player:GetAttributeChangedSignal("Owner"):Connect(function()
+	Hud.update(ClientState.data) -- the owner look on the card
+end)
 
 ClientState.event("State").OnClientEvent:Connect(ClientState.set)
 ClientState.event("Toast").OnClientEvent:Connect(function(text: string, kind: string?)
@@ -152,6 +156,7 @@ Float.start() -- the hub's floating book and its light
 BookPages.start() -- its turning pages and the message page
 DayNight.start() -- day and night, lamps on at night
 Sprint.start(Toasts.show) -- hold Shift to run, R to ride your pet (the campus is big)
+OwnerFx.start() -- the owner's shining name, rainbow tag and chat tag
 Audio.start() -- music, footsteps, pets, money, wins and losses, clicks (Config.Sounds)
 
 ClientState.set(ClientState.invoke("GetState"))
