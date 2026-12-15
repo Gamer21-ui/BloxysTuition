@@ -73,7 +73,7 @@ function GamesPanel.mount(gui: ScreenGui, close: () -> (), toast: (string, strin
 		gameTabs[g.id] = UI.button(g.label, UI.C.Royal, function()
 			selected = g.id
 			redrawPicker()
-		end, { Parent = tabs, LayoutOrder = i, TextSize = 14, Size = UDim2.new(1 / #MiniGameCatalog.List, -6, 1, 0) })
+		end, { Parent = tabs, LayoutOrder = i, TextSize = 13, TextWrapped = true, Size = UDim2.new(1 / #MiniGameCatalog.List, -6, 1, 0) })
 	end
 	gameInfo = UI.text({ Parent = body, Text = "", TextSize = 13, TextColor3 = UI.C.Glow, Position = UDim2.fromOffset(0, 112), Size = UDim2.new(1, 0, 0, 84), TextYAlignment = Enum.TextYAlignment.Top })
 	local cards = UI.new("Frame", { Parent = body, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 202), Size = UDim2.new(1, 0, 0, 150) }, { UI.list(Enum.FillDirection.Horizontal, 10) })

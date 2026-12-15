@@ -107,6 +107,7 @@ function QuizPanel.mount(gui: ScreenGui, toast: (string, string?) -> ())
 			local verdict = if data.right then "Right!" elseif picked == nil then "Out of time." else "Not quite."
 			feedback.Text = verdict .. (if data.explanation then "  " .. tostring(data.explanation) else "")
 			current = nil
+			hideSoon(3) -- (the next question, or the gear card, cancels this)
 		elseif kind == "edge" then
 			-- the gear the question round gave: [3] overpowered, [2] better, [1] normal
 			hideToken += 1

@@ -9,6 +9,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local QuestionPick = require(ReplicatedStorage.Shared.QuestionPick)
 local Api = require(ServerScriptService.Server.Services.Api)
 local Fallback = require(script.Parent.QuizFallback)
+local QuizRound = require(script.Parent.QuizRound)
 
 local Questions = {}
 
@@ -42,6 +43,40 @@ local function fromSite(player: Player, count: number): { QuestionPick.Question 
 		end
 	end
 	return QuestionPick.pick({ own, bank }, count)
+end
+
+-- Ask one player one question and wait for their answer (or the time). Shows it on their question card with
+-- `label` as the title; shows right or wrong after. Returns the answer, nil if they left.
+function Questions.ask(send: (Player, string, any) -> (), player: Player, q: QuestionPick.Question, seconds: number, label: string, index: number, of: number): QuizRound.Answer?
+	QuizRound.ask(player, q)
+	send(player, "quiz", { id = q.id, index = index, of = of, prompt = q.prompt, options = q.options, topic = q.topic, seconds = seconds, game = label })
+	local started = os.clock()
+	while os.clock() - started < seconds and player.Parent ~= nil and not QuizRound.answered(player) do
+		task.wait(0.1)
+	end
+	local a = QuizRound.close(player)
+	if a and player.Parent ~= nil then
+		send(player, "quizResult", { id = q.id, right = a.choice == q.correct, correct = q.correct, explanation = q.explanation })
+	end
+	return a
+end
+
+-- the website's questions in these answers go back to it (proposed quiz_answers: XP, the mistakes tab)
+function Questions.report(matchId: string, answers: { [Player]: { QuizRound.Answer } })
+	if not Api.canUse("quiz_answers") then
+		return
+	end
+	for p, list in answers do
+		local out = {}
+		for _, a in list do
+			if a.question.fromSite then
+				table.insert(out, { question_id = a.question.id, choice = a.choice, ms = a.ms })
+			end
+		end
+		if #out > 0 then
+			task.spawn(Api.quizAnswers, p.UserId, matchId, out)
+		end
+	end
 end
 
 -- count questions for each player (always count of them, unless a player left)

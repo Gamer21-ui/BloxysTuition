@@ -118,6 +118,8 @@ elseif which == "arenas" then
 	local m = req(Builders.Arena.TileFloor)(roblox.CFrame.new(0, 0, 0), 9, 9, 8); m.Parent = h
 	local o = req(Builders.Arena.OrbField)(roblox.CFrame.new(120, 0, 0), 90); o.Parent = h
 	local q = req(Builders.Arena.QuizStage)(roblox.CFrame.new(240, 0, 0), 70); q.Parent = h
+	local ob = req(Builders.Arena.ObbyCourse)(roblox.CFrame.new(360, 0, -60), 4); ob.Parent = h
+	local du = req(Builders.Arena.DuelRing)(roblox.CFrame.new(480, 0, 0)); du.Parent = h
 	dump(h)
 elseif which == "pets" then
 	local h = roblox.Instance.new("Folder")

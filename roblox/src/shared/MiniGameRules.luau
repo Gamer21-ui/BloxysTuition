@@ -216,6 +216,82 @@ function Rules.tiers(results: { RoundResult }, questions: number): { [number]: n
 	return out
 end
 
+-- Obby of Knowledge ranking. Finished first beats finished later beats not finished; then more gates passed; then
+-- who passed their last gate sooner. Teams: the higher average progress (gates + 1 for finishing) wins, so uneven
+-- teams are fair; equal = the team with the first finisher; still equal = a draw.
+export type Racer = { id: number, reached: number, finishedAt: number?, lastAt: number, team: number? }
+
+function Rules.raceRank(racers: { Racer }, teams: boolean): { { number } }
+	if teams then
+		local sum, n, first = { 0, 0 }, { 0, 0 }, { math.huge, math.huge }
+		local members: { { number } } = { {}, {} }
+		for _, r in racers do
+			local t = if r.team == 2 then 2 else 1
+			table.insert(members[t], r.id)
+			n[t] += 1
+			sum[t] += r.reached + (if r.finishedAt then 1 else 0)
+			if r.finishedAt then
+				first[t] = math.min(first[t], r.finishedAt)
+			end
+		end
+		local a1 = if n[1] > 0 then sum[1] / n[1] else 0
+		local a2 = if n[2] > 0 then sum[2] / n[2] else 0
+		local win = if math.abs(a1 - a2) > 1e-9 then (if a1 > a2 then 1 else 2) elseif first[1] < first[2] then 1 elseif first[2] < first[1] then 2 else 0
+		if win == 0 then
+			local all = table.clone(members[1])
+			for _, id in members[2] do
+				table.insert(all, id)
+			end
+			return { all }
+		end
+		return { members[win], members[3 - win] }
+	end
+	local function key(r: Racer): number
+		if r.finishedAt then
+			return 1e9 - r.finishedAt
+		end
+		return r.reached * 1e6 - r.lastAt
+	end
+	local list = table.clone(racers)
+	table.sort(list, function(a, b)
+		return key(a) > key(b)
+	end)
+	local ranking: { { number } } = {}
+	local last: number? = nil
+	for _, r in list do
+		local k = key(r)
+		if last and math.abs(k - last) < 1e-6 then
+			table.insert(ranking[#ranking], r.id)
+		else
+			table.insert(ranking, { r.id })
+		end
+		last = k
+	end
+	return ranking
+end
+
+-- Duel Arena: one round's strikes. answers = { id, right, ms }; returns who strikes whom and how hard (1 = the
+-- first right answer, slow = a later right answer). Wrong or no answer: no strike.
+export type DuelAnswer = { id: number, right: boolean, ms: number }
+export type Strike = { from: number, to: number, power: number }
+
+function Rules.duelStrikes(a: DuelAnswer, b: DuelAnswer, slow: number): { Strike }
+	local out: { Strike } = {}
+	local rights: { DuelAnswer } = {}
+	for _, x in { a, b } do
+		if x.right then
+			table.insert(rights, x)
+		end
+	end
+	table.sort(rights, function(x: DuelAnswer, y: DuelAnswer): boolean
+		return x.ms < y.ms
+	end)
+	for i, x in rights do
+		table.insert(out, { from = x.id, to = if x.id == a.id then b.id else a.id, power = if i == 1 then 1 else slow })
+	end
+	return out
+end
+
 -- Split a list of players into two teams as evenly as possible (an odd number gives 2v1, 3v2, 4v3).
 function Rules.splitTeams(userIds: { number }): { [number]: number }
 	local teams: { [number]: number } = {}

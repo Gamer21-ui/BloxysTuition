@@ -204,6 +204,23 @@ function MockBackend.handle(action: string, body: { [string]: any }): (boolean, 
 		return true, 200, { ok = true, api = 2, db = 2, mock = true }
 	elseif string.sub(action, 1, 9) == "minigame_" then
 		return minigame(action, body)
+	elseif action == "duel_result" then
+		-- PROPOSED action: the website records the duel (both players' right answers, who won); test numbers
+		local players = if type(body.players) == "table" then body.players else {}
+		if #players ~= 2 then
+			return refuse(400, "bad_request", "a duel has 2 players")
+		end
+		local out = {}
+		for _, pl in players do
+			local acc = accounts[tonumber(pl.roblox_id) or 0]
+			local xp = (tonumber(pl.right) or 0) * 5 + (if pl.won then 20 else 0)
+			if acc then
+				acc.xp += xp
+				acc.weekXp += xp
+			end
+			table.insert(out, { roblox_id = pl.roblox_id, linked = acc ~= nil, xp = if acc then xp else 0 })
+		end
+		return true, 200, { ok = true, duplicate = false, players = out }
 	end
 	local id = body.roblox_id
 	if type(id) ~= "number" then

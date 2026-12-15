@@ -28,6 +28,8 @@ local GAMES: { [string]: Common.Game } = {
 	falling_tiles = require(script.Parent.Parent.MiniGames.FallingTiles) :: any,
 	orb_rush = require(script.Parent.Parent.MiniGames.OrbRush) :: any,
 	quiz_battle = require(script.Parent.Parent.MiniGames.QuizBattle) :: any,
+	obby = require(script.Parent.Parent.MiniGames.ObbyOfKnowledge) :: any,
+	duel = require(script.Parent.Parent.MiniGames.DuelArena) :: any,
 }
 local QuizRound = require(script.Parent.Parent.MiniGames.QuizRound)
 local Questions = require(script.Parent.Parent.MiniGames.Questions)
@@ -185,19 +187,7 @@ local function questionRound(ctx: Common.Context, entry: Catalog.Game): { [numbe
 	end
 
 	-- the answers go to the website in the background (XP for right ones, the mistakes tab); general ones don't
-	if Api.canUse("quiz_answers") then
-		for _, p in players do
-			local list = {}
-			for _, a in answers[p] do
-				if a.question.fromSite then
-					table.insert(list, { question_id = a.question.id, choice = a.choice, ms = a.ms })
-				end
-			end
-			if #list > 0 then
-				task.spawn(Api.quizAnswers, p.UserId, ctx.matchId, list)
-			end
-		end
-	end
+	Questions.report(ctx.matchId, answers)
 
 	local results: { Rules.RoundResult } = {}
 	for _, p in players do

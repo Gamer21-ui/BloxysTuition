@@ -31,6 +31,14 @@ local function tilesText(): { string }
 	return out
 end
 
+local function obbyText(): { string }
+	local out = {}
+	for _, e in Config.Edges.obby do
+		table.insert(out, string.format("%s: speed %d, jump %g%s", e.Name, e.Speed, e.Jump, if e.Passes > 0 then ", opens " .. e.Passes .. " gate free" else ""))
+	end
+	return out
+end
+
 local function orbText(): { string }
 	local out = {}
 	for _, e in Config.Edges.orb_rush do
@@ -54,6 +62,16 @@ Catalog.List = {
 		id = "quiz_battle", label = "Quiz Battle", questions = 3, edges = "fight", edgeText = fightText(),
 		blurb = "Three questions, then battle with your book on a floating stage. Knock them off!",
 		modes = { ["1v1"] = true, team = true, ffa = true },
+	},
+	{
+		id = "obby", label = "Obby of Knowledge", questions = 1, edges = "obby", edgeText = obbyText(),
+		blurb = "A sky course with question gates: answer right to pass. First to the finish wins.",
+		modes = { ["1v1"] = true, team = true, ffa = true },
+	},
+	{
+		id = "duel", label = "Duel Arena", questions = 1, edges = "fight", edgeText = fightText(),
+		blurb = "A revision duel: each round, the first right answer strikes. Last one with health wins. 1v1 only.",
+		modes = { ["1v1"] = true },
 	},
 } :: { Game }
 

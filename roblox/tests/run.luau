@@ -557,6 +557,56 @@ do
 	check(not GameCatalog.valid(5, {}), "junk refused")
 end
 
+
+-- ---------------------------------------------------------------- round C: Obby of Knowledge, Duel Arena
+do
+	eq(#GameCatalog.List, 5, "five games to choose from")
+	eq(GameCatalog.ById.duel.modes.team, nil, "Duel Arena has no team mode")
+	check(GameCatalog.ById.duel.modes["1v1"] == true, "Duel Arena is 1v1")
+	check(GameCatalog.valid("obby", "ffa"), "Obby has free-for-all")
+	-- obby: finished first > finished later > more gates > got there sooner
+	local r = Mini.raceRank({
+		{ id = 1, reached = 4, finishedAt = 90, lastAt = 80 },
+		{ id = 2, reached = 4, finishedAt = 70, lastAt = 60 },
+		{ id = 3, reached = 3, lastAt = 50 },
+		{ id = 4, reached = 3, lastAt = 40 },
+		{ id = 5, reached = 1, lastAt = 10 },
+	}, false)
+	eq(r[1][1], 2, "first to finish wins")
+	eq(r[2][1], 1, "then the next finisher")
+	eq(r[3][1], 4, "same gates: who got there sooner")
+	eq(r[4][1], 3, "then the later one")
+	eq(r[5][1], 5, "fewest gates last")
+	eq(#Mini.raceRank({ { id = 1, reached = 2, lastAt = 30 }, { id = 2, reached = 2, lastAt = 30 } }, false), 1, "exact tie is a draw")
+	-- teams: average progress, so 2v1 is fair
+	local rt = Mini.raceRank({
+		{ id = 1, reached = 4, finishedAt = 100, lastAt = 90, team = 1 },
+		{ id = 2, reached = 2, lastAt = 40, team = 2 },
+		{ id = 3, reached = 4, finishedAt = 95, lastAt = 85, team = 2 },
+	}, true)
+	eq(rt[1][1], 1, "solo finisher beats a pair with one finisher (average progress)")
+	local tie = Mini.raceRank({
+		{ id = 1, reached = 4, finishedAt = 100, lastAt = 90, team = 1 },
+		{ id = 2, reached = 4, finishedAt = 80, lastAt = 70, team = 2 },
+	}, true)
+	eq(tie[1][1], 2, "equal progress: the team with the first finisher")
+	-- duel strikes
+	local s = Mini.duelStrikes({ id = 1, right = true, ms = 4000 }, { id = 2, right = true, ms = 2000 }, 0.5)
+	eq(#s, 2, "both right: two strikes")
+	eq(s[1].from, 2, "the faster right answer strikes first")
+	eq(s[1].power, 1, "first strike is full")
+	eq(s[2].power, 0.5, "the slower right answer strikes for half")
+	eq(s[2].to, 2, "and hits the other player")
+	local s1 = Mini.duelStrikes({ id = 1, right = false, ms = 500 }, { id = 2, right = true, ms = 9000 }, 0.5)
+	eq(#s1, 1, "one right: one strike")
+	eq(s1[1].to, 1, "the wrong one gets hit")
+	eq(#Mini.duelStrikes({ id = 1, right = false, ms = 1 }, { id = 2, right = false, ms = 1 }, 0.5), 0, "both wrong: no strikes")
+	check(Config.Duel.Rounds >= 3 and Config.Duel.SlowStrike < 1, "duel numbers")
+	check(Config.Obby.Gates >= 1 and Config.Obby.Seconds > 0, "obby numbers")
+	local ob = Config.Edges.obby
+	check(ob[1].Passes == 0 and ob[3].Passes >= 1, "only the top obby tier has a Hall Pass")
+end
+
 print(string.format("%s %d passed, %d failed", if failed == 0 then "[OK]" else "[!]", passed, failed))
 if failed > 0 then
 	error("tests failed")

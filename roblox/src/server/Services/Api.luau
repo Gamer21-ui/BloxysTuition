@@ -43,6 +43,7 @@ Api.Actions = {
 	-- PROPOSED, not on the website yet (only the test-mode fake website answers them; see Api.Live):
 	notes = true, -- { roblox_id, count 1-20 } -> { linked, notes = { { id, topic, text, from_tutor } } }
 	milestone = true, -- Phase 9: { roblox_id, milestone, request_id } -> { ok, duplicate, xp, coins } (the website picks the reward)
+	duel_result = true, -- Phase 9: { match_id, players = { { roblox_id, right, health_left, won } } } -> { ok, duplicate, players = { { roblox_id, linked, xp } } }
 	quiz_answers = true, -- Phase 9: { roblox_id, match_id, answers } -> { linked, right, wrong, xp } (XP + mistakes tab, no coins)
 }
 -- Set each to true once the website answers that action. Until then only test mode calls it.
@@ -50,6 +51,7 @@ Api.Live = {
 	notes = false,
 	milestone = false,
 	quiz_answers = false,
+	duel_result = false,
 }
 Api.NotesLive = Api.Live.notes
 
@@ -549,6 +551,11 @@ end
 -- the mistakes tab. The same match_id twice counts once.
 function Api.quizAnswers(userId: number, matchId: string, answers: { Answer }): Result
 	return Api.request("quiz_answers", { roblox_id = userId, match_id = matchId, answers = answers })
+end
+
+-- A Duel Arena result for the website's duel results (proposed): the same match_id twice records it once.
+function Api.duelResult(matchId: string, players: { { [string]: any } }): Result
+	return Api.request("duel_result", { match_id = matchId, players = players })
 end
 
 function Api.setBoost(userId: number, stages: number, pet: string?): (Result, number?, number?)

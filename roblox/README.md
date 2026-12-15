@@ -19,7 +19,8 @@ What's in it:
   leaderboards in the hub, a monthly vote for a title or trail, tycoon completion rewards with the permanent
   Headmaster title, the Quiz Battle mini-game, and sprinting. Walk-in buildings each have an interaction spot for
   later (see `docs/FUTURE-IDEAS.md`). Then: sit on chairs, ride your pet (R), 2v1 in Team mode, choose your
-  mini-game, and a question round before every game that hands out gear tiers.
+  mini-game, a question round before every game that hands out gear tiers, and two new games: Obby of Knowledge
+  and Duel Arena.
 
 ![Full campus](docs/preview-campus.jpg)
 ![Courtyard close-up](docs/preview-courtyard.jpg)
@@ -238,7 +239,7 @@ showing how many are waiting. Games: `src/shared/MiniGameCatalog.luau`.
 each from their **own** O/AS/A Level subjects (`speedup_questions`, the tutor's own first, then `questions`), or
 general questions (`MiniGames/QuizFallback.luau`) if the website has none or is slow (`MiniGames/Questions.luau`:
 general ones are ready at once, the website's replace them if it answers within 5 seconds). Falling Tiles and Orb
-Rush ask 1 question, Quiz Battle 3. 12 seconds each. Right answers stay on the server.
+Rush, Obby and Duel ask 1 question, Quiz Battle 3. 12 seconds each. Right answers stay on the server.
 
 The answers give each player a **gear tier** for that game (`MiniGameRules.tiers`, tested):
 - **[3] overpowered**: the fastest player with the right answer (only one per match; with 3 questions: the most
@@ -250,12 +251,34 @@ The answers give each player a **gear tier** for that game (`MiniGameRules.tiers
 |---|---|---|---|
 | Quiz Battle (fight) | Notebook: 100 health, 1x hits | Textbook: 125 health, 1.3x hits, a bit more reach and knockback | Golden Encyclopedia (glows): 175 health, 2x hits, 1.6x knockback, reach 11 |
 | Falling Tiles | Trainers: speed 16, jump 7.2 | Spring Shoes: speed 19, jump 9.5 | Rocket Boots + Safety Net: speed 21, jump 12, catches one fall |
+| Obby of Knowledge | Trainers | Spring Shoes: speed 18, jump 9 | Hall Pass + Rocket Boots: speed 20, jump 10, one gate free |
+| Duel Arena | Notebook: 100 health, 1x strikes | Textbook: 125 health, 1.3x strikes | Golden Encyclopedia: 175 health, 2x strikes |
 | Orb Rush | Bare hands | Orb Magnet: pulls orbs from 7 studs | Mega Magnet: pulls from 15 studs, orbs count 1.5x, speed 19 |
 
 All numbers are in `Config.Edges` (change freely). Gear is only an edge inside the game: the same 5-token entry,
 payouts and caps, never extra tokens, coins or XP. Answers to the website's questions go to the website afterwards
 (proposed `quiz_answers`: XP for right ones, wrong ones to the mistakes tab). The Output window says, for each
 player, how many questions came from the website.
+
+### Obby of Knowledge
+A sky course (`Builders/Arena/ObbyCourse.luau`): stepping stones, beams with hurdles and rising stairs, with 4 gates.
+Stand in front of a gate and a question comes up (the website's question bank for your subjects, general ones if it
+has none): right = through the gate, wrong = 3 seconds, then another question. Fall off = back after your last gate.
+First to the finish wins; at 180 seconds, the most gates (then who got there first). Teams: the higher average
+progress, so 2v1 is fair. `Config.Obby`, ranking `MiniGameRules.raceRank` (tested).
+Gear: [1] Trainers, [2] Spring Shoes (speed 18, jump 9), [3] Hall Pass + Rocket Boots (speed 20, jump 10, opens one
+gate with no question).
+
+### Duel Arena (1v1)
+Two podiums facing each other (`Builders/Arena/DuelRing.luau`). 7 rounds; each round both get a question from their
+own subjects at the same time. The first right answer strikes the other (a book flies across) for 30 x their gear's
+hit power; a slower right answer strikes for half; wrong = no strike. A duel health bar shows over each head (nobody
+really dies). Out of health = beaten; after round 7 the most health left (share of their maximum) wins, equal = a
+draw. Gear is the fight gear: Notebook / Textbook / Golden Encyclopedia (health and hit power). The result goes to the
+website's duel results (proposed `duel_result`). `Config.Duel`, strikes `MiniGameRules.duelStrikes` (tested).
+
+**Heist Round** (Guards vs Robbers) isn't built: there's no Guards vs Robbers code in the repo or on any branch.
+Add it under `roblox/` and it can become a sixth game with the same question round.
 
 ### Quiz Battle
 A fight with books on a floating round stage (click or tap to swing, knockback). Knocked off or out of health = out;
@@ -316,7 +339,13 @@ website answers it. Until then the game skips it outside test mode (the in-game 
 4. **`quiz_answers`**: `{ roblox_id, match_id, answers = [ { question_id, choice, ms } ] }` ->
    `{ linked, right, wrong, xp }`. Question ids are ones the website gave out (`speedup_questions` / `questions`);
    it checks each answer itself, gives XP for right ones under the daily cap (no coins: the match prize is tokens),
-   puts wrong ones on the mistakes tab, and counts each `match_id` once. Flag `Api.Live.quiz_answers`.
+   puts wrong ones on the mistakes tab, and counts each `match_id` once. Every mini-game's question round, Obby gates
+   and Duel rounds send it (one call per player per match). Flag `Api.Live.quiz_answers`.
+5. **`duel_result`** (Duel Arena): `{ match_id, players = [ { roblox_id, right, health_left, won } ] }` (always 2) ->
+   `{ ok, duplicate, players = [ { roblox_id, linked, xp } ] }`. Records the in-game duel in the website's duel
+   results (wins/losses, like a website duel); the same `match_id` twice records it once; `won` is false for both on
+   a draw. XP is the website's choice (test mode: 5 a right answer + 20 for the win); no coins or tokens (the match
+   prize is the usual mini-game pot). Flag `Api.Live.duel_result`.
 
 ---
 
@@ -349,11 +378,12 @@ src/server/                 ServerScriptService.Server (never visible to players
   Builders/Kit.luau         part helpers (blocks, wedges, cylinders, unions), Shell.luau walls, Scaffold.luau
   Builders/Pets/*.luau      one module per pet model (5)
   Builders/Arena/           mini-game arenas
-  MiniGames/                FallingTiles, OrbRush, QuizBattle (+ QuizRound, QuizFallback), Questions, Common
+  MiniGames/                FallingTiles, OrbRush, QuizBattle, ObbyOfKnowledge, DuelArena (+ QuizRound,
+                            QuizFallback), Questions, Common
   World/                    Hub (plaza, kiosks, pads, lighting) and Plots
 src/client/                 StarterPlayerScripts.Client: HUD, link screen, build menu, converter, mini-games, pets,
                             awards, the Quiz Battle card, sprinting and riding (Sprint.luau), confetti
-tests/run.luau              533 checks of the rules and the campus layout (run with Lune)
+tests/run.luau              571 checks of the rules and the campus layout (run with Lune)
 docs/FUTURE-IDEAS.md        later ideas: interactables in each room, base customisation (not built)
 tools/preview/              renders builder output to images outside Roblox
 ```

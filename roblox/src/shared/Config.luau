@@ -105,6 +105,12 @@ Config.Edges = {
 		{ Name = "Spring Shoes", Speed = 19, Jump = 9.5, Lives = 0 },
 		{ Name = "Rocket Boots + Safety Net", Speed = 21, Jump = 12, Lives = 1 },
 	},
+	-- Obby of Knowledge: quicker feet, higher jumps, and the top tier's Hall Pass opens one gate with no question
+	obby = {
+		{ Name = "Trainers", Speed = 16, Jump = 7.2, Passes = 0 },
+		{ Name = "Spring Shoes", Speed = 18, Jump = 9, Passes = 0 },
+		{ Name = "Hall Pass + Rocket Boots", Speed = 20, Jump = 10, Passes = 1 },
+	},
 	-- Orb Rush: an orb magnet (pulls in orbs within this many studs) and points per orb
 	orb_rush = {
 		{ Name = "Bare hands", Speed = 16, Magnet = 0, Points = 1 },
@@ -112,6 +118,27 @@ Config.Edges = {
 		{ Name = "Mega Magnet", Speed = 19, Magnet = 15, Points = 1.5 },
 	},
 } :: { [string]: { { [string]: any } } }
+
+-- Obby of Knowledge: a sky course; each gate opens when you answer its question (from the website's question
+-- bank for your subjects; general ones if it has none). Wrong = wait, then another question. First to the finish
+-- wins; at the time limit, the most gates passed (then who got there first).
+Config.Obby = {
+	Gates = 4,
+	Seconds = 180, -- time limit
+	GateSeconds = 15, -- time to answer at a gate
+	WrongWaitSeconds = 3, -- after a wrong answer, before the next question
+	FallDepth = 20, -- this far below the start = fell off, back to your last gate
+}
+
+-- Duel Arena (1v1): face each other on podiums; every round both get a question from their own subjects. The
+-- first right answer strikes the other for full damage, a slower right answer for half. Health and strike power come
+-- from the fight gear (Config.Edges.fight). Out of health = beaten; after the last round, most health left wins.
+Config.Duel = {
+	Rounds = 7,
+	AnswerSeconds = 10,
+	Strike = 30, -- damage of a full strike with the normal book (x the gear's Damage)
+	SlowStrike = 0.5, -- a right answer that wasn't first strikes this much
+}
 
 -- Sprinting (hold Shift, or the Sprint button on touch screens). Off during mini-games, so matches stay fair.
 Config.Sprint = {
