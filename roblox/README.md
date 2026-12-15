@@ -18,7 +18,8 @@ What's in it:
 - **Phase 9**: level tracks (AS one-year milestone, A Level fast track hidden from the boards), all-time and weekly
   leaderboards in the hub, a monthly vote for a title or trail, tycoon completion rewards with the permanent
   Headmaster title, the Quiz Battle mini-game, and sprinting. Walk-in buildings each have an interaction spot for
-  later (see `docs/FUTURE-IDEAS.md`). Then: sit on chairs, ride your pet (R), 2v1 in Team mode.
+  later (see `docs/FUTURE-IDEAS.md`). Then: sit on chairs, ride your pet (R), 2v1 in Team mode, choose your
+  mini-game, and a question round before every game that hands out gear tiers.
 
 ![Full campus](docs/preview-campus.jpg)
 ![Courtyard close-up](docs/preview-courtyard.jpg)
@@ -229,20 +230,37 @@ rotate). Next month anyone can claim the winner for free and keep it. Tie: the o
 winner. The same menu wears titles and trails: the title shows over your head for everyone, and the website title
 is the default. Only looks: nothing to buy, no tokens, no Robux.
 
-### Quiz Battle (Phase 9 mini-game)
-Picked at random with Falling Tiles and Orb Rush; 1v1, Team and Free-for-all; the same 5-token entry, payouts and caps.
-1. Question round: 3 questions, 12 seconds each, from **each player's own** O/AS/A Level subjects
-   (`speedup_questions`, the tutor's own first), then any subject (`questions`), then a small general bank
-   (`MiniGames/QuizFallback.luau`) so it always works. Right answers stay on the server.
-2. Edge: each right answer gives +25 health and +15% hit damage (3 right: 175 health, 1.45x).
-3. Fight on a round stage with a book (click or tap to swing, knockback). Knocked off or out of health = out; last
-   one (or team) standing wins; at 75 seconds the most health left (as a share of their maximum) wins.
-Answers go to the website afterwards (proposed `quiz_answers`: XP for right ones, wrong ones to the mistakes tab).
-Questions always show: every player gets general ones at once (`MiniGames/Questions.luau`), and their own from the
-website replace them if it answers within 5 seconds (one quick try, no retries). Before, a slow or failing website
-call could take more than the 10 seconds the round waited, and then the round was skipped without a word. The
-Output window now says, for each player, how many questions came from the website.
-Numbers: `Config.QuizBattle`. Rules: `src/shared/QuizBattleRules.luau` (tested).
+### Choosing a game, the question round and gear tiers
+Players **choose the game and the mode** in the Games menu (the hub pads open it): one queue per game and mode, each
+showing how many are waiting. Games: `src/shared/MiniGameCatalog.luau`.
+
+**Before every game, a question round** (`MiniGameService.questionRound`): every player answers at the same time,
+each from their **own** O/AS/A Level subjects (`speedup_questions`, the tutor's own first, then `questions`), or
+general questions (`MiniGames/QuizFallback.luau`) if the website has none or is slow (`MiniGames/Questions.luau`:
+general ones are ready at once, the website's replace them if it answers within 5 seconds). Falling Tiles and Orb
+Rush ask 1 question, Quiz Battle 3. 12 seconds each. Right answers stay on the server.
+
+The answers give each player a **gear tier** for that game (`MiniGameRules.tiers`, tested):
+- **[3] overpowered**: the fastest player with the right answer (only one per match; with 3 questions: the most
+  right, then the least time)
+- **[2] a bit better**: right, but not the fastest (with 3 questions: 2 or 3 right)
+- **[1] normal gear**: wrong, or no answer in time
+
+| Game | [1] normal | [2] better | [3] overpowered |
+|---|---|---|---|
+| Quiz Battle (fight) | Notebook: 100 health, 1x hits | Textbook: 125 health, 1.3x hits, a bit more reach and knockback | Golden Encyclopedia (glows): 175 health, 2x hits, 1.6x knockback, reach 11 |
+| Falling Tiles | Trainers: speed 16, jump 7.2 | Spring Shoes: speed 19, jump 9.5 | Rocket Boots + Safety Net: speed 21, jump 12, catches one fall |
+| Orb Rush | Bare hands | Orb Magnet: pulls orbs from 7 studs | Mega Magnet: pulls from 15 studs, orbs count 1.5x, speed 19 |
+
+All numbers are in `Config.Edges` (change freely). Gear is only an edge inside the game: the same 5-token entry,
+payouts and caps, never extra tokens, coins or XP. Answers to the website's questions go to the website afterwards
+(proposed `quiz_answers`: XP for right ones, wrong ones to the mistakes tab). The Output window says, for each
+player, how many questions came from the website.
+
+### Quiz Battle
+A fight with books on a floating round stage (click or tap to swing, knockback). Knocked off or out of health = out;
+last one (or team) standing wins; at 75 seconds the most health left (as a share of their maximum) wins.
+`Config.QuizBattle`, ranking in `src/shared/QuizBattleRules.luau` (tested).
 
 ### Sprinting and riding
 Hold Shift (L3 on a gamepad; a Sprint button on touch screens switches it on and off): 28 instead of 16.
@@ -317,6 +335,7 @@ src/shared/                 ReplicatedStorage.Shared (server + client)
   Titles.luau, VoteCatalog.luau  titles and trails; the monthly vote (tested)
   QuizBattleRules.luau      Quiz Battle edge and ranking (tested)
   QuestionPick.luau         choosing a player's questions: their own first, then general (tested)
+  MiniGameCatalog.luau      the games players choose from, their modes, questions and gear tiers
   Places.luau               the walk-in buildings and their interaction spots
 src/server/                 ServerScriptService.Server (never visible to players)
   Main.server.luau          starts everything
@@ -334,7 +353,7 @@ src/server/                 ServerScriptService.Server (never visible to players
   World/                    Hub (plaza, kiosks, pads, lighting) and Plots
 src/client/                 StarterPlayerScripts.Client: HUD, link screen, build menu, converter, mini-games, pets,
                             awards, the Quiz Battle card, sprinting and riding (Sprint.luau), confetti
-tests/run.luau              494 checks of the rules and the campus layout (run with Lune)
+tests/run.luau              533 checks of the rules and the campus layout (run with Lune)
 docs/FUTURE-IDEAS.md        later ideas: interactables in each room, base customisation (not built)
 tools/preview/              renders builder output to images outside Roblox
 ```

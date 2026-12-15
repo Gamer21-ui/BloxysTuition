@@ -4,7 +4,9 @@
 -- Token flow for one match (API v2; all on the server, clients only ask to join a queue):
 --   1. Api.minigameStart: the website takes the 5-token entries from everyone who can still win something
 --      and says, for the others, why they play for nothing.
---   2. Run the game; it returns the ranking.
+--   2. The question round (every game): one or more questions from each player's own subjects; the answers give
+--      each player a gear tier for this game (Config.QuestionRound / Config.Edges). Then run the game; it returns
+--      the ranking. Players choose the game and the mode (one queue each).
 --   3. Api.minigameFinish with the winners (the whole winning team, or the one winner; a tie for first = a draw).
 --      The website shares the pot, applies the per-game and daily caps and pays out. Never boosted.
 --      If the game crashed, or the server is shutting down mid-match: Api.minigameCancel (every entry back).
@@ -21,30 +23,36 @@ local Remotes = require(script.Parent.Remotes)
 local State = require(script.Parent.State)
 local Common = require(script.Parent.Parent.MiniGames.Common)
 
-local GAMES: { Common.Game } = {
-	require(script.Parent.Parent.MiniGames.FallingTiles) :: any,
-	require(script.Parent.Parent.MiniGames.OrbRush) :: any,
-	require(script.Parent.Parent.MiniGames.QuizBattle) :: any,
+local Catalog = require(ReplicatedStorage.Shared.MiniGameCatalog)
+local GAMES: { [string]: Common.Game } = {
+	falling_tiles = require(script.Parent.Parent.MiniGames.FallingTiles) :: any,
+	orb_rush = require(script.Parent.Parent.MiniGames.OrbRush) :: any,
+	quiz_battle = require(script.Parent.Parent.MiniGames.QuizBattle) :: any,
 }
 local QuizRound = require(script.Parent.Parent.MiniGames.QuizRound)
+local Questions = require(script.Parent.Parent.MiniGames.Questions)
 
 local MiniGameService = {}
 
-local queues: { [string]: { Player } } = {}
-local countdowns: { [string]: number } = {} -- mode -> seconds left
+local queues: { [string]: { Player } } = {} -- Catalog.key(game, mode) -> players waiting
+local countdowns: { [string]: number } = {} -- queue key -> seconds left
 local inMatch: { [Player]: string } = {}
 local arenaUsed: { [number]: boolean } = {}
 local hubSpawn: CFrame = CFrame.new(0, 4, 0)
 local openMatches: { [string]: boolean } = {} -- started on the website, not yet finished or cancelled
 
-for _, mode in Config.MiniGames.ModeOrder do
-	queues[mode] = {}
+for _, g in Catalog.List do
+	for _, mode in Config.MiniGames.ModeOrder do
+		if g.modes[mode] and GAMES[g.id] then
+			queues[Catalog.key(g.id, mode)] = {}
+		end
+	end
 end
 
 local function queueOf(player: Player): string?
-	for mode, list in queues do
+	for key, list in queues do
 		if table.find(list, player) then
-			return mode
+			return key
 		end
 	end
 	return nil
@@ -59,19 +67,34 @@ local function removeFromQueues(player: Player)
 	end
 end
 
-local function sendQueueStatus(mode: string)
-	local cfg = Config.MiniGames.Modes[mode]
-	for _, p in queues[mode] do
+-- how many are waiting in each queue (the Games menu shows it)
+local function waiting(): { [string]: number }
+	local out: { [string]: number } = {}
+	for key, list in queues do
+		if #list > 0 then
+			out[key] = #list
+		end
+	end
+	return out
+end
+
+local function sendQueueStatus(key: string)
+	local gameId, mode = Catalog.parse(key)
+	local cfg = Config.MiniGames.Modes[mode :: string]
+	local g = Catalog.ById[gameId :: string]
+	for _, p in queues[key] do
 		Remotes.fire(p, "Match", "queue", {
+			key = key,
 			mode = mode,
-			label = cfg.Label,
-			count = #queues[mode],
+			label = g.label .. " (" .. cfg.Label .. ")",
+			count = #queues[key],
 			needed = cfg.MinPlayers,
 			max = cfg.MaxPlayers,
-			countdown = countdowns[mode],
+			countdown = countdowns[key],
 		})
 		State.push(p)
 	end
+	Remotes.fireAll("Match", "waiting", waiting()) -- everyone's Games menu shows how many wait in each queue
 end
 
 local function takeArena(): number?
@@ -104,10 +127,102 @@ local function sendHome(player: Player)
 	end
 end
 
+-- ---------------------------------------------------------------- the question round
+
+-- Everyone answers the same number of questions (each from their own subjects) at the same time, where they
+-- stand. Returns each player's gear tier (MiniGameRules.tiers). Right answers stay on the server.
+local function questionRound(ctx: Common.Context, entry: Catalog.Game): { [number]: number }
+	local R = Config.QuestionRound
+	local players = ctx.players
+	for _, p in players do
+		Common.freeze(p, true)
+	end
+	ctx.status("Question round! Fastest right answer gets the best gear.")
+	local qs = Questions.forPlayers(players, entry.questions)
+	local right: { [number]: number } = {}
+	local ms: { [number]: number } = {}
+	local answers: { [Player]: { QuizRound.Answer } } = {}
+	for _, p in players do
+		right[p.UserId], ms[p.UserId], answers[p] = 0, 0, {}
+	end
+	for i = 1, entry.questions do
+		for _, p in players do
+			local q = qs[p] and qs[p][i]
+			if q and Common.present(p) then
+				QuizRound.ask(p, q)
+				ctx.sendTo(p, "quiz", { id = q.id, index = i, of = entry.questions, prompt = q.prompt, options = q.options, topic = q.topic, seconds = R.AnswerSeconds, game = entry.label })
+			end
+		end
+		local started = os.clock()
+		while os.clock() - started < R.AnswerSeconds do
+			local all = true
+			for _, p in players do
+				if qs[p] and qs[p][i] and Common.present(p) and not QuizRound.answered(p) then
+					all = false
+				end
+			end
+			if all then
+				break
+			end
+			ctx.status(string.format("Question %d of %d: %ds", i, entry.questions, math.ceil(R.AnswerSeconds - (os.clock() - started))))
+			task.wait(0.2)
+		end
+		for _, p in players do
+			local a = QuizRound.close(p)
+			if a then
+				table.insert(answers[p], a)
+				local ok = a.choice == a.question.correct
+				if ok then
+					right[p.UserId] += 1
+				end
+				ms[p.UserId] += if a.choice ~= nil and a.ms then a.ms else R.AnswerSeconds * 1000
+				ctx.sendTo(p, "quizResult", { id = a.question.id, right = ok, correct = a.question.correct, explanation = a.question.explanation, total = right[p.UserId] })
+			else
+				ms[p.UserId] += R.AnswerSeconds * 1000
+			end
+		end
+		task.wait(R.ShowAnswerSeconds)
+	end
+
+	-- the answers go to the website in the background (XP for right ones, the mistakes tab); general ones don't
+	if Api.canUse("quiz_answers") then
+		for _, p in players do
+			local list = {}
+			for _, a in answers[p] do
+				if a.question.fromSite then
+					table.insert(list, { question_id = a.question.id, choice = a.choice, ms = a.ms })
+				end
+			end
+			if #list > 0 then
+				task.spawn(Api.quizAnswers, p.UserId, ctx.matchId, list)
+			end
+		end
+	end
+
+	local results: { Rules.RoundResult } = {}
+	for _, p in players do
+		table.insert(results, { id = p.UserId, right = right[p.UserId], ms = ms[p.UserId] })
+	end
+	local tiers = Rules.tiers(results, entry.questions)
+	for _, p in players do
+		local tier = tiers[p.UserId] or 1
+		ctx.sendTo(p, "edge", {
+			tier = tier,
+			right = right[p.UserId],
+			of = entry.questions,
+			gear = (Config.Edges[entry.edges][tier] :: { [string]: any }).Name,
+			text = entry.edgeText[tier],
+			headline = if tier == 3 then "FASTEST RIGHT ANSWER!" elseif tier == 2 then "RIGHT ANSWER" else "NORMAL GEAR",
+		})
+	end
+	return tiers
+end
+
 -- ---------------------------------------------------------------- one match
 
-local function runMatch(mode: string, players: { Player })
+local function runMatch(gameId: string, mode: string, players: { Player })
 	local cfg = Config.MiniGames.Modes[mode]
+	local entry = Catalog.ById[gameId]
 	local matchId = string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 16))
 	local slot: number? = takeArena()
 	while not slot do
@@ -170,22 +285,15 @@ local function runMatch(mode: string, players: { Player })
 		end
 	end
 
-	-- pick a game that supports this mode
-	local options: { Common.Game } = {}
-	for _, g in GAMES do
-		if g.modes[mode] then
-			table.insert(options, g)
-		end
-	end
-	local chosen: Common.Game = options[math.random(1, #options)]
+	local chosen: Common.Game = GAMES[gameId]
 
 	for _, p in players do
 		Remotes.fire(p, "Match", "start", {
 			matchId = matchId,
 			mode = mode,
 			modeLabel = cfg.Label,
-			game = chosen.label,
-			blurb = chosen.blurb,
+			game = entry.label,
+			blurb = entry.blurb,
 			paid = paid[p.UserId] == true,
 			reason = reasons[p.UserId],
 			entry = Config.MiniGames.EntryTokens,
@@ -203,6 +311,7 @@ local function runMatch(mode: string, players: { Player })
 		players = players,
 		teams = teams,
 		handicap = Rules.handicap(teams),
+		tiers = {},
 		status = function(text)
 			for _, p in players do
 				if Common.present(p) then
@@ -234,6 +343,12 @@ local function runMatch(mode: string, players: { Player })
 			end
 		end,
 	}
+	local okRound, tiers = pcall(questionRound, ctx, entry)
+	if okRound then
+		ctx.tiers = tiers
+	else
+		warn("[MiniGames] question round failed: " .. tostring(tiers))
+	end
 	local okRun, result = pcall(chosen.run, ctx)
 	local ranking: { { number } } = if okRun then result :: any else {}
 	if not okRun then
@@ -302,7 +417,7 @@ local function runMatch(mode: string, players: { Player })
 		end
 		if Common.present(p) then
 			Remotes.fire(p, "Match", "end", {
-				game = chosen.label,
+				game = entry.label,
 				place = placeOf[id],
 				players = #players,
 				paid = paid[id] == true,
@@ -328,72 +443,81 @@ end
 
 -- ---------------------------------------------------------------- queues
 
-local function startCountdown(mode: string)
-	if countdowns[mode] then
+local function startCountdown(key: string)
+	if countdowns[key] then
 		return
 	end
-	local cfg = Config.MiniGames.Modes[mode]
-	countdowns[mode] = Config.MiniGames.QueueCountdown
+	local gameId, mode = Catalog.parse(key)
+	local cfg = Config.MiniGames.Modes[mode :: string]
+	countdowns[key] = Config.MiniGames.QueueCountdown
 	task.spawn(function()
-		while countdowns[mode] and countdowns[mode] > 0 do
-			if #queues[mode] < cfg.MinPlayers then
-				countdowns[mode] = nil
-				sendQueueStatus(mode)
+		while countdowns[key] and countdowns[key] > 0 do
+			if #queues[key] < cfg.MinPlayers then
+				countdowns[key] = nil
+				sendQueueStatus(key)
 				return
 			end
-			if #queues[mode] >= cfg.MaxPlayers then
+			if #queues[key] >= cfg.MaxPlayers then
 				break
 			end
-			sendQueueStatus(mode)
+			sendQueueStatus(key)
 			task.wait(1)
-			if countdowns[mode] then
-				countdowns[mode] -= 1
+			if countdowns[key] then
+				countdowns[key] -= 1
 			end
 		end
-		countdowns[mode] = nil
-		if #queues[mode] < cfg.MinPlayers then
-			sendQueueStatus(mode)
+		countdowns[key] = nil
+		if #queues[key] < cfg.MinPlayers then
+			sendQueueStatus(key)
 			return
 		end
-		local count = math.min(#queues[mode], cfg.MaxPlayers)
+		local count = math.min(#queues[key], cfg.MaxPlayers)
 		local players: { Player } = {}
 		for _ = 1, count do
-			table.insert(players, table.remove(queues[mode], 1) :: Player)
+			table.insert(players, table.remove(queues[key], 1) :: Player)
 		end
-		task.spawn(runMatch, mode, players)
-		sendQueueStatus(mode)
-		if #queues[mode] >= cfg.MinPlayers then
-			startCountdown(mode)
+		task.spawn(runMatch, gameId :: string, mode :: string, players)
+		sendQueueStatus(key)
+		if #queues[key] >= cfg.MinPlayers then
+			startCountdown(key)
 		end
 	end)
 end
 
-function MiniGameService.join(player: Player, mode: any): (boolean, string)
-	if type(mode) ~= "string" or not Config.MiniGames.Modes[mode] then
-		return false, "Unknown mode."
+function MiniGameService.join(player: Player, gameId: any, mode: any): (boolean, string)
+	if not Catalog.valid(gameId, mode) then
+		return false, "Pick a game and a mode."
+	end
+	local key = Catalog.key(gameId, mode)
+	if not queues[key] then
+		return false, "That game isn't open yet."
 	end
 	if inMatch[player] then
 		return false, "You're already in a match."
 	end
-	if queueOf(player) == mode then
+	if queueOf(player) == key then
 		return true, "You're already in this queue."
 	end
+	local old = queueOf(player)
 	removeFromQueues(player)
-	table.insert(queues[mode], player)
-	sendQueueStatus(mode)
-	local cfg = Config.MiniGames.Modes[mode]
-	if #queues[mode] >= cfg.MinPlayers then
-		startCountdown(mode)
+	if old then
+		sendQueueStatus(old)
 	end
-	return true, "Joined the " .. cfg.Label .. " queue."
+	table.insert(queues[key], player)
+	sendQueueStatus(key)
+	local cfg = Config.MiniGames.Modes[mode]
+	if #queues[key] >= cfg.MinPlayers then
+		startCountdown(key)
+	end
+	return true, string.format("Joined the %s %s queue.", Catalog.ById[gameId].label, cfg.Label)
 end
 
 function MiniGameService.leave(player: Player)
-	local mode = queueOf(player)
+	local key = queueOf(player)
 	removeFromQueues(player)
 	Remotes.fire(player, "Match", "left", {})
-	if mode then
-		sendQueueStatus(mode)
+	if key then
+		sendQueueStatus(key)
 	end
 	State.push(player)
 end
@@ -405,6 +529,7 @@ function MiniGameService.start(spawnCFrame: CFrame)
 		local b = Profiles.get(player).balance
 		return {
 			queue = queueOf(player),
+			waiting = waiting(),
 			inMatch = inMatch[player] ~= nil,
 			entry = Config.MiniGames.EntryTokens,
 			dailyCap = Config.MiniGames.DailyTokenCap,
@@ -412,12 +537,12 @@ function MiniGameService.start(spawnCFrame: CFrame)
 		}
 	end)
 
-	Remotes.handle("QueueJoin", 20, function(player, mode: any)
-		local ok, message = MiniGameService.join(player, mode)
+	Remotes.handle("QueueJoin", 20, function(player, gameId: any, mode: any)
+		local ok, message = MiniGameService.join(player, gameId, mode)
 		State.push(player)
 		return { ok = ok, message = message }
 	end)
-	-- Quiz Battle answers (checked on the server when the question closes)
+	-- question round answers (checked on the server when the question closes)
 	Remotes.handle("QuizAnswer", 30, function(player, questionId: any, choice: any)
 		return QuizRound.answer(player, questionId, choice)
 	end)
@@ -435,10 +560,10 @@ function MiniGameService.start(spawnCFrame: CFrame)
 	end)
 
 	Players.PlayerRemoving:Connect(function(player)
-		local mode = queueOf(player)
+		local key = queueOf(player)
 		removeFromQueues(player)
-		if mode then
-			sendQueueStatus(mode)
+		if key then
+			sendQueueStatus(key)
 		end
 	end)
 end

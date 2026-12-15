@@ -371,7 +371,7 @@ function Hub.build(): Built
 		local sign = Kit.block(folder, Vector3.new(7, 2.8, 0.4), cf * CFrame.new(0, 7.5, 5), C.Navy)
 		Kit.block(folder, Vector3.new(0.5, 6, 0.5), cf * CFrame.new(0, 3, 5), C.Navy)
 		local label = Kit.label(sign, Config.MiniGames.Modes[mode].Label, Enum.NormalId.Front, C.Gold)
-		local p = prompt(pad, "Join queue", Config.MiniGames.Modes[mode].Label)
+		local p = prompt(pad, "Pick a game", Config.MiniGames.Modes[mode].Label)
 		p.HoldDuration = 0
 		pads[mode] = { pad = pad, prompt = p, label = label }
 	end

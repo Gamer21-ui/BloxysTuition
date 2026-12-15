@@ -8,7 +8,7 @@ Net.Functions = {
 	"Link", -- (code) -> { ok, message }
 	"Build", -- (upgradeId) -> { ok, message }
 	"Convert", -- (tokens) -> { ok, message }
-	"QueueJoin", -- (mode) -> { ok, message }
+	"QueueJoin", -- (gameId, mode) -> { ok, message } (MiniGameCatalog)
 	"QueueLeave", -- () -> { ok }
 	"GoToPlot", -- () -> { ok }
 	"Refresh", -- () -> { ok, message }

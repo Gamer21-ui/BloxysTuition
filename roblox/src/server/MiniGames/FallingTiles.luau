@@ -1,6 +1,8 @@
 --!strict
 -- Falling Tiles: everyone stands on a grid of tiles; tiles flash and drop, faster and faster.
 -- Last one standing wins (team mode: last team with someone standing). Works for 1v1, team and ffa.
+-- Gear from the question round (Config.Edges.falling_tiles): faster feet and higher jumps; the top tier also has a
+-- safety net that catches one fall (back onto a tile that isn't falling).
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Common = require(script.Parent.Common)
@@ -13,14 +15,14 @@ local MAX_SECONDS = 150
 
 local Game: Common.Game = {
 	name = "FallingTiles",
-	label = "Falling Tiles",
-	blurb = "Tiles drop away. Keep moving. Last one standing wins.",
-	modes = { ["1v1"] = true, team = true, ffa = true },
 	run = function(ctx: Common.Context): { { number } }
 		local arena, tiles = TileFloor(ctx.origin, COLS, ROWS, TILE)
 		arena.Parent = workspace
 		local alive: { [Player]: boolean } = {}
 		local lives = Rules.extraLives(ctx.teams) -- uneven teams: the smaller side gets extra lives
+		for _, p in ctx.players do -- the question round's top tier: a safety net (Config.Edges.falling_tiles)
+			lives[p.UserId] = (lives[p.UserId] or 0) + (Common.edge(ctx, "falling_tiles", p).Lives or 0)
+		end
 		local outOrder: { { number } } = {} -- groups, first out first
 
 		-- spawn everyone on the middle ring of tiles
@@ -30,9 +32,9 @@ local Game: Common.Game = {
 			Common.freeze(p, true)
 			Common.outline(p, ctx.teams and ctx.teams[p.UserId] or nil)
 			alive[p] = true
-			local extra = lives[p.UserId] or 0
-			if extra > 0 then
-				ctx.toast(p, string.format("Your team has fewer players, so you get %d extra life%s.", extra, if extra == 1 then "" else "s"))
+			local short = (Rules.extraLives(ctx.teams))[p.UserId] or 0
+			if short > 0 then
+				ctx.toast(p, string.format("Your team has fewer players, so you get %d extra life%s.", short, if short == 1 then "" else "s"))
 			end
 		end
 		for n = 3, 1, -1 do
@@ -42,6 +44,8 @@ local Game: Common.Game = {
 		ctx.status("Go! Keep moving!")
 		for _, p in ctx.players do
 			Common.freeze(p, false)
+			local e = Common.edge(ctx, "falling_tiles", p)
+			Common.applyMove(p, e.Speed, e.Jump)
 		end
 
 		local function sidesLeft(): number

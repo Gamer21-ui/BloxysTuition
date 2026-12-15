@@ -1,5 +1,5 @@
 --!strict
--- Quiz Battle's question card: shows each question during the question round, sends the pick to the server
+-- The question card: shows each question of the question round before every mini-game, sends the pick to the server
 -- (which checks it), then shows right or wrong, and the edge earned before the fight. Only looks.
 local TweenService = game:GetService("TweenService")
 
@@ -13,6 +13,7 @@ local header: TextLabel
 local prompt: TextLabel
 local feedback: TextLabel
 local timerFill: Frame
+local stroke: UIStroke
 local buttons: { TextButton } = {}
 local current: { [string]: any }? = nil
 local picked: number? = nil
@@ -40,6 +41,7 @@ local function setButtons(options: { string })
 end
 
 function QuizPanel.mount(gui: ScreenGui, toast: (string, string?) -> ())
+	stroke = UI.stroke(UI.C.Gold, 2)
 	card = UI.new("Frame", {
 		Parent = gui,
 		Name = "QuizCard",
@@ -50,7 +52,7 @@ function QuizPanel.mount(gui: ScreenGui, toast: (string, string?) -> ())
 		BackgroundTransparency = 0.05,
 		Visible = false,
 		ZIndex = 5,
-	}, { UI.corner(14), UI.stroke(UI.C.Gold, 2), UI.pad(14) })
+	}, { UI.corner(14), stroke, UI.pad(14) })
 	header = UI.text({ Parent = card, Text = "", Font = UI.F.Bold, TextSize = 14, TextColor3 = UI.C.Gold, Size = UDim2.new(1, 0, 0, 18) })
 	prompt = UI.text({ Parent = card, Text = "", Font = UI.F.Title, TextSize = 20, TextColor3 = UI.C.White, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 70), TextYAlignment = Enum.TextYAlignment.Top })
 	local grid = UI.new("Frame", { Parent = card, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 98), Size = UDim2.new(1, 0, 0, 112) }, {
@@ -83,9 +85,10 @@ function QuizPanel.mount(gui: ScreenGui, toast: (string, string?) -> ())
 			hideToken += 1
 			current = data
 			picked = nil
-			header.Text = string.format("QUESTION %d OF %d%s", data.index, data.of, if data.topic then "  -  " .. tostring(data.topic) else "")
+			header.Text = string.format("%sQUESTION %d OF %d%s", if data.game then string.upper(tostring(data.game)) .. ":  " else "", data.index, data.of, if data.topic then "  -  " .. tostring(data.topic) else "")
+			stroke.Color = UI.C.Gold
 			prompt.Text = tostring(data.prompt)
-			feedback.Text = "Every right answer = more health and harder hits in the battle."
+			feedback.Text = "Fastest right answer gets the best gear!"
 			setButtons(data.options or {})
 			card.Visible = true
 			timerFill.Size = UDim2.fromScale(1, 1)
@@ -105,16 +108,18 @@ function QuizPanel.mount(gui: ScreenGui, toast: (string, string?) -> ())
 			feedback.Text = verdict .. (if data.explanation then "  " .. tostring(data.explanation) else "")
 			current = nil
 		elseif kind == "edge" then
+			-- the gear the question round gave: [3] overpowered, [2] better, [1] normal
 			hideToken += 1
 			current = nil
-			header.Text = "YOUR EDGE"
-			prompt.Text = string.format("%d of %d right", data.right, data.of)
+			header.Text = tostring(data.headline or "YOUR GEAR")
+			prompt.Text = string.format("[%d] %s", data.tier or 1, tostring(data.gear or ""))
 			for _, b in buttons do
 				b.Visible = false
 			end
-			feedback.Text = string.format("Health %d   -   Hits %.2fx. Swing your book: click, or tap.", data.health, data.damage)
+			feedback.Text = string.format("%d of %d right.  %s", data.right or 0, data.of or 1, tostring(data.text or ""))
+			stroke.Color = if data.tier == 3 then UI.C.Gold elseif data.tier == 2 then UI.C.Sky else UI.C.Deep
 			card.Visible = true
-			hideSoon(3.5)
+			hideSoon(4)
 		elseif kind == "end" or kind == "out" or kind == "left" then
 			current = nil
 			card.Visible = false

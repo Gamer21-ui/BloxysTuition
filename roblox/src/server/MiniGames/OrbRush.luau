@@ -1,6 +1,8 @@
 --!strict
 -- Orb Rush: grab glowing orbs in a walled arena for 60 seconds. Gold orbs are worth 3.
 -- Most points wins (team mode: team total). Works for 1v1, team and ffa.
+-- Gear from the question round (Config.Edges.orb_rush): an orb magnet that pulls in nearby orbs; the top tier's
+-- reaches further, its orbs count 1.5x and it runs a little faster.
 local ServerScriptService = game:GetService("ServerScriptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -15,9 +17,6 @@ local MAX_ORBS = 18
 
 local Game: Common.Game = {
 	name = "OrbRush",
-	label = "Orb Rush",
-	blurb = "Grab as many orbs as you can in 60 seconds. Gold ones are worth 3.",
-	modes = { ["1v1"] = true, team = true, ffa = true },
 	run = function(ctx: Common.Context): { { number } }
 		local arena = OrbField(ctx.origin, SIZE)
 		arena.Parent = workspace
@@ -56,9 +55,11 @@ local Game: Common.Game = {
 				task.wait(0.2)
 				Common.teleport(p, spawnAt[p])
 				Common.outline(p, ctx.teams and ctx.teams[p.UserId] or nil)
+				Common.applyMove(p, Common.edge(ctx, "orb_rush", p).Speed, nil)
 			end))
 		end
 
+		local take: (BasePart, Player) -> ()
 		local teams = ctx.teams
 		local function sendScores()
 			local list = {}
@@ -66,6 +67,18 @@ local Game: Common.Game = {
 				table.insert(list, { name = p.DisplayName, score = math.floor(score[p.UserId] * 10 + 0.5) / 10, team = (teams or {} :: { [number]: number })[p.UserId] })
 			end
 			ctx.send("score", list)
+		end
+
+		-- an orb is worth its points x the player's gear (Config.Edges.orb_rush) x the uneven-teams handicap
+		take = function(orb: BasePart, p: Player)
+			if orb:GetAttribute("Taken") or not Common.alive(p) then
+				return
+			end
+			orb:SetAttribute("Taken", true)
+			local e = Common.edge(ctx, "orb_rush", p)
+			score[p.UserId] += (orb:GetAttribute("Points") :: number) * (e.Points or 1) * (ctx.handicap[p.UserId] or 1)
+			orb:Destroy()
+			sendScores()
 		end
 
 		local rng = Random.new()
@@ -76,18 +89,11 @@ local Game: Common.Game = {
 			local orb = Kit.glow(Kit.ball(orbs, if gold then 2.6 else 2, Kit.at(ctx.origin, x, 2.5, z), if gold then Theme.Color.Gold else Theme.Color.Glow), if gold then Theme.Color.Gold else Theme.Color.Glow, 8)
 			orb.CanCollide = false
 			orb:SetAttribute("Points", if gold then 3 else 1)
-			local taken = false
 			orb.Touched:Connect(function(hit)
-				if taken then
-					return
-				end
 				local model = hit:FindFirstAncestorOfClass("Model")
 				local p = model and byCharacter[model]
-				if p and Common.alive(p) then
-					taken = true
-					score[p.UserId] += (orb:GetAttribute("Points") :: number) * (ctx.handicap[p.UserId] or 1)
-					orb:Destroy()
-					sendScores()
+				if p then
+					take(orb, p)
 				end
 			end)
 		end
@@ -98,9 +104,33 @@ local Game: Common.Game = {
 		end
 		for _, p in ctx.players do
 			Common.freeze(p, false)
+			Common.applyMove(p, Common.edge(ctx, "orb_rush", p).Speed, nil)
 		end
 		sendScores()
 		local started = os.clock()
+		-- orb magnets: orbs in range glide to the player and count when they arrive
+		local running = true
+		task.spawn(function()
+			while running do
+				for _, p in ctx.players do
+					local reach = Common.edge(ctx, "orb_rush", p).Magnet or 0
+					local root = Common.root(p)
+					if reach > 0 and root and Common.alive(p) then
+						for _, o in orbs:GetChildren() do
+							if o:IsA("BasePart") and not o:GetAttribute("Taken") then
+								local d = (o.Position - root.Position).Magnitude
+								if d < 3 then
+									take(o, p)
+								elseif d <= reach then
+									o.Position = o.Position:Lerp(root.Position, 0.35)
+								end
+							end
+						end
+					end
+				end
+				task.wait(0.1)
+			end
+		end)
 		while os.clock() - started < SECONDS do
 			local left = math.ceil(SECONDS - (os.clock() - started))
 			ctx.status(string.format("Grab the orbs! %ds", left))
@@ -109,6 +139,7 @@ local Game: Common.Game = {
 			end
 			task.wait(0.5)
 		end
+		running = false
 		for _, c in conns do
 			c:Disconnect()
 		end

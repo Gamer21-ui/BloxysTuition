@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local Config = require(ReplicatedStorage.Shared.Config)
 local SeatService = require(script.Parent.Parent.Services.SeatService)
 
 local Common = {}
@@ -21,17 +22,36 @@ export type Context = {
 	sendTo: (player: Player, kind: string, data: any) -> (), -- raw match event to one player
 	out: (player: Player) -> (), -- tell a player they're out and send them back to the hub
 	toast: (player: Player, text: string) -> (), -- a short message on one player's screen
+	tiers: { [number]: number }, -- userId -> gear tier from the question round: 1 normal, 2 better, 3 overpowered
 }
 
--- A game module returns { name, label, modes = { [mode] = true }, run = function(ctx) -> ranking }
--- ranking: groups of user ids from best to worst (ties in one group).
+-- A game module returns { name, run = function(ctx) -> ranking }; its label, modes and gear tiers are in
+-- Shared/MiniGameCatalog. ranking: groups of user ids from best to worst (ties in one group).
 export type Game = {
 	name: string,
-	label: string,
-	blurb: string,
-	modes: { [string]: boolean },
 	run: (Context) -> { { number } },
 }
+
+-- the gear a player earned in the question round, from Config.Edges[kind] (tier 1 if they have none)
+function Common.edge(ctx: Context, kind: string, player: Player): { [string]: any }
+	local list = Config.Edges[kind]
+	return list[ctx.tiers[player.UserId] or 1] or list[1]
+end
+
+-- movement gear (speed, jump) for this game; again after a respawn
+function Common.applyMove(player: Player, speed: number?, jump: number?)
+	local h = Common.humanoid(player)
+	if not h then
+		return
+	end
+	h.UseJumpPower = false
+	if speed then
+		h.WalkSpeed = speed
+	end
+	if jump then
+		h.JumpHeight = jump
+	end
+end
 
 function Common.root(player: Player): BasePart?
 	local c = player.Character

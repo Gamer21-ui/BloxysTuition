@@ -72,18 +72,46 @@ Config.MiniGames = {
 -- fight on a round stage. Every right answer gives an edge in the fight. Same entry, payouts and caps as the other
 -- mini-games (Config.MiniGames); right answers are also sent to the website for its XP and the mistakes tab.
 Config.QuizBattle = {
-	Questions = 3, -- questions each player answers before the fight
-	AnswerSeconds = 12, -- time for each question
 	FightSeconds = 75, -- the fight ends after this; most health left (as a share of their maximum) wins
-	BaseHealth = 100,
-	HealthPerRight = 25, -- +25 health for each right answer (3 right: 175)
-	BaseDamage = 14, -- damage of one hit with the book
-	DamagePerRight = 0.15, -- +15% damage for each right answer (3 right: 1.45x)
-	HitRange = 8, -- studs
+	BaseDamage = 14, -- damage of one hit with the normal book (the gear tiers multiply it: Config.Edges)
 	HitCooldown = 0.55, -- seconds between swings
 	Knockback = 45,
 	ArenaSize = 70, -- the stage's diameter in studs
 }
+
+-- The question round before every mini-game. Each player gets questions from their own O/AS/A Level subjects
+-- (general ones if the website has none) and the answers decide their gear tier for the game:
+--   tier 3, overpowered: the fastest player with the right answer (only one per match)
+--   tier 2, a bit better: right, but not the fastest
+--   tier 1, normal gear: wrong, or no answer in time
+-- With more than one question (Quiz Battle asks 3), "right" means more than half right, and "fastest" is the
+-- most right, then the least time. Tiers are only an edge inside the game: never tokens, coins or XP.
+Config.QuestionRound = {
+	AnswerSeconds = 12, -- time for each question
+	ShowAnswerSeconds = 2, -- the right answer stays on screen this long
+}
+
+-- What each tier gives, per game (Fun: change freely; tier 1 should stay "normal").
+Config.Edges = {
+	-- fights (Quiz Battle, Duel Arena): the book you swing
+	fight = {
+		{ Name = "Notebook", Health = 100, Damage = 1, Knockback = 1, Reach = 8 },
+		{ Name = "Textbook", Health = 125, Damage = 1.3, Knockback = 1.15, Reach = 9 },
+		{ Name = "Golden Encyclopedia", Health = 175, Damage = 2, Knockback = 1.6, Reach = 11 },
+	},
+	-- Falling Tiles: quicker feet, higher jumps, and the top tier gets a safety net (one fall caught)
+	falling_tiles = {
+		{ Name = "Trainers", Speed = 16, Jump = 7.2, Lives = 0 },
+		{ Name = "Spring Shoes", Speed = 19, Jump = 9.5, Lives = 0 },
+		{ Name = "Rocket Boots + Safety Net", Speed = 21, Jump = 12, Lives = 1 },
+	},
+	-- Orb Rush: an orb magnet (pulls in orbs within this many studs) and points per orb
+	orb_rush = {
+		{ Name = "Bare hands", Speed = 16, Magnet = 0, Points = 1 },
+		{ Name = "Orb Magnet", Speed = 16, Magnet = 7, Points = 1 },
+		{ Name = "Mega Magnet", Speed = 19, Magnet = 15, Points = 1.5 },
+	},
+} :: { [string]: { { [string]: any } } }
 
 -- Sprinting (hold Shift, or the Sprint button on touch screens). Off during mini-games, so matches stay fair.
 Config.Sprint = {

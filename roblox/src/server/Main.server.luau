@@ -44,10 +44,9 @@ end)
 hub.buildPrompt.Triggered:Connect(function(player)
 	Remotes.fire(player, "Open", "Build")
 end)
-for mode, pad in hub.queuePads do
+-- the pads open the Games menu: players choose the game there (each pad's mode is on its sign)
+for _, pad in hub.queuePads do
 	pad.prompt.Triggered:Connect(function(player)
-		local ok, message = MiniGameService.join(player, mode)
-		Remotes.toast(player, message, if ok then "info" else "warn")
 		Remotes.fire(player, "Open", "Games")
 	end)
 end

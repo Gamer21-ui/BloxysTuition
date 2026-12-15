@@ -19,6 +19,7 @@ local VoteCatalog = load("VoteCatalog")
 local Boards = load("Boards")
 local QuizRules = load("QuizBattleRules")
 local QuestionPick = load("QuestionPick")
+local GameCatalog = load("MiniGameCatalog")
 local fs = require("@lune/fs")
 
 local passed, failed = 0, 0
@@ -384,11 +385,6 @@ do
 	eq(VoteCatalog.winner("2026-12", {}), nil, "no votes, no winner")
 	eq(VoteCatalog.winner("2026-12", { notOnBallot = 9 }), nil, "votes for other items don't count")
 	-- Quiz Battle
-	local e0, e3 = QuizRules.edge(0), QuizRules.edge(3)
-	eq(e0.health, Config.QuizBattle.BaseHealth, "no right answers: base health")
-	eq(e0.damage, 1, "no right answers: normal hits")
-	check(e3.health > e0.health and e3.damage > e0.damage, "right answers give an edge")
-	eq(QuizRules.edge(99).right, Config.QuizBattle.Questions, "edge capped at the number of questions")
 	local r = QuizRules.rank({ { id = 1, outAt = 10, healthShare = 0 }, { id = 2, healthShare = 0.4 }, { id = 3, outAt = 20, healthShare = 0 } }, false)
 	eq(r[1][1], 2, "standing beats knocked out")
 	eq(r[2][1], 3, "out later beats out sooner")
@@ -503,6 +499,62 @@ do
 	for _, q in fallback do
 		check(QuestionPick.usable({ id = q.id, prompt = q.prompt, options = q.options, correct = q.correct }), "general question usable: " .. q.id)
 	end
+end
+
+
+-- ---------------------------------------------------------------- round B: question round, gear tiers, choosing
+do
+	-- one question: fastest right = 3, other right = 2, wrong = 1
+	local t1 = Mini.tiers({ { id = 1, right = 1, ms = 4000 }, { id = 2, right = 1, ms = 2500 }, { id = 3, right = 0, ms = 900 } }, 1)
+	eq(t1[2], 3, "fastest right answer: overpowered gear")
+	eq(t1[1], 2, "right but slower: better gear")
+	eq(t1[3], 1, "wrong (even if fast): normal gear")
+	local none = Mini.tiers({ { id = 1, right = 0, ms = 12000 }, { id = 2, right = 0, ms = 3000 } }, 1)
+	eq(none[1], 1, "nobody right: all normal (1)")
+	eq(none[2], 1, "nobody right: all normal (2)")
+	-- three questions: more than half right counts; the most right beats the fastest
+	local t3 = Mini.tiers({ { id = 1, right = 3, ms = 20000 }, { id = 2, right = 2, ms = 9000 }, { id = 3, right = 1, ms = 3000 } }, 3)
+	eq(t3[1], 3, "3 questions: most right gets the top gear")
+	eq(t3[2], 2, "3 questions: 2 right is better gear")
+	eq(t3[3], 1, "3 questions: 1 right is normal gear")
+	local threes = 0
+	for _, tier in Mini.tiers({ { id = 1, right = 1, ms = 1000 }, { id = 2, right = 1, ms = 1000 } }, 1) do
+		if tier == 3 then
+			threes += 1
+		end
+	end
+	eq(threes, 1, "only one player gets the top gear, even on a tie")
+	-- every game has three tiers, tier 1 is the plain one, tiers get better
+	for _, g in GameCatalog.List do
+		local edges = Config.Edges[g.edges]
+		check(edges ~= nil and #edges == 3, g.id .. ": three gear tiers")
+		eq(#g.edgeText, 3, g.id .. ": three tier texts")
+		check(g.questions >= 1, g.id .. ": asks at least one question")
+		eq(GameCatalog.key(g.id, "1v1"), g.id .. "/1v1", g.id .. ": queue key")
+		local gid, mode = GameCatalog.parse(GameCatalog.key(g.id, "team"))
+		eq(gid, g.id, g.id .. ": key parses back")
+		eq(mode, "team", g.id .. ": mode parses back")
+	end
+	local f = Config.Edges.fight
+	check(f[1].Damage == 1 and f[2].Damage > 1 and f[3].Damage > f[2].Damage, "fight gear: hits grow by tier")
+	check(f[3].Health > f[2].Health and f[2].Health > f[1].Health, "fight gear: health grows by tier")
+	local ft = Config.Edges.falling_tiles
+	check(ft[1].Speed == 16 and ft[1].Lives == 0, "Falling Tiles tier 1 is normal")
+	check(ft[3].Lives >= 1 and ft[3].Speed > ft[2].Speed, "Falling Tiles tier 3 is the strongest")
+	local orb = Config.Edges.orb_rush
+	check(orb[1].Magnet == 0 and orb[1].Points == 1, "Orb Rush tier 1 is normal")
+	check(orb[3].Magnet > orb[2].Magnet and orb[2].Magnet > 0, "Orb Rush magnets grow by tier")
+	for _, list in Config.Edges do
+		for _, e in list do
+			if e.Speed then
+				check(e.Speed ~= Config.Sprint.SprintSpeed and e.Speed ~= Config.Ride.Speed and e.Speed ~= Config.Ride.SprintSpeed, "gear speeds aren't sprint/ride speeds (the movement script leaves them alone)")
+			end
+		end
+	end
+	check(GameCatalog.valid("orb_rush", "ffa"), "valid game and mode")
+	check(not GameCatalog.valid("orb_rush", "2v2"), "unknown mode refused")
+	check(not GameCatalog.valid("nope", "1v1"), "unknown game refused")
+	check(not GameCatalog.valid(5, {}), "junk refused")
 end
 
 print(string.format("%s %d passed, %d failed", if failed == 0 then "[OK]" else "[!]", passed, failed))

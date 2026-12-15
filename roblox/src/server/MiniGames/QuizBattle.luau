@@ -1,10 +1,9 @@
 --!strict
--- Quiz Battle: first a short question round, each player answering questions from their OWN O/AS/A Level
--- subjects (from the website; general questions if it has none for them), then a fight on a round stage.
--- Every right answer gives an edge in the fight: more health and harder hits (Config.QuizBattle).
+-- Quiz Battle: a fight with books on a floating round stage. The question round before it (MiniGameService: 3
+-- questions from each player's own O/AS/A Level subjects) decides the book: a Notebook (normal), a Textbook (a bit
+-- better) or, for the fastest with the most right, the Golden Encyclopedia (overpowered). Numbers: Config.Edges.fight.
 -- Knocked off the stage or out of health = out. Last one (or team) standing wins; when time runs out, the most
 -- health left (as a share of their maximum) wins. Same entry, payouts and caps as the other mini-games.
--- The answers go to the website afterwards (proposed "quiz_answers": XP for right answers, the mistakes tab).
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -13,52 +12,58 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Rules = require(ReplicatedStorage.Shared.QuizBattleRules)
 local Common = require(script.Parent.Common)
-local QuizRound = require(script.Parent.QuizRound)
-local Questions = require(script.Parent.Questions)
 local QuizStage = require(ServerScriptService.Server.Builders.Arena.QuizStage)
-local Api = require(ServerScriptService.Server.Services.Api)
 
 local Q = Config.QuizBattle
 
 -- ---------------------------------------------------------------- the book weapon
 
-local function makeBook(color: Color3): Tool
+-- tier 1 a Notebook in the team colour, 2 a bigger Textbook, 3 the glowing Golden Encyclopedia
+local function makeBook(color: Color3, tier: number, name: string): Tool
+	local grow = if tier == 3 then 1.5 elseif tier == 2 then 1.2 else 1
 	local tool = Instance.new("Tool")
 	tool.Name = "Quiz Book"
-	tool.ToolTip = "Click to swing"
+	tool.ToolTip = name .. ": click to swing"
 	tool.CanBeDropped = false
 	tool.RequiresHandle = true
 	tool.GripPos = Vector3.new(0, -0.6, 0)
 	local h = Instance.new("Part")
 	h.Name = "Handle"
-	h.Size = Vector3.new(0.5, 1.8, 1.4)
-	h.Color = color
-	h.Material = Enum.Material.SmoothPlastic
+	h.Size = Vector3.new(0.5, 1.8, 1.4) * grow
+	h.Color = if tier == 3 then Theme.Color.Gold elseif tier == 2 then color:Lerp(Color3.new(0, 0, 0), 0.35) else color
+	h.Material = if tier == 3 then Enum.Material.Neon else Enum.Material.SmoothPlastic
 	h.CanCollide = false
 	h.Massless = true
 	h.Parent = tool
 	local pages = Instance.new("Part")
 	pages.Name = "Pages"
-	pages.Size = Vector3.new(0.4, 1.6, 1.25)
+	pages.Size = Vector3.new(0.4, 1.6, 1.25) * grow
 	pages.Color = Theme.Color.White
 	pages.CanCollide = false
 	pages.Massless = true
-	pages.CFrame = h.CFrame * CFrame.new(0.06, 0, 0.1)
+	pages.CFrame = h.CFrame * CFrame.new(0.06 * grow, 0, 0.1 * grow)
 	pages.Parent = tool
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0 = h
 	weld.Part1 = pages
 	weld.Parent = h
+	if tier == 3 then
+		local light = Instance.new("PointLight")
+		light.Color = Theme.Color.Gold
+		light.Range = 10
+		light.Brightness = 2
+		light.Parent = h
+	end
 	return tool
 end
 
-local function knock(target: BasePart, dir: Vector3)
+local function knock(target: BasePart, dir: Vector3, power: number)
 	local att = Instance.new("Attachment")
 	att.Parent = target
 	local lv = Instance.new("LinearVelocity")
 	lv.Attachment0 = att
 	lv.MaxForce = 1e6
-	lv.VectorVelocity = dir * Q.Knockback + Vector3.new(0, 18, 0)
+	lv.VectorVelocity = dir * Q.Knockback * power + Vector3.new(0, 18, 0)
 	lv.Parent = target
 	Debris:AddItem(lv, 0.15)
 	Debris:AddItem(att, 0.15)
@@ -68,9 +73,6 @@ end
 
 local Game: Common.Game = {
 	name = "QuizBattle",
-	label = "Quiz Battle",
-	blurb = "Answer your revision questions, then battle! Every right answer makes you tougher and hit harder.",
-	modes = { ["1v1"] = true, team = true, ffa = true },
 	run = function(ctx: Common.Context): { { number } }
 		local stage = QuizStage(ctx.origin, Q.ArenaSize)
 		stage.Parent = workspace
@@ -92,71 +94,8 @@ local Game: Common.Game = {
 			Common.outline(p, teams and teams[p.UserId] or nil)
 		end
 
-		-- 1. questions (fetched for everyone at once)
-		ctx.status("Getting your questions...")
-		local qs = Questions.forPlayers(ctx.players, Q.Questions)
-
-		local answers: { [Player]: { QuizRound.Answer } } = {}
-		local right: { [number]: number } = {}
-		for _, p in ctx.players do
-			answers[p] = {}
-			right[p.UserId] = 0
-		end
-		for i = 1, Q.Questions do
-			for _, p in ctx.players do
-				local q = qs[p] and qs[p][i]
-				if q and Common.present(p) then
-					QuizRound.ask(p, q)
-					ctx.sendTo(p, "quiz", { id = q.id, index = i, of = Q.Questions, prompt = q.prompt, options = q.options, topic = q.topic, seconds = Q.AnswerSeconds })
-				end
-			end
-			local started = os.clock()
-			while os.clock() - started < Q.AnswerSeconds do
-				local all = true
-				for _, p in ctx.players do
-					if qs[p] and qs[p][i] and Common.present(p) and not QuizRound.answered(p) then
-						all = false
-					end
-				end
-				if all then
-					break
-				end
-				ctx.status(string.format("Question %d of %d: %ds", i, Q.Questions, math.ceil(Q.AnswerSeconds - (os.clock() - started))))
-				task.wait(0.2)
-			end
-			for _, p in ctx.players do
-				local a = QuizRound.close(p)
-				if a then
-					table.insert(answers[p], a)
-					local ok = a.choice == a.question.correct
-					if ok then
-						right[p.UserId] += 1
-					end
-					if Common.present(p) then
-						ctx.sendTo(p, "quizResult", { id = a.question.id, right = ok, correct = a.question.correct, explanation = a.question.explanation, total = right[p.UserId] })
-					end
-				end
-			end
-			task.wait(1.6)
-		end
-
-		-- the answers go to the website in the background (XP for right ones, mistakes tab); test-only questions don't
-		if Api.canUse("quiz_answers") then
-			for _, p in ctx.players do
-				local list = {}
-				for _, a in answers[p] do
-					if a.question.fromSite then
-						table.insert(list, { question_id = a.question.id, choice = a.choice, ms = a.ms })
-					end
-				end
-				if #list > 0 then
-					task.spawn(Api.quizAnswers, p.UserId, ctx.matchId, list)
-				end
-			end
-		end
-
-		-- 2. the edge
-		local edge: { [number]: Rules.Edge } = {}
+		-- the gear from the question round
+		local edge: { [number]: { [string]: any } } = {}
 		local out: { [number]: number } = {}
 		local tools: { [Player]: Tool } = {}
 		local conns: { RBXScriptConnection } = {}
@@ -178,24 +117,24 @@ local Game: Common.Game = {
 		end
 
 		for _, p in ctx.players do
-			local e = Rules.edge(right[p.UserId])
+			local tier = ctx.tiers[p.UserId] or 1
+			local e = table.clone(Common.edge(ctx, "fight", p))
 			local hc = ctx.handicap[p.UserId] or 1
 			if hc > 1 then -- uneven teams: the smaller side gets more health
-				e.health = math.floor(e.health * hc + 0.5)
+				e.Health = math.floor(e.Health * hc + 0.5)
 				ctx.toast(p, string.format("Your team has fewer players, so you get %.3gx health.", hc))
 			end
 			edge[p.UserId] = e
 			local h = Common.humanoid(p)
 			if h then
-				h.MaxHealth = e.health
-				h.Health = e.health
+				h.MaxHealth = e.Health
+				h.Health = e.Health
 				table.insert(conns, h.Died:Connect(function()
 					knockOut(p)
 				end))
 			end
-			ctx.sendTo(p, "edge", { right = e.right, of = Q.Questions, health = e.health, damage = e.damage })
 			-- the book
-			local tool = makeBook(if teams and teams[p.UserId] == 2 then Theme.Color.TeamB else Theme.Color.TeamA)
+			local tool = makeBook(if teams and teams[p.UserId] == 2 then Theme.Color.TeamB else Theme.Color.TeamA, tier, e.Name)
 			tools[p] = tool
 			table.insert(conns, tool.Activated:Connect(function()
 				if isOut(p) or not Common.alive(p) or os.clock() - (lastSwing[p] or 0) < Q.HitCooldown then
@@ -212,7 +151,7 @@ local Game: Common.Game = {
 					return
 				end
 				local best: Player? = nil
-				local bestDist = Q.HitRange
+				local bestDist = edge[p.UserId].Reach
 				for _, other in ctx.players do
 					local them = Common.root(other)
 					local sameTeam = teams ~= nil and (teams :: { [number]: number })[other.UserId] == (teams :: { [number]: number })[p.UserId]
@@ -228,9 +167,9 @@ local Game: Common.Game = {
 					local h2 = Common.humanoid(best)
 					local them = Common.root(best)
 					if h2 and them then
-						h2:TakeDamage(Q.BaseDamage * edge[p.UserId].damage)
+						h2:TakeDamage(Q.BaseDamage * edge[p.UserId].Damage)
 						local flat = Vector3.new(them.Position.X - me.Position.X, 0, them.Position.Z - me.Position.Z)
-						knock(them, if flat.Magnitude > 0.01 then flat.Unit else me.CFrame.LookVector)
+						knock(them, if flat.Magnitude > 0.01 then flat.Unit else me.CFrame.LookVector, edge[p.UserId].Knockback)
 					end
 				end
 			end))

@@ -191,6 +191,31 @@ function Rules.record(daily: Daily, won: number, opponents: { number }): Daily
 	return daily
 end
 
+-- The question round's gear tiers (Config.QuestionRound): 3 = the fastest player who got it right (one per match),
+-- 2 = right but slower, 1 = wrong or no answer. With several questions "right" means more than half right, and
+-- the fastest is the one with the most right, then the least time. ms = their total answer time (no answer =
+-- the full time). Ties on time go to the one listed first.
+export type RoundResult = { id: number, right: number, ms: number }
+
+function Rules.tiers(results: { RoundResult }, questions: number): { [number]: number }
+	local out: { [number]: number } = {}
+	local best: RoundResult? = nil
+	for _, r in results do
+		local ok = r.right * 2 > questions
+		out[r.id] = if ok then 2 else 1
+		if ok then
+			local b = best
+			if not b or r.right > b.right or (r.right == b.right and r.ms < b.ms) then
+				best = r
+			end
+		end
+	end
+	if best then
+		out[best.id] = 3
+	end
+	return out
+end
+
 -- Split a list of players into two teams as evenly as possible (an odd number gives 2v1, 3v2, 4v3).
 function Rules.splitTeams(userIds: { number }): { [number]: number }
 	local teams: { [number]: number } = {}

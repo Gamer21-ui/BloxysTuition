@@ -1,16 +1,6 @@
 --!strict
--- Quiz Battle rules that don't need Roblox: the edge each right answer gives, and the final ranking.
-local Config = require(script.Parent.Config)
-
+-- Quiz Battle rules that don't need Roblox: the final ranking (the gear comes from the question round).
 local Rules = {}
-
-export type Edge = { right: number, health: number, damage: number }
-
-function Rules.edge(right: number): Edge
-	local q = Config.QuizBattle
-	local r = math.clamp(math.floor(right), 0, q.Questions)
-	return { right = r, health = q.BaseHealth + q.HealthPerRight * r, damage = 1 + q.DamagePerRight * r }
-end
 
 export type Fighter = { id: number, outAt: number?, healthShare: number, team: number? }
 
