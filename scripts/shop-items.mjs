@@ -67,5 +67,5 @@ export const SHOP_ITEMS = [
   { code: "owner", kind: "name_style", name: "Owner Name", price: 0, rarity: "legendary", tutor_only: true, description: "Owner exclusive, with a 👑 tag." },
   { code: "t-owner", kind: "title", name: "Owner", price: 0, rarity: "legendary", tutor_only: true, data: { text: "👑 Owner" }, description: "Owner exclusive." },
   // power-ups
-  { code: "streak-freeze", kind: "streak_freeze", name: "Streak Freeze", price: 80, rarity: "rare", description: "Saves your streak if you miss a day. Hold up to 2." },
+  { code: "streak-freeze", kind: "streak_freeze", name: "Streak Freeze", price: 69, rarity: "rare", description: "Saves your streak if you miss a day. Hold up to 2." },
 ];

@@ -256,7 +256,7 @@ exception when others then if sqlerrm not like '%broken%' then raise; end if; en
 reset role;
 do $$ declare p profiles%rowtype; n int; alerts int; begin
   select * into p from profiles where display_name = 'Ava';
-  if p.coins <> 20000 - 120 - 3 * 3500 or p.xp <> 20000 - 3 * 2500 then raise exception 'wrong price: coins % xp %', p.coins, p.xp; end if;
+  if p.coins <> 20000 - (select price from shop_items where kind = 'powerup' and code = 'extension') - 3 * 3500 or p.xp <> 20000 - 3 * 2500 then raise exception 'wrong price: coins % xp %', p.coins, p.xp; end if;
   select count(*) into n from assignment_overrides where user_id = p.id and exempt;
   select count(*) into alerts from black_market_log where user_id = p.id and owner_alerted;
   if n <> 3 then raise exception 'expected 3 skipped, got %', n; end if;

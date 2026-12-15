@@ -5,6 +5,7 @@ import { levelFromXp } from "@/lib/xp";
 import { ShopGrid, type Item } from "./shop-grid";
 import { SecretDoor, ShopTitle } from "./secret-door";
 import { unlockLevel } from "@/lib/prestige";
+import { TokenWallet, type Rules, type Wallet } from "./token-wallet";
 
 export const metadata: Metadata = { title: "Shop" };
 export const dynamic = "force-dynamic";
@@ -12,19 +13,23 @@ export const dynamic = "force-dynamic";
 export default async function Shop() {
   const me = await requireApproved();
   const sb = await createClient();
-  const [{ data: items }, { data: mine }, { data: pu }] = await Promise.all([
+  const [{ data: items }, { data: mine }, { data: pu }, wallet, { data: rules }] = await Promise.all([
     // season rewards are hidden until you own them (the database only returns owned ones).
     // If the seasons database update hasn't been run yet, fall back to the older columns so the shop still loads.
     sb.from("shop_items").select("id, code, kind, name, description, price, rarity, min_level, data, sort, tutor_only, active, reward_only").order("sort")
       .then(async (r) => (r.error ? await sb.from("shop_items").select("id, code, kind, name, description, price, rarity, min_level, data, sort, tutor_only, active").eq("active", true).order("sort") as unknown as typeof r : r)),
     sb.from("user_items").select("item_id").eq("user_id", me.id),
     sb.from("user_powerups").select("code, qty").eq("user_id", me.id),
+    // tokens (0037): if that database update hasn't been run yet, the wallet just doesn't show
+    sb.rpc("my_tokens"),
+    sb.from("economy_rules").select("key, value"),
   ]);
   const ownedIds = new Set((mine || []).map((m) => m.item_id));
   return (
     <div className="mx-auto max-w-5xl">
       <ShopTitle />
-      <p className="text-muted">Spend coins on cosmetics. Nothing here gives XP or an advantage, it just looks cool. Earn coins from quizzes, battles, homework, classes and quests.</p>
+      <p className="text-muted">Spend coins on cosmetics. Nothing here gives XP or an advantage, it just looks cool. Earn coins from quizzes, battles, homework, classes and quests, or by converting study tokens.</p>
+      {!wallet.error && wallet.data && <TokenWallet w={wallet.data as Wallet} r={Object.fromEntries((rules || []).map((x) => [x.key, Number(x.value)])) as Rules} />}
       <ShopGrid
         items={((items as Item[]) || []).filter((i) => (i.reward_only ? ownedIds.has(i.id) : i.active || (i.tutor_only && me.role === "tutor")))}
         owned={(mine || []).map((m) => m.item_id)}

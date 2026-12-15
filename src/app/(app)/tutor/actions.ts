@@ -12,6 +12,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { postToDiscord, siteUrl } from "@/lib/discord";
 import { levelOfTier, studentTiersFor } from "@/lib/levels";
 import { subjectOf } from "@/lib/subjects";
+import { LEGENDARY_MIN_LEVEL, minLevelFor, priceRange } from "@/lib/shop-tiers";
 
 const uuid = z.string().uuid();
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -423,11 +424,17 @@ export async function toggleChallenge(fd: FormData) {
 // ---------------------------------------------------------------- shop
 export async function updateShopItem(fd: FormData) {
   await requireTutor();
-  await createAdminClient().from("shop_items").update({
-    price: z.number().int().min(0).max(100000).parse(num(fd, "price")),
-    min_level: z.number().int().min(1).max(100).parse(num(fd, "min_level", 1)),
-    active: fd.get("active") === "on",
-  }).eq("id", uuid.parse(str(fd, "id")));
+  const price = z.number().int().min(0).max(100000).parse(num(fd, "price"));
+  const minLevel = z.number().int().min(1).max(100).parse(num(fd, "min_level", 1));
+  const admin = createAdminClient();
+  const { data: it } = await admin.from("shop_items").select("kind, rarity, tutor_only, reward_only").eq("id", uuid.parse(str(fd, "id"))).single();
+  if (!it) await fail("That item no longer exists");
+  const range = priceRange(it!);
+  if (range && (price < range[0] || price > range[1])) await fail(`A ${it!.rarity} item costs ${range[0]}-${range[1]} coins`);
+  if (minLevel < minLevelFor(it!)) await fail(`Legendary items need a level lock of ${LEGENDARY_MIN_LEVEL} or more`);
+  const { error } = await admin.from("shop_items").update({ price, min_level: minLevel, active: fd.get("active") === "on" })
+    .eq("id", uuid.parse(str(fd, "id")));
+  if (error) await fail(error.message);
   revalidatePath("/tutor/shop");
 }
 

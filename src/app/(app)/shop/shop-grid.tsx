@@ -66,7 +66,7 @@ export function ShopGrid({ items, owned, me, powerups = {} }: { items: Item[]; o
       </div>
       {msg && <p className={cn("mt-3 text-sm font-bold", msg.bad ? "text-bad" : "text-good")} role="status">{msg.text}</p>}
       {tab === "streak_freeze" && <p className="mt-3 text-sm text-muted">You have <b>{me.freezes}/2</b> streak freezes. If you miss a day, one is used automatically so your {me.streak}-day streak survives.
-        {items.some((i) => i.kind === "powerup") && <> You have <b>{powerups.extension || 0}/2</b> homework extensions: use one on the Homework page for +48 hours.</>}</p>}
+        {items.some((i) => i.kind === "powerup") && <> You have <b>{powerups.extension || 0}/2</b> homework extensions: use one on the Homework page for +48 hours (one use a month, and that homework gets no on-time bonus).</>}</p>}
 
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {list.map((it) => {

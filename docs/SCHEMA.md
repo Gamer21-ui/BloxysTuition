@@ -43,6 +43,8 @@ Source of truth: `supabase/migrations/`. 0001 = tables, 0002 = game logic functi
 | `parties` / `party_members` / `party_invites` | Up to 4 friends; when the leader creates or joins a battle, members are added to it |
 | `chat_messages` | Chat, including battle requests (`kind = 'battle'` with code, mode, level) |
 | `shop_items` / `user_items` | Shop catalogue (unique per kind + code) and what each student owns. Equipped cosmetics live on `profiles` (`title`, `name_style`, `frame`, `blocky.hat`, `blocky.pattern`); `profiles.streak_freezes` counts freezes held |
+| (shop rules, 0038) | Cosmetics only. `shop_items_price_tier` keeps sellable cosmetics in their rarity tier: common 120-250, rare 250-450, epic 450-800, legendary 1,000-1,300 with level lock 10+ (owner exclusives, `reward_only` items and the two power-ups are outside the tiers). Streak Freeze 69, Homework Extension 250 |
+| `assignment_overrides.extended_at` | When the student used a Homework Extension on that homework (0038): one use a calendar month, Mauritius time, and that homework gets no on-time quest progress or on-time tokens |
 
 ## Class
 
