@@ -1,0 +1,79 @@
+--!strict
+-- Every number the game's rules use, in one place. Change a value here, sync, publish.
+-- The website API checks the same rules again on its side; if you change a cap here,
+-- change it on the website too (Tutor HQ / econ settings) or the stricter one wins.
+
+local Config = {}
+
+-- Account linking (Phase 4): the website shows a 6-character code that lasts 10 minutes and works once.
+Config.Link = {
+	CodeLength = 6,
+	-- characters the website uses in codes; anything else is rejected before calling the API
+	CodeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", -- same as game_link_code() in SQL 0036
+	TriesPerMinute = 5,
+}
+
+-- Tycoon (Phase 5). The catalog itself (stages, prices, timers) is in TycoonCatalog.
+Config.Tycoon = {
+	-- how many upgrades can be under construction at the same time
+	MaxConcurrentBuilds = 1,
+	-- revision questions (Phase 8) can cut a build timer, but never by more than this share of it
+	MaxTimerCut = 0.5,
+	-- A Level (A2, final year) students get the fast track
+	FastTrackTiers = { A = true },
+	FastTrack = {
+		CostScale = 0.4, -- stages cost about 40% (8,690 -> about 3,500 coins)
+		GateDivisor = 3.5, -- week-gates are 3.5x shorter
+		TimerScale = 1, -- build timers stay the same (set e.g. 0.5 to halve them too)
+	},
+	-- prices are rounded to this step after scaling, so the fast track shows tidy numbers
+	PriceStep = 5,
+}
+
+-- Mini-games (Phase 7). Tokens are only ever earned by studying on the website and won/lost here.
+-- They are never sold, and there are no Robux rewards anywhere in the game.
+Config.MiniGames = {
+	EntryTokens = 5,
+	DailyTokenCap = 30, -- most tokens one student can win from mini-games in a day, all modes together
+	SameOpponentPaidGames = 3, -- after this many games against the same opponent in a day, no tokens
+	-- Day boundary for the daily caps, in hours from UTC (0 = midnight UTC).
+	DayStartUtcOffsetHours = 0,
+	Modes = {
+		["1v1"] = {
+			Label = "1v1",
+			MinPlayers = 2,
+			MaxPlayers = 2,
+			DailyTokenCap = 10,
+			Teams = false,
+		},
+		team = {
+			Label = "Team",
+			MinPlayers = 4,
+			MaxPlayers = 8,
+			DailyTokenCap = 15,
+			Teams = true,
+		},
+		ffa = {
+			Label = "Free-for-all",
+			MinPlayers = 3,
+			MaxPlayers = 8,
+			DailyTokenCap = 20,
+			Teams = false,
+		},
+	} :: { [string]: { Label: string, MinPlayers: number, MaxPlayers: number, DailyTokenCap: number, Teams: boolean } },
+	ModeOrder = { "1v1", "team", "ffa" },
+	-- free-for-all: share of the pot for 1st, 2nd, 3rd (ties split the places they share)
+	FfaSplit = { 0.5, 0.3, 0.2 },
+	FfaSplitThree = { 0.6, 0.4 },
+	QueueCountdown = 10, -- seconds to wait for more players once the minimum is reached
+	MaxArenas = 6,
+}
+
+-- Tokens -> coins conversion. The website decides the real rate; these are only shown
+-- until the first balance call returns the website's numbers.
+Config.Convert = {
+	StepTokens = 2,
+	CoinsPerToken = 2.5,
+}
+
+return Config

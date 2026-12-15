@@ -1,0 +1,403 @@
+--!strict
+-- Phase 5: each player's school. Coins are spent through the website (Api.spend); the game keeps
+-- which upgrades are built and the build timers in a DataStore.
+--
+-- Buying an upgrade uses the request id "ty-<userId>-<upgradeId>", so the website charges each
+-- upgrade once ever: if the game crashes after paying but before saving, buying it again is free.
+--
+-- Phase 8 hook: TycoonService.cutBuildTimer(player, seconds, reason) takes time off the running
+-- build (revision questions), never more than half of its timer in total (Config.Tycoon.MaxTimerCut).
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Catalog = require(ReplicatedStorage.Shared.TycoonCatalog)
+local Format = require(ReplicatedStorage.Shared.Format)
+local Rules = require(ReplicatedStorage.Shared.TycoonRules)
+local Theme = require(ReplicatedStorage.Shared.Theme)
+local Api = require(script.Parent.Api)
+local Profiles = require(script.Parent.Profiles)
+local Remotes = require(script.Parent.Remotes)
+local State = require(script.Parent.State)
+local Store = require(script.Parent.Store)
+local Plots = require(ServerScriptService.Server.World.Plots)
+local Scaffold = require(ServerScriptService.Server.Builders.Scaffold)
+
+local BuildersFolder = ServerScriptService.Server.Builders.Tycoon
+
+local STORE = "Tycoon_v1"
+
+local TycoonService = {}
+
+type Session = {
+	state: Rules.State,
+	loaded: boolean,
+	dirty: boolean,
+	signs: { [string]: TextLabel }, -- construction site countdown labels
+}
+
+local sessions: { [Player]: Session } = {}
+
+local function key(player: Player): string
+	return "u_" .. player.UserId
+end
+
+local function sanitize(raw: any): Rules.State
+	local s = Rules.newState()
+	if type(raw) ~= "table" then
+		return s
+	end
+	if type(raw.built) == "table" then
+		for id, t in raw.built do
+			if Catalog.ById[id] and type(t) == "number" then
+				s.built[id] = t
+			end
+		end
+	end
+	if type(raw.building) == "table" then
+		for _, b in raw.building do
+			if type(b) == "table" and Catalog.ById[b.id] and not s.built[b.id]
+				and type(b.startedAt) == "number" and type(b.finishAt) == "number"
+				and type(b.duration) == "number" and type(b.cut) == "number" then
+				table.insert(s.building, { id = b.id, startedAt = b.startedAt, finishAt = b.finishAt, duration = b.duration, cut = b.cut })
+			end
+		end
+	end
+	return s
+end
+
+local function student(player: Player): Rules.Student
+	local b = Profiles.get(player).balance
+	return { linked = b.linked, tier = b.tier, daysEnrolled = b.daysEnrolled, coins = b.coins }
+end
+
+-- ---------------------------------------------------------------- models on the plot
+
+local function originFor(plot: Plots.Plot, u: Catalog.Upgrade): CFrame
+	return plot.origin * CFrame.new(u.at.x, 0, u.at.z) * CFrame.Angles(0, math.rad(u.at.rot), 0)
+end
+
+local function placeBuilt(player: Player, id: string)
+	local plot = Plots.of(player)
+	local u = Catalog.ById[id]
+	if not plot or not u or plot.built:FindFirstChild(id) then
+		return
+	end
+	local module = BuildersFolder:FindFirstChild(u.builder)
+	if not module then
+		warn("[Tycoon] no builder module " .. u.builder)
+		return
+	end
+	local ok, model = pcall(function()
+		return (require :: any)(module)(originFor(plot, u))
+	end)
+	if not ok or typeof(model) ~= "Instance" then
+		warn("[Tycoon] builder " .. u.builder .. " failed: " .. tostring(model))
+		return
+	end
+	model.Name = id
+	model.Parent = plot.built
+end
+
+local function placeSite(player: Player, b: Rules.Building)
+	local plot = Plots.of(player)
+	local u = Catalog.ById[b.id]
+	local sess = sessions[player]
+	if not plot or not u or not sess or plot.sites:FindFirstChild(b.id) then
+		return
+	end
+	local site = Scaffold(originFor(plot, u), u.size.w, u.size.d, u.size.h)
+	site.Name = b.id
+	site.Parent = plot.sites
+	local sign = site:FindFirstChild("Sign") :: BasePart?
+	if sign then
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 50
+		gui.LightInfluence = 0
+		gui.Parent = sign
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Font = Theme.Font.Bold
+		label.TextScaled = true
+		label.TextColor3 = Theme.Color.Gold
+		label.Text = u.name
+		label.Parent = gui
+		sess.signs[b.id] = label
+	end
+end
+
+local function removeSite(player: Player, id: string)
+	local plot = Plots.of(player)
+	if plot then
+		local site = plot.sites:FindFirstChild(id)
+		if site then
+			site:Destroy()
+		end
+	end
+	local sess = sessions[player]
+	if sess then
+		sess.signs[id] = nil
+	end
+end
+
+local function renderAll(player: Player)
+	local sess = sessions[player]
+	if not sess then
+		return
+	end
+	for id in sess.state.built do
+		placeBuilt(player, id)
+	end
+	for _, b in sess.state.building do
+		placeSite(player, b)
+	end
+end
+
+-- ---------------------------------------------------------------- saving
+
+local function save(player: Player)
+	local sess = sessions[player]
+	if not sess or not sess.loaded or not sess.dirty then
+		return
+	end
+	sess.dirty = false
+	local mine = sess.state
+	local ok = Store.update(STORE, key(player), function(old)
+		local merged = Rules.merge(sanitize(old), mine)
+		return { v = 1, built = merged.built, building = merged.building }
+	end)
+	if not ok then
+		sess.dirty = true -- try again on the next autosave
+	end
+end
+
+-- ---------------------------------------------------------------- building
+
+local function startBuild(player: Player, upgradeId: string): (boolean, string)
+	local sess = sessions[player]
+	if not sess or not sess.loaded then
+		return false, "Your school is still loading."
+	end
+	if type(upgradeId) ~= "string" or not Catalog.ById[upgradeId] then
+		return false, "Unknown upgrade."
+	end
+	-- fresh numbers from the website before deciding anything
+	Profiles.refresh(player, 2)
+	local who = student(player)
+	local ok, why = Rules.canBuild(sess.state, upgradeId, who)
+	if not ok then
+		return false, why or "You can't build that yet."
+	end
+	local price = Rules.cost(upgradeId, who.tier)
+	local requestId = "ty-" .. player.UserId .. "-" .. upgradeId
+	local r, balance = Api.spend(player.UserId, "coins", price, "tycoon:" .. upgradeId, requestId)
+	if not r.ok then
+		return false, r.error or "The website said no."
+	end
+	if balance then
+		Profiles.setBalance(player, balance)
+	end
+	-- the state may have changed while we waited for the website
+	if sess.state.built[upgradeId] or Rules.isBuilding(sess.state, upgradeId) then
+		return true, "Already on its way."
+	end
+	local now = os.time()
+	local duration = Rules.buildSeconds(upgradeId, who.tier)
+	local b: Rules.Building = { id = upgradeId, startedAt = now, finishAt = now + duration, duration = duration, cut = 0 }
+	table.insert(sess.state.building, b)
+	sess.dirty = true
+	placeSite(player, b)
+	task.spawn(save, player)
+	State.push(player)
+	return true, string.format("Building %s: ready in %s.", Catalog.ById[upgradeId].name, Format.duration(duration))
+end
+
+local function finishBuilds(player: Player, now: number)
+	local sess = sessions[player]
+	if not sess or not sess.loaded then
+		return
+	end
+	local done = Rules.finished(sess.state, now)
+	if #done == 0 then
+		return
+	end
+	for _, b in done do
+		sess.state.built[b.id] = b.finishAt
+		local keep = {}
+		for _, other in sess.state.building do
+			if other.id ~= b.id then
+				table.insert(keep, other)
+			end
+		end
+		sess.state.building = keep
+		removeSite(player, b.id)
+		placeBuilt(player, b.id)
+		Remotes.toast(player, Catalog.ById[b.id].name .. " is finished!", "good")
+	end
+	sess.dirty = true
+	task.spawn(save, player)
+	State.push(player)
+end
+
+-- Phase 8 hook (revision questions). Takes up to `seconds` off the player's running build.
+-- Returns the seconds actually taken off (0 if nothing is building or the half-timer limit is used up).
+function TycoonService.cutBuildTimer(player: Player, seconds: number, reason: string?): number
+	local sess = sessions[player]
+	if not sess or not sess.loaded or type(seconds) ~= "number" then
+		return 0
+	end
+	local b = sess.state.building[1]
+	if not b then
+		return 0
+	end
+	local applied = Rules.cutTimer(b, seconds, os.time())
+	if applied > 0 then
+		sess.dirty = true
+		State.push(player)
+		Remotes.toast(player, string.format("%s: %s faster%s", Catalog.ById[b.id].name, Format.duration(applied), if reason then " (" .. reason .. ")" else ""), "good")
+		finishBuilds(player, os.time())
+	end
+	return applied
+end
+
+-- ---------------------------------------------------------------- players
+
+local function onJoin(player: Player)
+	local sess: Session = { state = Rules.newState(), loaded = false, dirty = false, signs = {} }
+	sessions[player] = sess
+	local plot = Plots.claim(player)
+	if not plot then
+		Remotes.toast(player, "All plots are taken on this server. You can still play mini-games.", "warn")
+	end
+	local ok, raw = Store.get(STORE, key(player))
+	if sessions[player] ~= sess then
+		return -- left while loading
+	end
+	if not ok then
+		Remotes.toast(player, "Couldn't load your school. Rejoin to try again.", "bad")
+		return
+	end
+	sess.state = sanitize(raw)
+	sess.loaded = true
+	renderAll(player)
+	finishBuilds(player, os.time())
+	State.push(player)
+end
+
+local function onLeave(player: Player)
+	save(player)
+	Plots.release(player)
+	sessions[player] = nil
+end
+
+-- ---------------------------------------------------------------- moving parts (globe, clock, blinking lights)
+
+local function animate(dt: number)
+	local now = os.time()
+	for player in sessions do
+		local plot = Plots.of(player)
+		if plot then
+			for _, model in plot.built:GetChildren() do
+				local globe = model:FindFirstChild("Globe", true)
+				if globe and globe:IsA("Model") then
+					local speed = globe:GetAttribute("Spin") :: number?
+					if speed then
+						local pivot = globe:GetPivot()
+						globe:PivotTo(pivot * CFrame.Angles(0, math.rad(speed * dt), 0))
+					end
+				end
+			end
+		end
+	end
+	return now
+end
+
+function TycoonService.start()
+	State.provide("tycoon", function(player)
+		local sess = sessions[player]
+		local plot = Plots.of(player)
+		if not sess then
+			return nil
+		end
+		return {
+			loaded = sess.loaded,
+			hasPlot = plot ~= nil,
+			built = sess.state.built,
+			building = sess.state.building,
+		}
+	end)
+
+	Remotes.handle("Build", 12, function(player, upgradeId: any)
+		local result: { [string]: any } = { ok = false, message = "Already building..." }
+		Profiles.withLock(player, "build", function()
+			local ok, message = startBuild(player, upgradeId)
+			result = { ok = ok, message = message }
+		end)
+		return result
+	end)
+
+	Remotes.handle("GoToPlot", 10, function(player)
+		local plot = Plots.of(player)
+		local character = player.Character
+		if plot and character then
+			character:PivotTo(Plots.entrance(plot))
+			return { ok = true }
+		end
+		return { ok = false, message = "You don't have a plot on this server." }
+	end)
+
+	game:GetService("Players").PlayerAdded:Connect(onJoin)
+	game:GetService("Players").PlayerRemoving:Connect(onLeave)
+	for _, p in game:GetService("Players"):GetPlayers() do
+		task.spawn(onJoin, p)
+	end
+
+	-- timers: finish builds and update the countdown signs once a second
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			local now = os.time()
+			for player, sess in sessions do
+				finishBuilds(player, now)
+				for _, b in sess.state.building do
+					local label = sess.signs[b.id]
+					if label then
+						label.Text = Catalog.ById[b.id].name .. "\n" .. Format.duration(b.finishAt - now)
+					end
+				end
+			end
+		end
+	end)
+
+	-- autosave
+	task.spawn(function()
+		while true do
+			task.wait(60)
+			for player in sessions do
+				task.spawn(save, player)
+			end
+		end
+	end)
+
+	game:BindToClose(function()
+		local waiting = 0
+		for player in sessions do
+			waiting += 1
+			task.spawn(function()
+				save(player)
+				waiting -= 1
+			end)
+		end
+		local t = os.clock()
+		while waiting > 0 and os.clock() - t < 25 do
+			task.wait(0.2)
+		end
+	end)
+
+	RunService.Heartbeat:Connect(animate)
+end
+
+return TycoonService
