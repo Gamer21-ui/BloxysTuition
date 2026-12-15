@@ -16,6 +16,8 @@ local PetService = require(script.Parent.Services.PetService)
 local SpeedupService = require(script.Parent.Services.SpeedupService)
 local SettingsService = require(script.Parent.Services.SettingsService)
 local BookService = require(script.Parent.Services.BookService)
+local LeaderboardService = require(script.Parent.Services.LeaderboardService)
+local AwardsService = require(script.Parent.Services.AwardsService)
 
 local hub = Hub.build()
 Plots.build(workspace)
@@ -29,6 +31,8 @@ PetService.start()
 SpeedupService.start()
 SettingsService.start()
 BookService.start(hub.bookPrompt, hub.bookClick, Hub.BookCentre)
+LeaderboardService.start(hub.boards)
+AwardsService.start()
 
 -- world prompts open the matching panel on that player's screen
 hub.linkPrompt.Triggered:Connect(function(player)

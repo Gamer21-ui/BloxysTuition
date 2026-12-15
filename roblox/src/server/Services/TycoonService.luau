@@ -257,6 +257,26 @@ local function startBuild(player: Player, upgradeId: string): (boolean, string)
 	return true, string.format("Building %s: ready in %s.", Catalog.ById[upgradeId].name, Format.duration(duration))
 end
 
+-- listeners for the number of finished stages (boosts, awards)
+local stageListeners: { (Player, number) -> () } = {}
+local lastStages: { [Player]: number } = {}
+local function stagesChanged(player: Player, stages: number)
+	lastStages[player] = stages
+	Boosts.setStages(player, stages)
+	for _, fn in stageListeners do
+		task.spawn(fn, player, stages)
+	end
+end
+
+function TycoonService.onStages(fn: (Player, number) -> ())
+	table.insert(stageListeners, fn)
+end
+
+-- finished stages, or nil while the school is still loading
+function TycoonService.stagesOf(player: Player): number?
+	return lastStages[player]
+end
+
 local function finishBuilds(player: Player, now: number)
 	local sess = sessions[player]
 	if not sess or not sess.loaded then
@@ -281,7 +301,7 @@ local function finishBuilds(player: Player, now: number)
 	end
 	sess.dirty = true
 	task.spawn(save, player)
-	Boosts.setStages(player, Rules.stagesComplete(sess.state))
+	stagesChanged(player, Rules.stagesComplete(sess.state))
 	State.push(player)
 end
 
@@ -348,12 +368,13 @@ local function onJoin(player: Player)
 	sess.loaded = true
 	renderAll(player)
 	finishBuilds(player, os.time())
-	Boosts.setStages(player, Rules.stagesComplete(sess.state))
+	stagesChanged(player, Rules.stagesComplete(sess.state))
 	State.push(player)
 	task.delay(5, syncCut, player) -- after the profile has loaded
 end
 
 local function onLeave(player: Player)
+	lastStages[player] = nil
 	save(player)
 	Plots.release(player)
 	sessions[player] = nil
@@ -405,7 +426,7 @@ function TycoonService.start()
 				placeBuilt(player, id)
 			end
 		end
-		Boosts.setStages(player, Rules.stagesComplete(sess.state))
+		stagesChanged(player, Rules.stagesComplete(sess.state))
 		State.push(player)
 		return { ok = true, message = "Test mode: whole school built (not saved)." }
 	end)

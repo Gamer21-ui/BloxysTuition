@@ -13,6 +13,11 @@ local Theme = load("Theme")
 local Motivation = load("Motivation")
 local DayCycle = load("DayCycle")
 local Places = load("Places")
+local Tracks = load("Tracks")
+local Titles = load("Titles")
+local VoteCatalog = load("VoteCatalog")
+local Boards = load("Boards")
+local QuizRules = load("QuizBattleRules")
 local fs = require("@lune/fs")
 
 local passed, failed = 0, 0
@@ -333,6 +338,66 @@ do
 		check(#p.action > 0 and #p.action <= 24, p.id .. " prompt text is short")
 	end
 	check(Places.PromptDistance >= 6 and Places.Cooldown > 0, "place prompts have a reach and a cooldown")
+end
+
+-- ---------------------------------------------------------------- Phase 9: tracks, boards, votes, Quiz Battle
+do
+	-- tracks
+	check(Tracks.isFastTrack("A") and not Tracks.isFastTrack("AS") and not Tracks.isFastTrack("O"), "only A Level is the fast track")
+	check(not Tracks.ranked(true, "A"), "the fast track is hidden from the boards")
+	check(Tracks.ranked(true, "O") and Tracks.ranked(true, "AS"), "O and AS Level are on the boards")
+	check(not Tracks.ranked(false, "O"), "unlinked players are not on the boards")
+	eq(#Tracks.reached("AS", 51 * 7), 0, "AS milestone not before one year")
+	eq(#Tracks.reached("AS", 52 * 7), 1, "AS milestone at one year")
+	eq(#Tracks.reached("O", 400), 0, "O Level has no time milestone")
+	for _, t in Tracks.List do
+		for _, m in t.milestones do
+			check(Titles.ById[m.title] ~= nil, "milestone " .. m.id .. " unlocks a real title")
+		end
+	end
+	check(Titles.ById[Tracks.Complete.title] ~= nil and Titles.ById.headmaster_trail ~= nil, "completion unlocks the Headmaster title and trail")
+	-- weekly board key
+	local monday = 1797206400 -- Monday 2026-12-14 00:00 UTC
+	eq(Boards.weekKey(monday), Boards.weekKey(monday + 6 * 86400 + 86399), "one week, Monday to Sunday, one board")
+	check(Boards.weekKey(monday - 1) ~= Boards.weekKey(monday), "the weekly board starts again on Monday")
+	eq(Boards.weekEndsIn(monday), 7 * 86400, "a week from Monday morning to the next")
+	-- votes
+	eq(VoteCatalog.monthKey(monday), "2026-12", "month key")
+	eq(VoteCatalog.prevMonth("2027-01"), "2026-12", "previous month across the new year")
+	eq(VoteCatalog.prevMonth("2026-12"), "2026-11", "previous month")
+	for _, key in { "2026-12", "2027-01", "2027-02", "2027-03", "2027-04" } do
+		local b = VoteCatalog.ballot(key)
+		local seen, valid = {}, true
+		for _, id in b do
+			if seen[id] or not Titles.ById[id] then
+				valid = false
+			end
+			seen[id] = true
+		end
+		check(#b == VoteCatalog.Choices and valid, key .. " ballot has " .. VoteCatalog.Choices .. " different real items")
+	end
+	check(table.concat(VoteCatalog.ballot("2026-12")) ~= table.concat(VoteCatalog.ballot("2027-01")), "ballots change month to month")
+	local b = VoteCatalog.ballot("2026-12")
+	eq(VoteCatalog.winner("2026-12", { [b[2]] = 3, [b[3]] = 1 }), b[2], "most votes wins")
+	eq(VoteCatalog.winner("2026-12", { [b[3]] = 2, [b[1]] = 2 }), b[1], "a tie goes to the first listed")
+	eq(VoteCatalog.winner("2026-12", {}), nil, "no votes, no winner")
+	eq(VoteCatalog.winner("2026-12", { notOnBallot = 9 }), nil, "votes for other items don't count")
+	-- Quiz Battle
+	local e0, e3 = QuizRules.edge(0), QuizRules.edge(3)
+	eq(e0.health, Config.QuizBattle.BaseHealth, "no right answers: base health")
+	eq(e0.damage, 1, "no right answers: normal hits")
+	check(e3.health > e0.health and e3.damage > e0.damage, "right answers give an edge")
+	eq(QuizRules.edge(99).right, Config.QuizBattle.Questions, "edge capped at the number of questions")
+	local r = QuizRules.rank({ { id = 1, outAt = 10, healthShare = 0 }, { id = 2, healthShare = 0.4 }, { id = 3, outAt = 20, healthShare = 0 } }, false)
+	eq(r[1][1], 2, "standing beats knocked out")
+	eq(r[2][1], 3, "out later beats out sooner")
+	r = QuizRules.rank({ { id = 1, healthShare = 0.5 }, { id = 2, healthShare = 0.5 } }, false)
+	eq(#r, 1, "same health at the bell is a draw")
+	r = QuizRules.rank({ { id = 1, team = 1, healthShare = 0.2 }, { id = 2, team = 1, outAt = 5, healthShare = 0 }, { id = 3, team = 2, healthShare = 0.9 }, { id = 4, team = 2, healthShare = 0.9 } }, true)
+	check(#r == 2 and table.find(r[1], 3) ~= nil and table.find(r[1], 4) ~= nil, "team with more standing wins")
+	r = QuizRules.rank({ { id = 1, team = 1, healthShare = 0.5 }, { id = 2, team = 2, healthShare = 0.5 } }, true)
+	eq(#r, 1, "equal teams draw")
+	check(Config.Sprint.SprintSpeed > Config.Sprint.WalkSpeed, "sprinting is faster than walking")
 end
 
 -- ---------------------------------------------------------------- book pages and day/night

@@ -16,6 +16,7 @@ export type Context = {
 	teams: { [number]: number }?, -- userId -> 1 or 2 (team mode only)
 	status: (text: string) -> (), -- message on everyone's match bar
 	send: (kind: string, data: any) -> (), -- raw match event to everyone in the match
+	sendTo: (player: Player, kind: string, data: any) -> (), -- raw match event to one player
 	out: (player: Player) -> (), -- tell a player they're out and send them back to the hub
 }
 

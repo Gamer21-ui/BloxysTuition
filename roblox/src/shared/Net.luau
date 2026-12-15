@@ -19,12 +19,17 @@ Net.Functions = {
 	"SpeedupQuestions", -- () -> { ok, message, build, questions = { { id, prompt, options, topic, fromTutor } }, cut, maxCut }
 	"SpeedupAnswer", -- (questionId, choice 0-based or nil) -> { ok, message, right, correct, explanation, cut, maxCut }
 	"TestBuildAll", -- () -> { ok, message } TEST MODE ONLY (fake website in Studio): finishes the whole school
+	"Vote", -- (itemId) -> { ok, message } this month's vote
+	"ClaimVoted", -- () -> { ok, message } claim last month's winning item
+	"Equip", -- (kind "title" | "trail", id or "none") -> { ok, message }
+	"QuizAnswer", -- (questionId, choice 0-based) -> { ok } Quiz Battle: the answer is checked when the round ends
 }
 
 -- Refused while the player is in a mini-game (the menus are locked until it ends).
 Net.LockedInMatch = {
 	Link = true, Build = true, Convert = true, GoToPlot = true, BuyPet = true, EquipPet = true,
 	SetTheme = true, SpeedupQuestions = true, SpeedupAnswer = true, TestBuildAll = true,
+	Vote = true, ClaimVoted = true, Equip = true,
 } :: { [string]: boolean }
 
 Net.Events = {
@@ -33,6 +38,7 @@ Net.Events = {
 	"Open", -- server -> client: (panelName) when a world prompt is used
 	"Match", -- server -> client: (kind, data) match lifecycle
 	"Book", -- server -> client: (message, notes = { string }) the book flips to a page with this message
+	"Celebrate", -- server -> client: (milestoneId) a real win: confetti
 }
 
 Net.FolderName = "Remotes"

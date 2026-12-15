@@ -2,7 +2,8 @@
 -- A fake website (API v2 shapes), used only in Studio when no API key is set, so the whole game can be tried
 -- before the real API is live. It forgets everything when the test session stops.
 --
--- Link codes it accepts:  ABC234 (O Level student)   FAST22 (A Level student: fast track)
+-- Link codes it accepts:  ABC234 (O Level student)   ASYEAR (AS Level student, past the one-year milestone)
+--                         FAST22 (A Level student: fast track, hidden from the leaderboards)
 -- Change the starting numbers below to try other situations.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -20,10 +21,11 @@ local START = {
 
 local CODES = {
 	ABC234 = "O",
+	ASYEAR = "AS",
 	FAST22 = "A",
 }
 
-type Account = { coins: number, tokens: number, tier: string, weeks: number, name: string, daily: Mini.Daily }
+type Account = { coins: number, tokens: number, tier: string, weeks: number, name: string, daily: Mini.Daily, xp: number, weekXp: number }
 local accounts: { [number]: Account } = {}
 local seenRequests: { [string]: { [string]: any } } = {}
 
@@ -50,6 +52,9 @@ local function profile(id: number): { [string]: any }
 		tokens = a.tokens,
 		weeks_enrolled = a.weeks,
 		xp_boost = 1,
+		xp = a.xp,
+		week_xp = a.weekXp, -- PROPOSED field (the weekly leaderboard)
+		title = "Rising Star (test)",
 		-- a fake website theme, so "My website theme" can be tried in Studio
 		theme = { name = "Sunset (test)", background = "#1A0F14", surface = "#2A1820", accent = "#FF8A3D", text = "#FFE9DC" },
 	}
@@ -214,7 +219,10 @@ function MockBackend.handle(action: string, body: { [string]: any }): (boolean, 
 			return false, 200, { ok = false, error = "bad_code", message = "That code is wrong or has expired. Make a new one on your profile." }
 		end
 		accounts[id] = accounts[id]
-			or { coins = START.coins, tokens = START.tokens, tier = tier, weeks = START.weeksEnrolled, name = "Test student", daily = Mini.newDaily() }
+			or {
+				coins = START.coins, tokens = START.tokens, tier = tier, weeks = START.weeksEnrolled, name = "Test student", daily = Mini.newDaily(),
+				xp = 2400 + id % 997, weekXp = 180 + id % 97,
+			}
 		local p = profile(id)
 		p.ok = true
 		return true, 200, p
@@ -222,7 +230,7 @@ function MockBackend.handle(action: string, body: { [string]: any }): (boolean, 
 
 	local a = accounts[id]
 	if not a then
-		if action == "spend" or action == "convert" or action == "boost" or action == "speedup" then
+		if action == "spend" or action == "convert" or action == "boost" or action == "speedup" or action == "milestone" then
 			return false, 200, { ok = false, error = "not_linked", message = "Link your account first.", linked = false }
 		end
 		return true, 200, { linked = false }
@@ -342,6 +350,32 @@ function MockBackend.handle(action: string, body: { [string]: any }): (boolean, 
 				coins = a.coins, tokens = a.tokens, convert = { step = 2, rate = 2.5, max = a.tokens - a.tokens % 2 },
 			}
 		end)
+	elseif action == "milestone" then
+		-- PROPOSED action: the website would pick the real reward; these are only test numbers
+		local REWARDS: { [string]: { xp: number, coins: number } } = { tycoon_complete = { xp = 250, coins = 50 }, as_one_year = { xp = 150, coins = 25 } }
+		local reward = REWARDS[tostring(body.milestone)]
+		if not reward then
+			return refuse(400, "bad_request", "unknown milestone")
+		end
+		return once(body.request_id, function()
+			a.coins += reward.coins
+			a.xp += reward.xp
+			a.weekXp += reward.xp
+			return true, 200, { ok = true, duplicate = false, milestone = body.milestone, xp = reward.xp, coins = reward.coins, linked = true }
+		end)
+	elseif action == "quiz_answers" then
+		-- PROPOSED action: test numbers (5 XP a right answer); every mock question's answer is option 2
+		local right, wrong = 0, 0
+		for _, ans in (if type(body.answers) == "table" then body.answers else {}) do
+			if ans.choice == 1 then
+				right += 1
+			else
+				wrong += 1
+			end
+		end
+		a.xp += right * 5
+		a.weekXp += right * 5
+		return true, 200, { linked = true, right = right, wrong = wrong, xp = right * 5 }
 	elseif action == "boost" then
 		local stages = body.stages
 		if type(stages) ~= "number" or stages < 0 or stages > 7 or stages % 1 ~= 0 then

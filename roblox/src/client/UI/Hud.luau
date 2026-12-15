@@ -133,7 +133,7 @@ function Hud.mount(gui: ScreenGui, actions: Actions)
 		Parent = gui,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -16, 0.5, 0),
-		Size = UDim2.fromOffset(140, 360),
+		Size = UDim2.fromOffset(140, 410),
 		BackgroundTransparency = 1,
 	}, { UI.list(Enum.FillDirection.Vertical, 8, Enum.HorizontalAlignment.Right) })
 	local function item(text: string, color: Color3, order: number, fn: () -> ()): TextButton
@@ -156,7 +156,10 @@ function Hud.mount(gui: ScreenGui, actions: Actions)
 	item("Pets", UI.C.Steel, 5, function()
 		actions.open("Pets")
 	end)
-	item("Theme", UI.C.Deep, 6, function()
+	item("Awards", UI.C.Gold, 6, function()
+		actions.open("Awards")
+	end).TextColor3 = UI.C.Night
+	item("Theme", UI.C.Deep, 7, function()
 		actions.open("Theme")
 	end)
 end

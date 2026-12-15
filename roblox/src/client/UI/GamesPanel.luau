@@ -37,13 +37,13 @@ function GamesPanel.mount(gui: ScreenGui, close: () -> (), toast: (string, strin
 	UI.text({
 		Parent = body,
 		Text = string.format(
-			"Entry: %d tokens. The winners share the pot. Most you can win: %d tokens a day, and in one game 1v1 %d, Team %d, Free-for-all %d. After %d games in a day against the same players, games with them are just for fun.",
+			"Games: Falling Tiles, Orb Rush and Quiz Battle (one is picked each match). Entry: %d tokens. The winners share the pot. Most you can win: %d tokens a day, and in one game 1v1 %d, Team %d, Free-for-all %d. After %d games in a day against the same players, games with them are just for fun.",
 			Config.MiniGames.EntryTokens, Config.MiniGames.DailyTokenCap,
 			Config.MiniGames.Modes["1v1"].GameTokenCap, Config.MiniGames.Modes.team.GameTokenCap, Config.MiniGames.Modes.ffa.GameTokenCap,
 			Config.MiniGames.SameOpponentPaidGames
 		),
 		TextSize = 14,
-		Size = UDim2.new(1, 0, 0, 74),
+		Size = UDim2.new(1, 0, 0, 78),
 	})
 	local cards = UI.new("Frame", { Parent = body, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 84), Size = UDim2.new(1, 0, 0, 170) }, { UI.list(Enum.FillDirection.Horizontal, 10) })
 	for i, mode in Config.MiniGames.ModeOrder do

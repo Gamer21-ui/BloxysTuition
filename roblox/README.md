@@ -15,6 +15,10 @@ What's in it:
   1.5x coins). Five pets, bought with coins, follow you around. The website applies the boost, then its caps.
 - **Phase 8, revision speed-ups**: while a build runs, "Revise: build faster" in the Build menu asks O/AS/A Level
   revision questions (the tutor's own first). Each right answer takes 10% off that build, at most half.
+- **Phase 9**: level tracks (AS one-year milestone, A Level fast track hidden from the boards), all-time and weekly
+  leaderboards in the hub, a monthly vote for a title or trail, tycoon completion rewards with the permanent
+  Headmaster title, the Quiz Battle mini-game, and sprinting. Walk-in buildings each have an interaction spot for
+  later (see `docs/FUTURE-IDEAS.md`).
 
 ![Full campus](docs/preview-campus.jpg)
 ![Courtyard close-up](docs/preview-courtyard.jpg)
@@ -159,7 +163,7 @@ a random motivational message. Edit the messages, the doodles shown on flipping 
 in `src/shared/Motivation.luau`. One message per player every 8 seconds; it gives no coins or tokens.
 - Notes on the flipping pages: test mode uses fake notes. The website doesn't send notes yet; `Api.notes` asks the
   proposed `notes` action once `Api.NotesLive` is set to true. Until then the pages show the doodles.
-- If the page writing shows upside down, set `PAGE_TEXT_ROTATION` to 180 in `Hub.luau`.
+- If the page writing shows upside down, set `PAGE_TEXT_ROTATION` to -90 in `Hub.luau`.
 
 ### Day and night
 One day takes `Config.DayNight.CycleMinutes` (20) minutes, the same moment for everyone (`src/shared/DayCycle.luau`,
@@ -193,6 +197,48 @@ book's light stays on by day at 45% and is brightest at night.
 - No XP, coins or tokens from these: the reward is the shorter timer. Wrong bank answers go to the student's
   Fix my mistakes deck on the website. Code: `Services/SpeedupService.luau`, `client/UI/SpeedupPanel.luau`.
 
+### Level tracks (Phase 9)
+`src/shared/Tracks.luau`, from the website's `tier`:
+- **O Level**: the normal track, on the leaderboards.
+- **AS Level**: the normal track, on the leaderboards, plus the **one-year milestone** at 52 weeks enrolled: the
+  permanent title "AS Achiever" and a one-off reward the website decides (proposed `milestone` action).
+- **A Level (A2)**: the fast track (stages about 40% of the price, week-gates 3.5x shorter, `Config.Tycoon.FastTrack`)
+  and **hidden from the leaderboards**, so the boards stay fair. A student who moves onto it is taken off them.
+
+### Leaderboards
+Two boards in the hub plaza: **All-time XP** and **This week** (top 10, re-read every minute; `src/shared/Boards.luau`,
+`Services/LeaderboardService.luau`). Scores are the website's `xp` and the proposed `week_xp`, saved in
+OrderedDataStores; the weekly store is new each Monday 00:00 UTC, so it starts again by itself. Names shown are Roblox
+usernames, never website names. Test mode shows five made-up rows and writes to separate test stores.
+
+### Tycoon completion and milestones
+Finishing every stage gives the **Headmaster** title and the **Headmaster's trail** for good (saved in the `Awards`
+DataStore, apart from the school), confetti, and a one-off reward the website decides (proposed `milestone`,
+`tycoon_complete`; paid once, retried each visit until the website confirms). The 2.5x completion boost (Phase 6)
+still applies on top.
+
+### Monthly vote and titles
+Menu > **Awards**: vote once a month (linked students) for one of three items (titles or trails,
+`src/shared/VoteCatalog.luau` / `Titles.luau`; set a month's three items in `VoteCatalog.Ballots`, otherwise they
+rotate). Next month anyone can claim the winner for free and keep it. Tie: the one listed first wins; no votes, no
+winner. The same menu wears titles and trails: the title shows over your head for everyone, and the website title
+is the default. Only looks: nothing to buy, no tokens, no Robux.
+
+### Quiz Battle (Phase 9 mini-game)
+Picked at random with Falling Tiles and Orb Rush; 1v1, Team and Free-for-all; the same 5-token entry, payouts and caps.
+1. Question round: 3 questions, 12 seconds each, from **each player's own** O/AS/A Level subjects
+   (`speedup_questions`, the tutor's own first), then any subject (`questions`), then a small general bank
+   (`MiniGames/QuizFallback.luau`) so it always works. Right answers stay on the server.
+2. Edge: each right answer gives +25 health and +15% hit damage (3 right: 175 health, 1.45x).
+3. Fight on a round stage with a book (click or tap to swing, knockback). Knocked off or out of health = out; last
+   one (or team) standing wins; at 75 seconds the most health left (as a share of their maximum) wins.
+Answers go to the website afterwards (proposed `quiz_answers`: XP for right ones, wrong ones to the mistakes tab).
+Numbers: `Config.QuizBattle`. Rules: `src/shared/QuizBattleRules.luau` (tested).
+
+### Sprinting
+Hold Shift (L3 on a gamepad; a Sprint button on touch screens switches it on and off): 28 instead of 16.
+Off during mini-games. `Config.Sprint`.
+
 ---
 
 ## Website API the game expects
@@ -218,6 +264,24 @@ API version 4 (the contract is `docs/ROBLOX-API.md` on the website branch). Ever
 `spend`, `convert` and `boost` are API v3 (website SQL `0042_game_spend_convert.sql`). A repeated request id
 charges nothing and still answers ok, so the item is given whenever `ok` is true and never when it is false.
 
+### What the website must add (proposed, test mode fakes all of it)
+Each proposed action is switched on in the game by setting its flag in `Api.Live` (`Api.luau`) to true once the
+website answers it. Until then the game skips it outside test mode (the in-game parts still work).
+
+1. **`profile.week_xp`** (number): XP earned since Monday 00:00 UTC, counted like `xp`. Feeds the weekly board.
+   The profile's existing `xp` (all-time) and `title` (the website title) are used too.
+2. **`notes`** (Phase 8 book): `{ roblox_id, count 1-20 }` -> `{ linked, notes = [ { id, topic, text, from_tutor } ] }`.
+   Flag `Api.Live.notes`.
+3. **`milestone`**: `{ roblox_id, milestone, request_id }` -> `{ ok, duplicate, milestone, xp, coins }`.
+   `milestone` is `tycoon_complete` or `as_one_year`; `request_id` is `ms-<roblox_id>-<milestone>`. The website picks
+   the reward (test mode uses 250 XP + 50 coins and 150 XP + 25 coins), pays it once per student per milestone, and
+   for `as_one_year` should check the tier is AS and 52+ weeks enrolled itself. Unknown milestone: 400. Not linked:
+   `{ ok = false, error = "not_linked" }`. Flag `Api.Live.milestone`.
+4. **`quiz_answers`**: `{ roblox_id, match_id, answers = [ { question_id, choice, ms } ] }` ->
+   `{ linked, right, wrong, xp }`. Question ids are ones the website gave out (`speedup_questions` / `questions`);
+   it checks each answer itself, gives XP for right ones under the daily cap (no coins: the match prize is tokens),
+   puts wrong ones on the mistakes tab, and counts each `match_id` once. Flag `Api.Live.quiz_answers`.
+
 ---
 
 ## Files
@@ -231,19 +295,27 @@ src/shared/                 ReplicatedStorage.Shared (server + client)
   BoostRules.luau, PetCatalog.luau  boost maths (tested) and the pets
   MiniGameRules.luau        pure token rules (tested)
   LinkCode.luau, Theme.luau, Net.luau, Format.luau
+  Tracks.luau, Boards.luau  level tracks and milestones; leaderboard week maths (tested)
+  Titles.luau, VoteCatalog.luau  titles and trails; the monthly vote (tested)
+  QuizBattleRules.luau      Quiz Battle edge and ranking (tested)
+  Places.luau               the walk-in buildings and their interaction spots
 src/server/                 ServerScriptService.Server (never visible to players)
   Main.server.luau          starts everything
   Services/Api.luau         the only door to the website
   Services/MockBackend.luau fake website for Studio tests
-  Services/...              Link, Economy, Tycoon, MiniGame, Profiles, State, Remotes, Store, Boosts, PetService
+  Services/...              Link, Economy, Tycoon, MiniGame, Profiles, State, Remotes, Store, Boosts, PetService,
+                            Leaderboard, Awards (milestones, votes, titles), Place (walk-in interactions)
+  Places/<id>.luau          one interaction handler per walk-in building ("coming soon" for now)
   Builders/Tycoon/*.luau    one module per tycoon model (26), swap any for a custom mesh later
   Builders/Kit.luau         part helpers (blocks, wedges, cylinders, unions), Shell.luau walls, Scaffold.luau
   Builders/Pets/*.luau      one module per pet model (5)
   Builders/Arena/           mini-game arenas
-  MiniGames/                FallingTiles, OrbRush, Common
+  MiniGames/                FallingTiles, OrbRush, QuizBattle (+ QuizRound, QuizFallback), Common
   World/                    Hub (plaza, kiosks, pads, lighting) and Plots
-src/client/                 StarterPlayerScripts.Client: HUD, link screen, build menu, converter, mini-games, pets
-tests/run.luau              204 checks of the economy, boost and speed-up rules (run with Lune)
+src/client/                 StarterPlayerScripts.Client: HUD, link screen, build menu, converter, mini-games, pets,
+                            awards, the Quiz Battle card, sprinting, confetti
+tests/run.luau              451 checks of the rules and the campus layout (run with Lune)
+docs/FUTURE-IDEAS.md        later ideas: interactables in each room, base customisation (not built)
 tools/preview/              renders builder output to images outside Roblox
 ```
 
@@ -276,7 +348,7 @@ same name and returns a Model at the given origin. Nothing else needs to change.
 
 ```
 cd roblox
-lune run tests/run                                 # rules + layout: [OK] 416 passed
+lune run tests/run                                 # rules + layout: [OK] 451 passed
 rojo sourcemap default.project.json -o sourcemap.json
 luau-lsp analyze --definitions=globalTypes.d.luau --sourcemap=sourcemap.json src   # Roblox type check, clean
 rojo build default.project.json -o /tmp/academy.rbxlx

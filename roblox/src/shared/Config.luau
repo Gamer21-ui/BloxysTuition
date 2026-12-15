@@ -68,6 +68,30 @@ Config.MiniGames = {
 	MaxArenas = 6,
 }
 
+-- Quiz Battle (Phase 9 mini-game): a short question round from each player's own O/AS/A Level subjects, then a
+-- fight on a round stage. Every right answer gives an edge in the fight. Same entry, payouts and caps as the other
+-- mini-games (Config.MiniGames); right answers are also sent to the website for its XP and the mistakes tab.
+Config.QuizBattle = {
+	Questions = 3, -- questions each player answers before the fight
+	AnswerSeconds = 12, -- time for each question
+	FightSeconds = 75, -- the fight ends after this; most health left (as a share of their maximum) wins
+	BaseHealth = 100,
+	HealthPerRight = 25, -- +25 health for each right answer (3 right: 175)
+	BaseDamage = 14, -- damage of one hit with the book
+	DamagePerRight = 0.15, -- +15% damage for each right answer (3 right: 1.45x)
+	HitRange = 8, -- studs
+	HitCooldown = 0.55, -- seconds between swings
+	Knockback = 45,
+	ArenaSize = 70, -- the stage's diameter in studs
+}
+
+-- Sprinting (hold Shift, or the Sprint button on touch screens). Off during mini-games, so matches stay fair.
+Config.Sprint = {
+	Enabled = true,
+	WalkSpeed = 16, -- Roblox's normal speed
+	SprintSpeed = 28,
+}
+
 -- Boosts (Phase 6): what the tycoon and pets add to the XP and coins a student earns on the website.
 -- The website applies them first and its caps (daily XP, 175 coins a week) after, so caps always hold.
 Config.Boosts = {

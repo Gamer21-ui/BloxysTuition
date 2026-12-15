@@ -40,11 +40,24 @@ Api.Actions = {
 	boost = true, -- v3: { roblox_id, stages 0-7, pet } -> { linked, xp_mult, coin_mult }
 	speedup_questions = true, -- v4: { roblox_id, count 1-10 } -> { linked, questions = { { id, kind, prompt, options, correct, explanation } } }
 	speedup = true, -- v4: { roblox_id, build_id, build_seconds, answers } -> { ok, right, wrong, ignored, cut_seconds, ... }
-	-- PROPOSED, not on the website yet (only the test-mode fake website answers it; see Api.NotesLive):
+	-- PROPOSED, not on the website yet (only the test-mode fake website answers them; see Api.Live):
 	notes = true, -- { roblox_id, count 1-20 } -> { linked, notes = { { id, topic, text, from_tutor } } }
+	milestone = true, -- Phase 9: { roblox_id, milestone, request_id } -> { ok, duplicate, xp, coins } (the website picks the reward)
+	quiz_answers = true, -- Phase 9: { roblox_id, match_id, answers } -> { linked, right, wrong, xp } (XP + mistakes tab, no coins)
 }
--- Set to true once the website answers "notes". Until then only test mode asks for notes.
-Api.NotesLive = false
+-- Set each to true once the website answers that action. Until then only test mode calls it.
+Api.Live = {
+	notes = false,
+	milestone = false,
+	quiz_answers = false,
+}
+Api.NotesLive = Api.Live.notes
+
+-- may the game call this proposed action now? (always in test mode)
+function Api.canUse(action: string): boolean
+	local live = (Api.Live :: { [string]: boolean })[action]
+	return live ~= false or Api.isMock()
+end
 Api.Timeout = 15
 Api.Retries = 2 -- extra tries on network errors, 429 and 5xx (v2: every call can be repeated with the same body)
 
@@ -67,6 +80,9 @@ export type Balance = {
 	convertRate: number?, -- coins per token
 	convertMax: number?, -- most tokens they can convert right now (weekly coin cap)
 	theme: { [string]: any }?, -- the GUI theme picked on the website: { name, background, surface, accent, text } ("#RRGGBB")
+	xp: number?, -- all-time website XP (the all-time leaderboard)
+	weekXp: number?, -- XP earned this week, from Monday 00:00 UTC (PROPOSED profile field `week_xp`: the weekly board)
+	siteTitle: string?, -- the title picked on the website, shown over their head if they choose it
 }
 
 -- ---------------------------------------------------------------- settings
@@ -304,6 +320,9 @@ function Api.normalizeBalance(data: { [string]: any }?): Balance
 		convertRate = num(convert.convert_rate, convert.rate, convert.convert_coins_per_token),
 		convertMax = num(convert.convert_max, convert.max),
 		theme = if type(p.theme) == "table" then p.theme :: any else nil,
+		xp = num(p.xp, p.total_xp),
+		weekXp = num(p.week_xp, p.xp_week, p.weekly_xp),
+		siteTitle = if type(p.title) == "string" and p.title ~= "" then p.title else nil,
 	}
 end
 
@@ -511,6 +530,26 @@ end
 
 -- Phase 6: tycoon stages complete and the best pet owned; the website works the multipliers out itself
 -- (game_set_boost in 0041_game_boosts.sql) and applies them before its caps.
+-- ---------------------------------------------------------------- Phase 9 (PROPOSED actions)
+
+export type MilestoneReward = { already: boolean, xp: number, coins: number }
+
+-- A one-off milestone (tycoon_complete, as_one_year): the WEBSITE decides the reward and pays it once per student
+-- (request_id "ms-<userId>-<milestone>" makes a repeat harmless).
+function Api.milestone(userId: number, milestone: string): (Result, MilestoneReward?)
+	local r = Api.request("milestone", { roblox_id = userId, milestone = milestone, request_id = "ms-" .. userId .. "-" .. milestone })
+	if not r.ok or type(r.data) ~= "table" then
+		return r, nil
+	end
+	return r, { already = r.data.duplicate == true or r.data.already == true, xp = num(r.data.xp) or 0, coins = num(r.data.coins) or 0 }
+end
+
+-- Quiz Battle answers: the website checks them, gives XP for right ones (daily cap, no coins) and adds wrong ones to
+-- the mistakes tab. The same match_id twice counts once.
+function Api.quizAnswers(userId: number, matchId: string, answers: { Answer }): Result
+	return Api.request("quiz_answers", { roblox_id = userId, match_id = matchId, answers = answers })
+end
+
 function Api.setBoost(userId: number, stages: number, pet: string?): (Result, number?, number?)
 	local r = Api.request("boost", { roblox_id = userId, stages = stages, pet = pet or "" })
 	if r.ok and type(r.data) == "table" then

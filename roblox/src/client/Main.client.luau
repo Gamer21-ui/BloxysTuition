@@ -13,6 +13,10 @@ local GamesPanel = require(script.Parent.UI.GamesPanel)
 local PetsPanel = require(script.Parent.UI.PetsPanel)
 local SpeedupPanel = require(script.Parent.UI.SpeedupPanel)
 local ThemePanel = require(script.Parent.UI.ThemePanel)
+local AwardsPanel = require(script.Parent.UI.AwardsPanel)
+local QuizPanel = require(script.Parent.UI.QuizPanel)
+local Celebrate = require(script.Parent.UI.Celebrate)
+local Sprint = require(script.Parent.Sprint)
 local Confirm = require(script.Parent.UI.Confirm)
 local UI = require(script.Parent.UI.Kit)
 local Theme = require(game:GetService("ReplicatedStorage").Shared.Theme)
@@ -37,6 +41,7 @@ local panels: { [string]: Panel } = {
 	Pets = PetsPanel :: any,
 	Speedup = SpeedupPanel :: any,
 	Theme = ThemePanel :: any,
+	Awards = AwardsPanel :: any,
 	Confirm = Confirm :: any,
 }
 
@@ -72,6 +77,9 @@ GamesPanel.mount(gui, closeAll, Toasts.show)
 PetsPanel.mount(gui, closeAll, Toasts.show)
 SpeedupPanel.mount(gui, closeAll, Toasts.show)
 ThemePanel.mount(gui, closeAll, Toasts.show)
+AwardsPanel.mount(gui, closeAll, Toasts.show)
+QuizPanel.mount(gui, Toasts.show)
+Celebrate.mount(gui)
 Confirm.mount(gui)
 BuildPanel.onSpeedup = function()
 	open("Speedup")
@@ -134,10 +142,14 @@ end)
 ClientState.event("Open").OnClientEvent:Connect(function(name: string)
 	open(name)
 end)
+ClientState.event("Celebrate").OnClientEvent:Connect(function()
+	Celebrate.burst()
+end)
 
 Float.start() -- the hub's floating book and its light
 BookPages.start() -- its turning pages and the message page
 DayNight.start() -- day and night, lamps on at night
+Sprint.start() -- hold Shift to run (the campus is big)
 
 ClientState.set(ClientState.invoke("GetState"))
 

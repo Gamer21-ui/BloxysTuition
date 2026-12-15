@@ -24,7 +24,9 @@ local Common = require(script.Parent.Parent.MiniGames.Common)
 local GAMES: { Common.Game } = {
 	require(script.Parent.Parent.MiniGames.FallingTiles) :: any,
 	require(script.Parent.Parent.MiniGames.OrbRush) :: any,
+	require(script.Parent.Parent.MiniGames.QuizBattle) :: any,
 }
+local QuizRound = require(script.Parent.Parent.MiniGames.QuizRound)
 
 local MiniGameService = {}
 
@@ -212,6 +214,11 @@ local function runMatch(mode: string, players: { Player })
 				if Common.present(p) then
 					Remotes.fire(p, "Match", kind, data)
 				end
+			end
+		end,
+		sendTo = function(p, kind, data)
+			if Common.present(p) then
+				Remotes.fire(p, "Match", kind, data)
 			end
 		end,
 		out = function(p)
@@ -406,6 +413,10 @@ function MiniGameService.start(spawnCFrame: CFrame)
 		local ok, message = MiniGameService.join(player, mode)
 		State.push(player)
 		return { ok = ok, message = message }
+	end)
+	-- Quiz Battle answers (checked on the server when the question closes)
+	Remotes.handle("QuizAnswer", 30, function(player, questionId: any, choice: any)
+		return QuizRound.answer(player, questionId, choice)
 	end)
 	Remotes.handle("QueueLeave", 20, function(player)
 		MiniGameService.leave(player)

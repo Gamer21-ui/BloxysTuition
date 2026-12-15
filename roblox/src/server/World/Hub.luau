@@ -28,6 +28,7 @@ export type Built = {
 	bookPrompt: ProximityPrompt,
 	bookClick: ClickDetector,
 	queuePads: { [string]: { pad: BasePart, prompt: ProximityPrompt, label: TextLabel } },
+	boards: { [string]: Board }, -- "all" and "week" (LeaderboardService fills them in)
 }
 
 local function dir(deg: number): Vector3
@@ -82,6 +83,50 @@ local function prompt(parent: BasePart, action: string, object: string, key: Enu
 	p.RequiresLineOfSight = false
 	p.Parent = parent
 	return p
+end
+
+export type Board = { rows: { TextLabel }, footer: TextLabel }
+
+-- A leaderboard: a framed screen on two posts. Rows are filled in by LeaderboardService.
+local function board(folder: Instance, cf: CFrame, title: string, color: Color3): Board
+	local m = Kit.model(title .. "Board", folder)
+	local W, H = 12, 13
+	Kit.block(m, Vector3.new(W + 3, 1, 3), cf * CFrame.new(0, 0.5, 0), C.Stone)
+	for _, x in { -W / 2 - 0.6, W / 2 + 0.6 } do
+		Kit.block(m, Vector3.new(1, H + 3, 1), cf * CFrame.new(x, (H + 3) / 2 + 1, 0.25), C.Navy) -- (back face clear of the frame's)
+	end
+	Kit.block(m, Vector3.new(W + 0.8, H + 0.8, 0.6), cf * CFrame.new(0, H / 2 + 3, 0.5), color)
+	local screen = Kit.block(m, Vector3.new(W, H, 0.4), cf * CFrame.new(0, H / 2 + 3, 0.15), C.Night)
+	Kit.lamp(Kit.glow(Kit.block(m, Vector3.new(W + 2.4, 0.6, 1.4), cf * CFrame.new(0, H + 4.1, 0.4), color), color, 12))
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	gui.Parent = screen
+	local function line(y: number, h: number, text: string, size: number, col: Color3, font: Enum.Font): TextLabel
+		local t = Instance.new("TextLabel")
+		t.BackgroundTransparency = 1
+		t.Position = UDim2.fromOffset(24, y)
+		t.Size = UDim2.new(1, -48, 0, h)
+		t.Text = text
+		t.TextSize = size
+		t.TextColor3 = col
+		t.Font = font
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.TextTruncate = Enum.TextTruncate.AtEnd
+		t.Parent = gui
+		return t
+	end
+	local head = line(14, 56, title, 44, color, Enum.Font.GothamBlack)
+	head.TextXAlignment = Enum.TextXAlignment.Center
+	local rows = {}
+	for i = 1, 10 do
+		table.insert(rows, line(84 + (i - 1) * 38, 36, "", 26, if i <= 3 then C.Gold else C.Ice, Enum.Font.GothamBold))
+	end
+	local footer = line(H * 40 - 56, 40, "", 20, C.Glow, Enum.Font.Gotham)
+	footer.TextXAlignment = Enum.TextXAlignment.Center
+	return { rows = rows, footer = footer }
 end
 
 local function kiosk(folder: Instance, cf: CFrame, title: string, color: Color3): BasePart
@@ -331,6 +376,12 @@ function Hub.build(): Built
 		pads[mode] = { pad = pad, prompt = p, label = label }
 	end
 
+	-- leaderboards, between the roads, facing the spawn
+	local boards = {
+		all = board(folder, CFrame.lookAt(dir(67.5) * 33, Vector3.zero), "ALL-TIME XP", C.Gold),
+		week = board(folder, CFrame.lookAt(dir(292.5) * 33, Vector3.zero), "THIS WEEK", C.Sky),
+	}
+
 	Kit.unfight(folder)
 	return {
 		folder = folder,
@@ -341,6 +392,7 @@ function Hub.build(): Built
 		bookPrompt = bookPrompt,
 		bookClick = bookClick,
 		queuePads = pads,
+		boards = boards,
 	}
 end
 
