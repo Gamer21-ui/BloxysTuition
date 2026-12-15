@@ -68,3 +68,36 @@ The plan file isn't in the repo, so these are short notes on the five titles Fun
 - **Study squads**: small groups of students who play and revise together, with shared goals.
 - **Tutor events**: the tutor starts a special event for everyone (a quiz night, a double-XP hour) from the website.
 - **Weekly parent report**: a short weekly summary for parents of what the student studied and achieved.
+
+## Round 7 ideas (not built)
+
+### Interactive lessons from the website, inside the game
+- **What**: the website's chapters (parts with text and video) and its live lessons (the tutor drives an interactive
+  visualization, students answer checkpoints) playable in the game. A "Lecture Hall" room in the Great Hall or the
+  Classroom: students sit (SeatService already does seats), a big screen shows the lesson step by step.
+- **Solo**: a student opens a chapter part they're on; the game shows its text in pages (like the Book of
+  Knowledge) and its checkpoint questions as a QuizPanel card. Videos can't play from YouTube in Roblox, so a video
+  part shows "watch this on the website" instead (no link, per the rules: just the words).
+- **Live**: when the tutor runs a live lesson on the website, students in the game see the same step on the hall's
+  screen and answer the checkpoint there. The website stays the judge: answers go to it and it pays its capped
+  rewards (+10 XP +2 coins, 100 XP a day), exactly as on the website. Never paid twice for one checkpoint.
+- **Website API needed** (a request, not built): `lesson_parts` (chapter parts for the student, text only) and
+  `live_state` (current live lesson, step and checkpoint prompt, no keys) plus `live_answer` (one try, checked on the
+  website). The visualizations themselves are website code; the game would show a simpler version of each step
+  (title, text, the checkpoint question), not the animation.
+- **Why it fits**: revision inside the place they already hang out in, with friends sitting next to them.
+
+### A black market seller in the game
+- **What**: the website's secret Black Market and its seller, Mr. Shades, as a character hidden somewhere on campus
+  (behind the Clock Tower at night only, say). Built from Parts like the pets, with a little stall.
+- **What he sells in the game**: only game cosmetics and fun, never tokens, never Robux, never anything that gives
+  coins or XP. E.g. a "Shady" title, a smoke trail, a disguise hat, a lantern for the night. Paid in coins through
+  the website's spend (Api.spend, item `bm:...`), so the website keeps the books.
+- **His personality from the website**: he doesn't deal with the owner ("Nice try."); he haggles (a few chat
+  choices, the server decides the discount, 0/15/25/50%, one use, 15 minutes); he charges loiterers with overdue
+  homework 10% more (the website knows this: an API field `loiterer` would tell the game).
+- **The Heist** (later, maybe): his vault in the game as a short obby plus 3 quick questions, using the website's
+  heist rules (unlock conditions, odds from right answers, one try a week). The website decides the outcome and the
+  coins; the game only plays the scene.
+- **Rules to keep**: the website owns every price and every coin; the game only shows and asks. Nothing bought from
+  him can be sold on or traded for tokens.
