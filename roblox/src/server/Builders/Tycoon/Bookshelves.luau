@@ -7,13 +7,13 @@ local BOOK_COLORS = { C.Sky, C.Gold, C.Token, C.Glow, C.Danger, C.Good, C.White 
 
 local function shelf(m: Instance, cf: CFrame, length: number, seed: number)
 	local h = 8
-	Kit.block(m, Vector3.new(length, h, 0.3), cf * CFrame.new(0, h / 2, 0.75), C.Wood)
+	Kit.block(m, Vector3.new(length + 0.4, h, 0.3), cf * CFrame.new(0, h / 2, 0.75), C.Wood) -- past the uprights: no shared end faces
 	Kit.block(m, Vector3.new(0.3, h, 1.6), cf * CFrame.new(-length / 2, h / 2, 0), C.Wood)
 	Kit.block(m, Vector3.new(0.3, h, 1.6), cf * CFrame.new(length / 2, h / 2, 0), C.Wood)
 	local rng = Random.new(seed)
 	for level = 0, 3 do
 		local y = 0.3 + level * 2
-		Kit.block(m, Vector3.new(length, 0.25, 1.6), cf * CFrame.new(0, y, 0), C.WoodLight)
+		Kit.block(m, Vector3.new(length, 0.25, 1.5), cf * CFrame.new(0, y, 0), C.WoodLight) -- a hair shallower than the uprights
 		local x = -length / 2 + 0.4
 		while x < length / 2 - 0.6 do
 			local bw = rng:NextNumber(0.35, 0.7)

@@ -14,8 +14,9 @@ return function(origin: CFrame): Model
 	Kit.glow(Kit.block(m, Vector3.new(0.4, 8, 0.4), Kit.at(origin, -3.5, 5, -10.4), C.Glow), C.Glow, 8)
 	Kit.glow(Kit.block(m, Vector3.new(0.4, 8, 0.4), Kit.at(origin, 3.5, 5, -10.4), C.Glow), C.Glow, 8)
 	-- roof
-	Kit.block(m, Vector3.new(25, 1, 21), Kit.at(origin, 0, 13.5, 0), C.Navy)
-	Kit.glow(Kit.block(m, Vector3.new(25.2, 0.3, 21.2), Kit.at(origin, 0, 13.1, 0), C.Sky))
+	-- roof overhangs the trim band (which ends at 12.6 / 10.5) so their edges don't share a plane
+	Kit.block(m, Vector3.new(25.8, 1, 21.8), Kit.at(origin, 0, 13.5, 0), C.Navy)
+	Kit.glow(Kit.block(m, Vector3.new(26.1, 0.3, 22.1), Kit.at(origin, 0, 13.05, 0), C.Sky))
 	local sign = Kit.block(m, Vector3.new(10, 1.8, 0.4), Kit.at(origin, 0, 15, -10.2), C.Night)
 	Kit.label(sign, "TECH BLOCK", Enum.NormalId.Front, C.Glow)
 	return Kit.anchor(m, origin)

@@ -1,5 +1,6 @@
 --!strict
--- Four house banners on tall poles round the courtyard.
+-- Four house banners on tall poles round the courtyard. Each flag hangs from an arm beside its pole (on the
+-- outer side), so the pole never crosses the house name.
 local Kit = require(script.Parent.Parent.Kit)
 local C = Kit.C
 
@@ -13,9 +14,11 @@ return function(origin: CFrame): Model
 		Kit.block(m, Vector3.new(2, 0.6, 2), cf * CFrame.new(0, 0.3, 0), C.Stone)
 		Kit.cylinder(m, 15, 0.5, cf * CFrame.new(0, 7.8, 0), C.Navy)
 		Kit.lamp(Kit.glow(Kit.ball(m, 0.9, cf * CFrame.new(0, 15.6, 0), C.Gold)))
-		Kit.block(m, Vector3.new(3.4, 0.3, 0.3), cf * CFrame.new(0, 14.4, 0), C.Gold)
-		local flag = Kit.block(m, Vector3.new(3, 6, 0.15), cf * CFrame.new(0, 11.2, -0.1), HOUSES[i][2])
-		Kit.block(m, Vector3.new(3.2, 0.4, 0.3), cf * CFrame.new(0, 8, -0.1), C.Gold)
+		local out = if s[1] < 0 then -1 else 1
+		local fx = out * 2.1 -- flag centre: clear of the pole (radius 0.25)
+		Kit.block(m, Vector3.new(4, 0.3, 0.3), cf * CFrame.new(out * 1.9, 14.4, 0), C.Gold) -- arm
+		local flag = Kit.block(m, Vector3.new(3, 6, 0.15), cf * CFrame.new(fx, 11.2, 0), HOUSES[i][2])
+		Kit.block(m, Vector3.new(3.2, 0.4, 0.3), cf * CFrame.new(fx, 8, 0), C.Gold)
 		Kit.label(flag, HOUSES[i][1], Enum.NormalId.Front, C.Night)
 		Kit.label(flag, HOUSES[i][1], Enum.NormalId.Back, C.Night)
 	end

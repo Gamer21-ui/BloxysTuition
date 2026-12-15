@@ -13,7 +13,7 @@ return function(origin: CFrame): Model
 			Kit.block(m, Vector3.new(1, 24, 1), Kit.at(origin, x, 14, z), C.Royal)
 		end
 	end
-	Kit.block(m, Vector3.new(9, 1, 9), Kit.at(origin, 0, 26.5, 0), C.Gold)
+	Kit.block(m, Vector3.new(9.4, 1, 9.4), Kit.at(origin, 0, 26.5, 0), C.Gold) -- wider than the corner posts (4.5)
 	-- clock section with faces on all four sides
 	Kit.block(m, Vector3.new(8, 8, 8), Kit.at(origin, 0, 31, 0), C.Navy)
 	local clock = Kit.model("Clock", m)

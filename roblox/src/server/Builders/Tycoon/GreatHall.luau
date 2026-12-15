@@ -13,9 +13,8 @@ return function(origin: CFrame): Model
 	Kit.block(m, Vector3.new(W + 2, 1, D + 4), Kit.at(origin, 0, 1.5, -1), C.Ice)
 	Kit.block(m, Vector3.new(W - 2, 0.2, D - 2), Kit.at(origin, 0, 2.1, 0), C.Wood)
 	Shell(m, origin * CFrame.new(0, 2, 0), W, D, H, { wall = C.Deep, trim = C.Gold, windows = 2, doorWidth = 8, doorHeight = 10 })
-	-- portico columns in front
-	for i = 0, 5 do
-		local x = -W / 2 + 2 + i * (W - 4) / 5
+	-- portico columns: two each side, so the doorway (8 wide) and the GREAT HALL sign (12 wide) stay clear
+	for _, x in { -W / 2 + 2, -7.6, 7.6, W / 2 - 2 } do
 		Kit.cylinder(m, H, 1.6, Kit.at(origin, x, 2 + H / 2, -D / 2 - 2.5), C.Ice)
 		Kit.block(m, Vector3.new(2.2, 0.6, 2.2), Kit.at(origin, x, 2.3, -D / 2 - 2.5), C.Gold)
 		Kit.block(m, Vector3.new(2.2, 0.6, 2.2), Kit.at(origin, x, 2 + H - 0.3, -D / 2 - 2.5), C.Gold)

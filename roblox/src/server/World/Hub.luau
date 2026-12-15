@@ -5,13 +5,17 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Catalog = require(ReplicatedStorage.Shared.TycoonCatalog)
 local Motivation = require(ReplicatedStorage.Shared.Motivation)
 local Kit = require(script.Parent.Parent.Builders.Kit)
 local C = Kit.C
 
 local Hub = {}
 
-Hub.PlotRadius = 180
+-- 8 plots of PlotSize round the hub. PlotRadius keeps neighbouring plots about 30 studs apart at their nearest
+-- corners (check this if PlotSize or PlotCount changes).
+Hub.PlotSize = Catalog.PlotSize
+Hub.PlotRadius = 550
 Hub.PlotCount = 8
 Hub.PlazaRadius = 40
 
@@ -96,9 +100,10 @@ end
 -- attributes, see client/Float.luau). Touching the light shows a motivational message (BookService).
 local BOOK_AT = Vector3.new(0, 11, 0)
 Hub.BookCentre = BOOK_AT
--- Page text is a SurfaceGui on the top (and, for the turning page, bottom) face. If it shows upside down in
--- Studio, set this to 180.
-local PAGE_TEXT_ROTATION = 0
+-- Page text is a SurfaceGui on the top (and, for the turning page, bottom) face. A top face's GUI runs along
+-- the page's length (Z), so the text is turned 90 degrees to read across the page, left to right.
+-- If it reads upside down in Studio, use -90.
+local PAGE_TEXT_ROTATION = 90
 
 -- a page's writing: wrapped, scaled to fit, padded so it stays inside the page
 local function pageText(part: BasePart, face: Enum.NormalId, text: string)
@@ -113,7 +118,12 @@ local function pageText(part: BasePart, face: Enum.NormalId, text: string)
 	local t = Instance.new("TextLabel")
 	t.Name = "Text"
 	t.BackgroundTransparency = 1
-	t.Size = UDim2.fromScale(1, 1)
+	-- turned a quarter: the label is the page's width by its length, centred, then rotated to fill the face
+	t.AnchorPoint = Vector2.new(0.5, 0.5)
+	t.Position = UDim2.fromScale(0.5, 0.5)
+	t.Size = if math.abs(PAGE_TEXT_ROTATION) == 90
+		then UDim2.fromOffset(part.Size.X * gui.PixelsPerStud, part.Size.Z * gui.PixelsPerStud)
+		else UDim2.fromScale(1, 1)
 	t.Rotation = PAGE_TEXT_ROTATION
 	t.Text = text
 	t.TextWrapped = true
@@ -140,7 +150,7 @@ local function buildBook(folder: Instance): (ProximityPrompt, ClickDetector)
 		-- each half slopes up from the spine (a shallow V, like a book lying open)
 		local half = base * CFrame.Angles(0, 0, s * math.rad(10))
 		Kit.block(book, Vector3.new(5.4, 0.3, 7.4), half * CFrame.new(s * 2.75, 0, 0), C.Royal) -- cover
-		Kit.block(book, Vector3.new(0.3, 0.6, 7.4), half * CFrame.new(s * 5.3, 0.4, 0), C.Gold) -- cover edge trim
+		Kit.block(book, Vector3.new(0.3, 0.6, 7.6), half * CFrame.new(s * 5.35, 0.4, 0), C.Gold) -- cover edge trim (longer than the cover: no shared ends)
 		local pages = Kit.block(book, Vector3.new(5, 0.7, 7), half * CFrame.new(s * 2.6, 0.5, 0), C.White) -- page block
 		pages.Name = if s < 0 then "LeftPage" else "RightPage"
 		pageText(pages, Enum.NormalId.Top, if s < 0 then "KNOWLEDGE" else "COMEBACK")
@@ -223,7 +233,8 @@ function Hub.build(): Built
 	-- ground and the void floor
 	-- top at -1: plot slabs, paths and the plaza ring stand a full stud above it, never a thin sliver
 	-- (a 0.1-stud edge shimmers as the camera moves)
-	local ground = Kit.block(folder, Vector3.new(800, 4, 800), CFrame.new(0, -3, 0), C.Grass)
+	local reach = 2 * (Hub.PlotRadius + Hub.PlotSize) -- covers every plot with grass to spare
+	local ground = Kit.block(folder, Vector3.new(reach, 4, reach), CFrame.new(0, -3, 0), C.Grass)
 	ground.Name = "Ground"
 
 	-- plaza
@@ -259,17 +270,20 @@ function Hub.build(): Built
 	for i = 1, Hub.PlotCount do
 		local d = dir((i - 1) * 360 / Hub.PlotCount)
 		local from = d * Hub.PlazaRadius
-		local to = d * (Hub.PlotRadius - 50)
+		local to = d * (Hub.PlotRadius - Hub.PlotSize / 2)
 		local mid = (from + to) / 2
 		local len = (to - from).Magnitude
-		Kit.block(folder, Vector3.new(8, 1.1, len), CFrame.lookAt(mid, to) * CFrame.new(0, -0.45, 0), C.Stone)
-		for t = 8, len - 4, 12 do
+		-- as wide as the campus avenue it leads into at the plot gate
+		Kit.block(folder, Vector3.new(14, 1.1, len), CFrame.lookAt(mid, to) * CFrame.new(0, -0.45, 0), C.Stone)
+		-- lamps every 30 studs, alternating sides
+		local n = 0
+		for t = 10, len - 6, 30 do
+			n += 1
 			local p = from + d * t
-			for _, side in { -1, 1 } do
-				local cf = CFrame.lookAt(p, p + d) * CFrame.new(side * 6, 0, 0)
-				Kit.cylinder(folder, 6, 0.4, cf * CFrame.new(0, 3, 0), C.Navy)
-				Kit.lamp(Kit.glow(Kit.ball(folder, 1, cf * CFrame.new(0, 6.4, 0), C.Glow), C.Glow, 12))
-			end
+			local side = if n % 2 == 0 then 1 else -1
+			local cf = CFrame.lookAt(p, p + d) * CFrame.new(side * 9, 0, 0)
+			Kit.cylinder(folder, 6, 0.4, cf * CFrame.new(0, 3, 0), C.Navy)
+			Kit.lamp(Kit.glow(Kit.ball(folder, 1, cf * CFrame.new(0, 6.4, 0), C.Glow), C.Glow, 14))
 		end
 	end
 
@@ -278,7 +292,7 @@ function Hub.build(): Built
 	local function onAPlot(pos: Vector3): boolean
 		for i = 1, Hub.PlotCount do
 			local p = Hub.plotCFrame(i):PointToObjectSpace(pos)
-			if math.abs(p.X) < 58 and math.abs(p.Z) < 62 then
+			if math.abs(p.X) < Hub.PlotSize / 2 + 8 and math.abs(p.Z) < Hub.PlotSize / 2 + 12 then
 				return true
 			end
 		end
@@ -287,9 +301,9 @@ function Hub.build(): Built
 	for i = 1, Hub.PlotCount do
 		local base = (i - 0.5) * 360 / Hub.PlotCount
 		local placed, tries = 0, 0
-		while placed < 5 and tries < 40 do
+		while placed < 9 and tries < 80 do
 			tries += 1
-			local pos = dir(base + rng:NextNumber(-10, 10)) * rng:NextNumber(70, 290)
+			local pos = dir(base + rng:NextNumber(-12, 12)) * rng:NextNumber(70, Hub.PlotRadius + Hub.PlotSize / 2)
 			if not onAPlot(pos) then
 				Kit.tree(folder, CFrame.new(pos + Vector3.new(0, -1, 0)), rng:NextNumber(1.2, 2.2))
 				placed += 1

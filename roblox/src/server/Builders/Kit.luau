@@ -274,6 +274,39 @@ function Kit.unfight(root: Instance): number
 	return moved
 end
 
+-- Grows everything under `root` by `f` about `origin` (sizes, positions, light ranges, model pivots), keeping
+-- rotations. Builders work in their own units; the campus scales them up (Catalog.BuildScale).
+local function scaleAbout(origin: CFrame, cf: CFrame, f: number): CFrame
+	local rel = origin:ToObjectSpace(cf)
+	return origin * (CFrame.new(rel.Position * f) * (rel - rel.Position))
+end
+function Kit.scale(root: Instance, origin: CFrame, f: number)
+	if f == 1 then
+		return
+	end
+	local all = root:GetDescendants()
+	table.insert(all, root)
+	for _, d in all do
+		if d:IsA("BasePart") then
+			d.Size *= f
+			d.CFrame = scaleAbout(origin, d.CFrame, f)
+		elseif d:IsA("PointLight") or d:IsA("SpotLight") then
+			d.Range = math.min(60, d.Range * f)
+		end
+	end
+	for _, d in all do
+		if d:IsA("Model") and not d.PrimaryPart then
+			-- (pcall: the preview harness has no default pivot; Roblox always does)
+			local ok, pivot = pcall(function()
+				return d.WorldPivot
+			end)
+			if ok then
+				d.WorldPivot = scaleAbout(origin, pivot, f)
+			end
+		end
+	end
+end
+
 function Kit.anchor(m: Model, origin: CFrame): Model
 	local root = Instance.new("Part")
 	root.Name = "Root"

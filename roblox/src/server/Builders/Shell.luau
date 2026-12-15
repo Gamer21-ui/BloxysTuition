@@ -46,20 +46,24 @@ return function(parent: Instance, origin: CFrame, w: number, d: number, h: numbe
 	-- front with a doorway
 	local fz = -d / 2 + t / 2
 	if o.glassFront then
-		Kit.glass(m, Vector3.new(w - 2, h - 2, t * 0.6), Kit.at(origin, 0, h / 2 + 0.5, fz))
-		for _, x in { -w / 2 + 0.5, -w / 6, w / 6, w / 2 - 0.5 } do
-			Kit.block(m, Vector3.new(1, h, t), Kit.at(origin, x, h / 2, fz), C.Navy)
+		-- frame: posts and a top beam that stand a little proud of the glass and sit INSIDE the side walls,
+		-- so no frame face lies in the same plane as a wall face (that flickers)
+		local inner = w / 2 - t -- inside face of the side walls
+		Kit.glass(m, Vector3.new(w - 2 * t - 0.4, h - 2, t * 0.6), Kit.at(origin, 0, h / 2 + 0.5, fz)) -- ends hidden in the posts
+		for _, x in { -inner + 0.5, -w / 6, w / 6, inner - 0.5 } do
+			Kit.block(m, Vector3.new(1, h - 0.1, t + 0.3), Kit.at(origin, x, (h - 0.1) / 2, fz), C.Navy)
 		end
-		Kit.block(m, Vector3.new(w, 1, t), Kit.at(origin, 0, h - 0.5, fz), C.Navy)
+		Kit.block(m, Vector3.new(w - 2 * t, 1, t + 0.4), Kit.at(origin, 0, h - 0.6, fz), C.Navy)
 	else
 		local side = (w - dw) / 2
 		Kit.block(m, Vector3.new(side, h, t), Kit.at(origin, -(dw / 2 + side / 2), h / 2, fz), wall)
 		Kit.block(m, Vector3.new(side, h, t), Kit.at(origin, dw / 2 + side / 2, h / 2, fz), wall)
 		Kit.block(m, Vector3.new(dw, h - dh, t), Kit.at(origin, 0, dh + (h - dh) / 2, fz), wall)
-		-- door frame
-		Kit.block(m, Vector3.new(dw + 1, 0.8, t + 0.4), Kit.at(origin, 0, dh + 0.4, fz), trim)
-		Kit.block(m, Vector3.new(0.6, dh, t + 0.4), Kit.at(origin, -dw / 2 - 0.3, dh / 2, fz), trim)
-		Kit.block(m, Vector3.new(0.6, dh, t + 0.4), Kit.at(origin, dw / 2 + 0.3, dh / 2, fz), trim)
+		-- door frame: posts reach 0.1 into the doorway and the lintel 0.1 below the wall above it, so their
+		-- faces never share a plane with the wall's (coplanar faces flicker)
+		Kit.block(m, Vector3.new(dw + 1, 0.9, t + 0.4), Kit.at(origin, 0, dh + 0.35, fz), trim)
+		Kit.block(m, Vector3.new(0.7, dh - 0.1, t + 0.4), Kit.at(origin, -dw / 2 - 0.25, (dh - 0.1) / 2 + 0.05, fz), trim)
+		Kit.block(m, Vector3.new(0.7, dh - 0.1, t + 0.4), Kit.at(origin, dw / 2 + 0.25, (dh - 0.1) / 2 + 0.05, fz), trim)
 	end
 
 	-- trim band round the top

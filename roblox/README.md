@@ -250,11 +250,26 @@ tools/preview/              renders builder output to images outside Roblox
 To swap a model for a custom mesh later: replace the body of its builder module so it clones your mesh, keeps the
 same name and returns a Model at the given origin. Nothing else needs to change.
 
+## Campus layout (tycoon plots)
+
+- Each plot is `Catalog.PlotSize` = 300 studs square. Positions in `TycoonCatalog.luau` are in plot studs.
+- Builders still work in their own small units. `Builders/Campus.luau` runs a builder and then scales the model
+  by `Catalog.BuildScale` (1.5) about its origin, using `Kit.scale`, so the buildings are bigger without rewriting each builder.
+- Plots sit on a ring of radius `Hub.PlotRadius` (550), leaving about 29 studs between neighbours. Hub roads lead
+  straight to each plot's gate.
+- `Plots.luau` lays a connected walkway network on every plot, planned like a real campus quad: a gate avenue, a
+  front cross path, a courtyard ring, a back cross path, side lanes and steps up to each door.
+- `Catalog.DecorSlots` lists open spots (with radius) for later player customisation. The tests check that every
+  slot stays clear of every building.
+- Book page text: `PAGE_TEXT_ROTATION` in `World/Hub.luau` (90). If the text reads upside down in Studio, use -90.
+- Flicker check: dump a built stage with the harness and look for coplanar faces of different colour,
+  material or transparency that overlap. The fully built campus has none.
+
 ## For developers (Claude)
 
 ```
 cd roblox
-lune run tests/run                                 # economy rules: [OK] 161 passed
+lune run tests/run                                 # rules + layout: [OK] 383 passed
 rojo sourcemap default.project.json -o sourcemap.json
 luau-lsp analyze --definitions=globalTypes.d.luau --sourcemap=sourcemap.json src   # Roblox type check, clean
 rojo build default.project.json -o /tmp/academy.rbxlx

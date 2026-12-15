@@ -11,7 +11,7 @@ return function(origin: CFrame): Model
 	Kit.cylinder(m, 0.8, 16, Kit.at(origin, 0, 11.4, 0), C.Gold)
 	-- door
 	Kit.block(m, Vector3.new(3.4, 6, 1), Kit.at(origin, 0, 4, -7.2), C.Navy)
-	Kit.block(m, Vector3.new(4, 0.6, 1.2), Kit.at(origin, 0, 7.2, -7.3), C.Gold)
+	Kit.block(m, Vector3.new(4, 0.6, 1.3), Kit.at(origin, 0, 7.2, -7.3), C.Gold)
 	-- windows round the drum
 	for _, deg in { 60, 120, 240, 300 } do
 		Kit.glow(Kit.block(m, Vector3.new(1.6, 2.4, 0.4), origin * CFrame.Angles(0, math.rad(deg), 0) * CFrame.new(0, 6.5, -7.45), C.Glow), C.Glow, 0)

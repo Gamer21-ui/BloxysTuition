@@ -23,6 +23,7 @@ local State = require(script.Parent.State)
 local Store = require(script.Parent.Store)
 local Plots = require(ServerScriptService.Server.World.Plots)
 local Scaffold = require(ServerScriptService.Server.Builders.Scaffold)
+local Campus = require(ServerScriptService.Server.Builders.Campus)
 
 local BuildersFolder = ServerScriptService.Server.Builders.Tycoon
 
@@ -113,7 +114,7 @@ end
 -- ---------------------------------------------------------------- models on the plot
 
 local function originFor(plot: Plots.Plot, u: Catalog.Upgrade): CFrame
-	return plot.origin * CFrame.new(u.at.x, 0, u.at.z) * CFrame.Angles(0, math.rad(u.at.rot), 0)
+	return Campus.origin(plot.origin, u)
 end
 
 local function placeBuilt(player: Player, id: string)
@@ -127,9 +128,7 @@ local function placeBuilt(player: Player, id: string)
 		warn("[Tycoon] no builder module " .. u.builder)
 		return
 	end
-	local ok, model = pcall(function()
-		return (require :: any)(module)(originFor(plot, u))
-	end)
+	local ok, model = pcall(Campus.build, module :: ModuleScript, plot.origin, u)
 	if not ok or typeof(model) ~= "Instance" then
 		warn("[Tycoon] builder " .. u.builder .. " failed: " .. tostring(model))
 		return
@@ -146,7 +145,8 @@ local function placeSite(player: Player, b: Rules.Building)
 	if not plot or not u or not sess or plot.sites:FindFirstChild(b.id) then
 		return
 	end
-	local site = Scaffold(originFor(plot, u), u.size.w, u.size.d, u.size.h)
+	local f = Catalog.BuildScale
+	local site = Scaffold(originFor(plot, u), u.size.w * f, u.size.d * f, u.size.h * f)
 	site.Name = b.id
 	site.Parent = plot.sites
 	local sign = site:FindFirstChild("Sign") :: BasePart?

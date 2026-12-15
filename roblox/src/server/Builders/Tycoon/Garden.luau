@@ -1,5 +1,5 @@
 --!strict
--- Hedges, trees and benches in a ring round the courtyard fountain, open at the front and back.
+-- Hedges, round shrubs and benches in a ring round the courtyard fountain, open at the front and back.
 local Kit = require(script.Parent.Parent.Kit)
 local C = Kit.C
 
@@ -14,9 +14,12 @@ return function(origin: CFrame): Model
 			Kit.block(m, Vector3.new(4.2, 2, 1.4), cf * CFrame.new(0, 1.2, -12.8), C.LeafDark)
 		end
 	end
-	-- trees on the diagonals
+	-- low round shrubs in pots on the diagonals (small, so the courtyard stays open)
 	for _, deg in { 45, 135, 225, 315 } do
-		Kit.tree(m, origin * CFrame.Angles(0, math.rad(deg), 0) * CFrame.new(0, 0, -11), 1.1)
+		local cf = origin * CFrame.Angles(0, math.rad(deg), 0) * CFrame.new(0, 0, -12)
+		Kit.cylinder(m, 1, 2.2, cf * CFrame.new(0, 0.5, 0), C.Stone)
+		Kit.ball(m, 2.6, cf * CFrame.new(0, 2.1, 0), C.Leaf)
+		Kit.ball(m, 1.6, cf * CFrame.new(0.5, 3.1, 0.3), C.LeafDark)
 	end
 	-- benches facing the fountain
 	for _, deg in { 90, 270 } do

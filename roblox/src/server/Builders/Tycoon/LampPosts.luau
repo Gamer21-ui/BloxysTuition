@@ -1,5 +1,5 @@
 --!strict
--- Six lamp posts lining the front path.
+-- Ten lamp posts lining the front path.
 local Kit = require(script.Parent.Parent.Kit)
 local C = Kit.C
 
@@ -14,7 +14,7 @@ end
 
 return function(origin: CFrame): Model
 	local m = Kit.model("LampPosts")
-	for _, z in { -15, 0, 15 } do
+	for _, z in { -30, -15, 0, 15, 30 } do
 		lamp(m, Kit.at(origin, -6, 0, z))
 		lamp(m, Kit.at(origin, 6, 0, z))
 	end

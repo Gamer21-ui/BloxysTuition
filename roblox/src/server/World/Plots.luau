@@ -24,21 +24,58 @@ local plots: { Plot } = {}
 local function makePlot(index: number, parent: Instance): Plot
 	local origin = Hub.plotCFrame(index)
 	local m = Kit.model("Plot" .. index, parent)
-	Kit.block(m, Vector3.new(100, 1, 100), origin * CFrame.new(0, -0.5, 0), C.Navy)
-	-- curb with a gap at the front for the gate
+	local S = Hub.PlotSize
+	local e = S / 2 - 0.5 -- curb line
+	Kit.block(m, Vector3.new(S, 1, S), origin * CFrame.new(0, -0.5, 0), C.LeafDark) -- the school's lawn
+	-- curb with a gap at the front for the gate (20 wide)
 	local curb = C.Royal
-	Kit.block(m, Vector3.new(100, 1, 1), origin * CFrame.new(0, 0.5, 49.5), curb)
-	Kit.block(m, Vector3.new(1, 1, 100), origin * CFrame.new(-49.5, 0.5, 0), curb)
-	Kit.block(m, Vector3.new(1, 1, 100), origin * CFrame.new(49.5, 0.5, 0), curb)
-	Kit.block(m, Vector3.new(44, 1, 1), origin * CFrame.new(-28, 0.5, -49.5), curb)
-	Kit.block(m, Vector3.new(44, 1, 1), origin * CFrame.new(28, 0.5, -49.5), curb)
-	for _, x in { -49.5, 49.5 } do
-		for _, z in { -49.5, 49.5 } do
+	local piece = (S - 20) / 2
+	Kit.block(m, Vector3.new(S, 1, 1), origin * CFrame.new(0, 0.5, e), curb)
+	Kit.block(m, Vector3.new(1, 1, S), origin * CFrame.new(-e, 0.5, 0), curb)
+	Kit.block(m, Vector3.new(1, 1, S), origin * CFrame.new(e, 0.5, 0), curb)
+	Kit.block(m, Vector3.new(piece, 1, 1), origin * CFrame.new(-(10 + piece / 2), 0.5, -e), curb)
+	Kit.block(m, Vector3.new(piece, 1, 1), origin * CFrame.new(10 + piece / 2, 0.5, -e), curb)
+	for _, x in { -e, e } do
+		for _, z in { -e, e } do
 			Kit.glow(Kit.block(m, Vector3.new(1.6, 2, 1.6), origin * CFrame.new(x, 1, z), C.Glow), C.Glow, 10)
 		end
 	end
+	-- Campus walkways, laid out like a real school: one connected network, so every building's door joins it.
+	-- The hub road comes in at the gate and runs up the avenue to a ring round the courtyard (fountain and
+	-- garden), cross paths pass the front-row and back-row doors, side lanes lead to the greenhouse and the
+	-- observatory, and a lane behind the Great Hall reaches the clock tower. Plot units (x right, z away from
+	-- the hub), top at 0.3; the upgrades (front path, buildings, steps) sit on top. Lawn is left open between
+	-- them for walking round, and for players' own decorations later (Catalog.DecorSlots).
+	local function walk(x1: number, z1: number, x2: number, z2: number)
+		Kit.block(m, Vector3.new(x2 - x1, 0.3, z2 - z1), origin * CFrame.new((x1 + x2) / 2, 0.15, (z1 + z2) / 2), C.Stone)
+	end
+	walk(-7, -150, 7, -24) -- gate avenue (the Front Path upgrade is laid over it)
+	walk(-118, -92, 118, -80) -- front cross path
+	walk(-89.5, -80, -78.5, -76) -- classroom steps (narrower than the steps: no shared side faces)
+	walk(78.5, -80, 89.5, -76) -- library steps
+	walk(35, -114, 43, -92) -- notice board
+	walk(74, -118, 82, -92) -- giant globe
+	-- courtyard ring round the garden, with ways in at the front and back openings
+	walk(-30, -30, 30, -24)
+	walk(-30, -24, -24, 116)
+	walk(24, -24, 30, 116)
+	walk(-30, 30, 30, 36)
+	walk(-5, -24, 5, -6)
+	walk(-5, 17, 5, 30)
+	-- back cross path past the science and tech doors
+	walk(-118, 12, -30, 24)
+	walk(30, 12, 118, 24)
+	walk(-89.5, 24, -78.5, 27) -- science steps
+	walk(78.5, 24, 89.5, 27) -- tech steps
+	walk(-7, 36, 7, 72) -- up to the Great Hall
+	-- side lanes to the back corners, and the lane behind the hall to the clock tower
+	walk(-118, 24, -110, 108) -- greenhouse
+	walk(110, 24, 118, 105) -- observatory
+	walk(-30, 110, 30, 116)
+	walk(-5, 116, 5, 124)
+
 	-- owner sign by the gate
-	local signCf = origin * CFrame.new(-12, 0, -52)
+	local signCf = origin * CFrame.new(-18, 0, -S / 2 - 2)
 	Kit.block(m, Vector3.new(0.6, 6, 0.6), signCf * CFrame.new(-4, 3, 0), C.Navy)
 	Kit.block(m, Vector3.new(0.6, 6, 0.6), signCf * CFrame.new(4, 3, 0), C.Navy)
 	local board = Kit.block(m, Vector3.new(10, 3, 0.5), signCf * CFrame.new(0, 6, 0), C.Deep)
@@ -100,7 +137,7 @@ end
 
 -- where to stand to look at your school
 function Plots.entrance(p: Plot): CFrame
-	return p.origin * CFrame.new(0, 4, -58) * CFrame.Angles(0, math.rad(180), 0)
+	return p.origin * CFrame.new(0, 4, -Hub.PlotSize / 2 - 8) * CFrame.Angles(0, math.rad(180), 0)
 end
 
 return Plots

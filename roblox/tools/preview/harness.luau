@@ -88,13 +88,13 @@ if which == "tycoon" then
 		for _, u in stage.upgrades do
 			local mod = Builders.Tycoon:FindFirstChild(u.builder)
 			local ok, model = pcall(function()
-				return req(mod)(origin * roblox.CFrame.new(u.at.x, 0, u.at.z) * roblox.CFrame.Angles(0, math.rad(u.at.rot), 0))
+				return req(Builders.Campus).build(mod, origin, u)
 			end)
 			if ok then model.Parent = holder else errors += 1; print("[!] " .. u.builder .. ": " .. tostring(model)) end
 		end
 	end
 	-- plot ground
-	local g = roblox.Instance.new("Part"); g.Size = roblox.Vector3.new(100, 1, 100); g.CFrame = roblox.CFrame.new(0, -0.5, 0)
+	local g = roblox.Instance.new("Part"); g.Size = roblox.Vector3.new(Catalog.PlotSize, 1, Catalog.PlotSize); g.CFrame = roblox.CFrame.new(0, -0.5, 0)
 	g.Color = roblox.Color3.fromRGB(24, 44, 70); g.Parent = holder
 	dump(holder)
 elseif which == "one" then
@@ -116,6 +116,22 @@ elseif which == "pets" then
 		if ok then m.Parent = h else errors += 1; print("[!] " .. name .. ": " .. tostring(m)) end
 	end
 	dump(h)
+elseif which == "campus" then
+	-- the hub, the plots with their walkways, and a fully built school on plot 1
+	local Hub = req(SSS.Server.World.Hub)
+	local Plots = req(SSS.Server.World.Plots)
+	local Catalog = req(game.ReplicatedStorage.Shared.TycoonCatalog)
+	Hub.build(); Plots.build(workspace)
+	local origin = Hub.plotCFrame(1)
+	for _, stage in Catalog.Stages do
+		for _, u in stage.upgrades do
+			local ok, model = pcall(function()
+				return req(Builders.Campus).build(Builders.Tycoon:FindFirstChild(u.builder), origin, u)
+			end)
+			if ok then model.Parent = workspace else errors += 1; print("[!] " .. u.builder .. ": " .. tostring(model)) end
+		end
+	end
+	dump(workspace)
 elseif which == "hub" then
 	local Hub = req(SSS.Server.World.Hub)
 	local Plots = req(SSS.Server.World.Plots)

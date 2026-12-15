@@ -10,8 +10,9 @@ return function(origin: CFrame): Model
 	Kit.block(m, Vector3.new(22, 0.2, 18), Kit.at(origin, 0, 1.1, 0), C.Ice)
 	Kit.block(m, Vector3.new(8, 0.5, 2), Kit.at(origin, 0, 0.25, -11.5), C.Ice)
 	Shell(m, origin * CFrame.new(0, 1, 0), 24, 20, 12, { wall = C.Steel, trim = C.Glow, windows = 3 })
-	Kit.block(m, Vector3.new(25, 1, 21), Kit.at(origin, 0, 13.5, 0), C.Navy)
-	Kit.block(m, Vector3.new(25.4, 0.6, 21.4), Kit.at(origin, 0, 14.2, 0), C.Royal)
+	-- roof overhangs the trim band so their edges don't share a plane (that flickers)
+	Kit.block(m, Vector3.new(25.8, 1, 21.8), Kit.at(origin, 0, 13.5, 0), C.Navy)
+	Kit.block(m, Vector3.new(26.2, 0.6, 22.2), Kit.at(origin, 0, 14.2, 0), C.Royal)
 	-- roof vents
 	for _, x in { -6, 0, 6 } do
 		Kit.cylinder(m, 2.4, 1.6, Kit.at(origin, x, 15.7, 5), C.Ice)

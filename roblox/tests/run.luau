@@ -297,6 +297,27 @@ do
 	eq(outOfRange, 0, "book picks are in range")
 end
 
+-- ---------------------------------------------------------------- campus layout (300-stud plot)
+do
+	local half = Catalog.PlotSize / 2
+	for id, u in Catalog.ById do
+		local f = Catalog.BuildScale
+		local hw, hd = u.size.w * f / 2, u.size.d * f / 2
+		local r = math.max(hw, hd)
+		check(math.abs(u.at.x) + r <= half and math.abs(u.at.z) + r <= half, id .. " fits inside the plot")
+	end
+	for i, slot in Catalog.DecorSlots do
+		local clear = true
+		for _, u in Catalog.ById do
+			local f = Catalog.BuildScale
+			if math.abs(slot.x - u.at.x) < u.size.w * f / 2 + slot.r and math.abs(slot.z - u.at.z) < u.size.d * f / 2 + slot.r then
+				clear = false
+			end
+		end
+		check(clear, "decoration slot " .. i .. " is clear of every building")
+	end
+end
+
 -- ---------------------------------------------------------------- book pages and day/night
 for i, d in Motivation.Doodles do
 	check(#d > 0 and #d <= Motivation.NoteMax, "doodle " .. i .. " fits on a page")
