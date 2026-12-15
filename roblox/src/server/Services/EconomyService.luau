@@ -68,9 +68,9 @@ function EconomyService.start()
 		end
 		local result: { [string]: any } = { ok = false, message = "Please wait..." }
 		Profiles.withLock(player, "convert", function()
-			local r, balance = Api.convert(player.UserId, tokens, EconomyService.requestId("cv"))
+			local r, balance, converted = Api.convert(player.UserId, tokens, EconomyService.requestId("cv"))
 			if r.ok and balance then
-				local gained = balance.coins - b.coins
+				local gained = converted or (balance.coins - b.coins)
 				Profiles.setBalance(player, balance)
 				result = { ok = true, message = string.format("Converted %d tokens into %d coins.", tokens, math.max(0, gained)) }
 			else

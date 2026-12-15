@@ -143,7 +143,8 @@ Phoenix 900 +0.35, Scholar Dragon 1,500 +0.50. Ceiling: 2.75x XP (pets included)
 
 How it works: the game server sends the website the number of stages built and the best pet (`Api.setBoost`, on join,
 when a stage finishes and when a pet is bought). The website works the multipliers out again itself and applies them in
-`award_xp` to study rewards, **before** its caps (`supabase/migrations/0041_game_boosts.sql`, run by hand).
+`award_xp` to study rewards, **before** its caps (`supabase/migrations/0041_game_boosts.sql` and `0042_game_spend_convert.sql`
+on the website branch, which sets the 2.75x ceiling as economy rule `game_boost_xp_max`; run by hand).
 Mini-game prizes, conversions and tokens are never boosted. Pets are bought like upgrades (`pet-<userId>-<petId>`
 request id, so each is charged once ever) and are saved in the `Pets_v1` DataStore. Pet models: `Builders/Pets/`.
 
@@ -157,7 +158,7 @@ request id, so each is charged once ever) and are saved in the `Pets_v1` DataSto
 
 ## Website API the game expects
 
-API version 2 (the contract is `docs/ROBLOX-API.md` on the website branch). Every call is
+API version 3 (the contract is `docs/ROBLOX-API.md` on the website branch). Every call is
 `POST <ApiUrl>/api/game` from Roblox **servers** only, JSON body with an `action`, header `x-game-key: <ROBLOX_GAME_KEY>`.
 `roblox_id` is always `Player.UserId` read on the server. Everything is in `src/server/Services/Api.luau`
 (`Api.Path`, `Api.Actions`, and `Api.normalizeBalance` / `Api.normalizeMatch` for the answers).
@@ -170,11 +171,12 @@ API version 2 (the contract is `docs/ROBLOX-API.md` on the website branch). Ever
 | `wallet` | tokens, coins, the mini-game rules now | `Api.wallet` |
 | `questions`, `result` | revision questions (Phase 8, ready, not used yet) | `Api.questions`, `Api.result` |
 | `minigame_start` / `_finish` / `_cancel` | mini-game entries and prizes | `Api.minigameStart` / `Finish` / `Cancel` |
-| `spend`, `convert`, `boost` | **pending**: not in v2 yet, the website is adding them | `Api.spend`, `Api.convert`, `Api.setBoost` |
+| `spend` | coins for upgrades and pets (`tycoon:<upgradeId>`, `pet:<petId>`, one request id per purchase) | `Api.spend` |
+| `convert` | tokens into coins, steps of 2, weekly coin cap | `Api.convert` |
+| `boost` | tycoon stages and best pet, on join / stage done / pet bought | `Api.setBoost` |
 
-[!] Until `spend`, `convert` and `boost` are live (and fitted in `Api.luau` once their contract arrives), building,
-buying pets, converting and the boost sync only work in the Studio test mode. Item names used by `spend`:
-`tycoon:<upgradeId>`, `pet:<petId>`.
+`spend`, `convert` and `boost` are API v3 (website SQL `0042_game_spend_convert.sql`). A repeated request id
+charges nothing and still answers ok, so the item is given whenever `ok` is true and never when it is false.
 
 ---
 

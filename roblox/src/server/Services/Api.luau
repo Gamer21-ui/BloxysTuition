@@ -2,13 +2,12 @@
 -- The game's only door to the website: HTTPS calls to the Vercel API (never to the database).
 -- Runs on the server only; players' computers can't see this script or the key.
 --
--- Website API version 2 (docs/ROBLOX-API.md on the website branch): one route, POST <url>/api/game, with the
+-- Website API version 3 (docs/ROBLOX-API.md on the website branch): one route, POST <url>/api/game, with the
 -- shared secret in the x-game-key header and the JSON body's "action" saying what to do.
 --   * Api.Path, Api.KeyHeader   the route and the header name
 --   * Api.Actions               every action the game uses
 --   * Api.normalizeBalance      turns the website's profile JSON into what the game uses
--- spend, convert and boost are NOT in v2 yet: their exact contract is coming from the website side, and the
--- three functions at the bottom (Api.spend, Api.convert, Api.setBoost) will be fitted to it then.
+-- Refusals are { ok = false, error = "<code>", message = "<text>" }: players see `message`, never the code.
 --
 -- Where the key and address come from (see roblox/README.md):
 --   1. Roblox Secrets: HttpService:GetSecret("bloxy_api_key") and ("bloxy_api_url"), or
@@ -36,10 +35,9 @@ Api.Actions = {
 	minigame_start = true, -- { match_id, mode, players = { { roblox_id, team? } } } -> match state
 	minigame_finish = true, -- { match_id, winners = { roblox_id } } -> match state
 	minigame_cancel = true, -- { match_id } -> match state, every entry refunded
-	-- not in v2 yet (contract coming from the website side):
-	spend = true,
-	convert = true,
-	boost = true,
+	spend = true, -- v3: { roblox_id, currency = "coins", amount 1-5000, item, request_id } -> { ok, duplicate, spent, coins, tokens, ... }
+	convert = true, -- v3: { roblox_id, tokens (steps of 2), request_id } -> { ok, duplicate, converted, coins, tokens, convert }
+	boost = true, -- v3: { roblox_id, stages 0-7, pet } -> { linked, xp_mult, coin_mult }
 }
 Api.Timeout = 15
 Api.Retries = 2 -- extra tries on network errors, 429 and 5xx (v2: every call can be repeated with the same body)
@@ -137,13 +135,13 @@ end
 
 -- ---------------------------------------------------------------- core request
 
--- v2 refusals: { ok = false, error = "<code>", message = "<text>" }. Only some messages are for students.
-local SHOW_MESSAGE = { bad_code = true, rate_limited = true }
+-- Refusals: { ok = false, error = "<code>", message = "<text>" }. Players see `message` (never `error`, a code):
+-- 200 (bad_code, not_linked, ...), 400 (spend/convert economy rules: "not enough coins (you have 120)") and 429.
 local function friendlyError(status: number, data: { [string]: any }?): string
 	local code = data and data.error
 	local msg = data and data.message
-	if type(msg) == "string" and #msg > 0 and #msg < 200 and (SHOW_MESSAGE[code] or status == 200) then
-		return msg
+	if type(msg) == "string" and #msg > 0 and #msg < 200 and (status == 200 or status == 400 or status == 429) then
+		return (string.upper(string.sub(msg, 1, 1)) .. string.sub(msg, 2))
 	end
 	if code == "sql_update_needed" then
 		return "The website is being updated. Try again later."
@@ -409,22 +407,23 @@ function Api.minigameCancel(matchId: string): (Result, Match?)
 	return r, if r.ok then Api.normalizeMatch(r.data) else nil
 end
 
--- ---------------------------------------------------------------- PENDING: not in API v2 yet
--- The website is adding spend, convert and boost; their exact contract will be sent over. Until then these send
--- the shapes below to /api/game and the live website refuses them (bad_request), so building, pets and converting
--- only work in the Studio test mode. Fit the bodies and answers here when the contract arrives.
+-- ---------------------------------------------------------------- coins (v3)
+-- A refusal (ok = false, including not_linked) never gives anything; ok = true always does, duplicate or not.
 
--- tokens -> coins. requestId makes a retried or double-clicked convert count once.
-function Api.convert(userId: number, tokens: number, requestId: string): (Result, Balance?)
+-- tokens -> coins. requestId (8-64 characters A-Za-z0-9_-) makes a retried or double-clicked convert count once.
+-- Returns the new balance and the coins this conversion gave.
+function Api.convert(userId: number, tokens: number, requestId: string): (Result, Balance?, number?)
 	local r = Api.request("convert", { roblox_id = userId, tokens = tokens, request_id = requestId })
 	if r.ok then
-		return r, Api.normalizeBalance(r.data)
+		local converted = type(r.data) == "table" and r.data.converted
+		return r, Api.normalizeBalance(r.data), if type(converted) == "table" then num(converted.coins) else nil
 	end
-	return r, nil
+	return r, nil, nil
 end
 
--- Spend coins (tycoon upgrades, pets). Same requestId twice = charged once.
-function Api.spend(userId: number, currency: "coins" | "tokens", amount: number, item: string, requestId: string): (Result, Balance?)
+-- Spend coins (tycoon upgrades, pets; tokens are only ever spent through minigame_start). amount 1-5000,
+-- item "tycoon:<id>" / "pet:<id>", requestId 4-100 characters. Same requestId twice = charged once.
+function Api.spend(userId: number, currency: "coins", amount: number, item: string, requestId: string): (Result, Balance?)
 	local r = Api.request("spend", {
 		roblox_id = userId,
 		currency = currency,

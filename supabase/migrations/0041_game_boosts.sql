@@ -3,11 +3,11 @@
 --
 -- The game server tells the website, through the API action "boost" (see the end of this file), how many tycoon
 -- stages the student has fully built (0-7) and the best pet they own. The website works the boost out itself:
---   XP boost    = stage curve + pet bonus, at most 2.75x
+--   XP boost    = stage curve + pet bonus, at most 3.0x
 --                 stages 0 -> 1.00, 1 -> 1.05, 2 -> 1.25 (~week 2), 3 -> 1.50 (~wk 6), 4 -> 1.75 (~wk 12),
 --                 5 -> 2.00 (~wk 20), 6 -> 2.25 (~wk 30), 7 (complete) -> 2.50
 --                 pets: bookworm +0.05, owl +0.10, robocat +0.20, phoenix +0.35, dragon +0.50 (best one only)
---   coins boost = a quarter of the XP bonus (2.5x XP -> 1.375x coins, 2.75x -> 1.4375x), at most 1.5x
+--   coins boost = a quarter of the XP bonus (2.5x XP -> 1.375x coins), at most 1.5x
 -- award_xp multiplies by it for study rewards, BEFORE the caps (the 175-a-week coin cap still holds).
 -- Not boosted: mini-game prizes (tokens, never touch award_xp), 'game' XP (game_record already fits it under the
 -- daily game XP cap), conversions, tutor bonuses, achievements, bounties, challenges, seasons, and tokens
@@ -53,7 +53,7 @@ declare g game_boosts%rowtype;
 begin
   select * into g from game_boosts where user_id = p_user;
   if not found then xp_mult := 1; coin_mult := 1; return; end if;
-  xp_mult := least(2.75, game_stage_xp(g.stages) + game_pet_xp_bonus(g.pet));
+  xp_mult := least(3.0, game_stage_xp(g.stages) + game_pet_xp_bonus(g.pet));
   coin_mult := least(1.5, 1 + (xp_mult - 1) * 0.25);
 end $$;
 

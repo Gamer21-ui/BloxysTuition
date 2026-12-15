@@ -53,6 +53,9 @@ function Profiles.setBalance(player: Player, balance: Api.Balance)
 	if balance.daysEnrolled == 0 and s.balance.daysEnrolled > 0 then
 		balance.daysEnrolled = s.balance.daysEnrolled
 	end
+	balance.convertStep = balance.convertStep or s.balance.convertStep
+	balance.convertRate = balance.convertRate or s.balance.convertRate
+	balance.convertMax = balance.convertMax or s.balance.convertMax
 	s.balance = balance
 	s.loaded = true
 	Profiles.changed(player)

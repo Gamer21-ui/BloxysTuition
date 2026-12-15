@@ -218,6 +218,9 @@ function MockBackend.handle(action: string, body: { [string]: any }): (boolean, 
 
 	local a = accounts[id]
 	if not a then
+		if action == "spend" or action == "convert" or action == "boost" then
+			return false, 200, { ok = false, error = "not_linked", message = "Link your account first.", linked = false }
+		end
 		return true, 200, { linked = false }
 	end
 
@@ -240,39 +243,49 @@ function MockBackend.handle(action: string, body: { [string]: any }): (boolean, 
 			end
 		end
 		return true, 200, { linked = true, right = right, xp = right * 5 + (if body.won then 20 else 0), coins = 0 }
-	-- PENDING on the website (not in v2 yet): convert, spend, boost
 	elseif action == "convert" then
 		return once(body.request_id, function()
 			local t = body.tokens
 			if type(t) ~= "number" or t < 2 or t % 2 ~= 0 then
-				return false, 200, { ok = false, error = "bad_amount", message = "Convert tokens in steps of 2" }
+				return refuse(400, "bad_request", "convert tokens in steps of 2")
 			end
 			if a.tokens < t then
-				return false, 200, { ok = false, error = "no_tokens", message = "Not enough tokens" }
+				return refuse(400, "bad_request", "not enough tokens (you have " .. a.tokens .. ")")
 			end
+			local gained = math.floor(t * 2.5)
 			a.tokens -= t
-			a.coins += math.floor(t * 2.5)
-			local p = profile(id)
-			p.ok = true
-			return true, 200, p
+			a.coins += gained
+			return true, 200, {
+				ok = true, duplicate = false, converted = { tokens = t, coins = gained }, linked = true,
+				coins = a.coins, tokens = a.tokens, convert = { step = 2, rate = 2.5, max = a.tokens - a.tokens % 2 },
+			}
 		end)
 	elseif action == "spend" then
+		if body.currency ~= nil and body.currency ~= "coins" then
+			return refuse(400, "bad_request", "only coins can be spent")
+		end
 		return once(body.request_id, function()
 			local amount = body.amount
-			if type(amount) ~= "number" or amount <= 0 then
-				return refuse(400, "bad_request", "bad amount")
+			if type(amount) ~= "number" or amount < 1 or amount > 5000 or amount % 1 ~= 0 then
+				return refuse(400, "bad_request", "the game can spend at most 5000 coins at a time")
 			end
 			if a.coins < amount then
-				return false, 200, { ok = false, error = "no_coins", message = "Not enough coins" }
+				return refuse(400, "bad_request", "not enough coins (you have " .. a.coins .. ")")
 			end
 			a.coins -= amount
-			local p = profile(id)
-			p.ok = true
-			return true, 200, p
+			return true, 200, {
+				ok = true, duplicate = false, spent = { coins = amount, item = body.item }, linked = true,
+				coins = a.coins, tokens = a.tokens, convert = { step = 2, rate = 2.5, max = a.tokens - a.tokens % 2 },
+			}
 		end)
 	elseif action == "boost" then
-		local xp, coins = BoostRules.compute(tonumber(body.stages) or 0, if type(body.pet) == "string" then { [body.pet] = true } else {})
-		return true, 200, { ok = true, linked = true, xp_mult = xp, coin_mult = coins }
+		local stages = body.stages
+		if type(stages) ~= "number" or stages < 0 or stages > 7 or stages % 1 ~= 0 then
+			return refuse(400, "bad_request", "bad stages")
+		end
+		local pet = if type(body.pet) == "string" and body.pet ~= "" then body.pet else nil
+		local xp, coins = BoostRules.compute(stages, if pet then { [pet] = true } else {})
+		return true, 200, { linked = true, stages = stages, pet = pet, xp_mult = xp, coin_mult = coins }
 	end
 	return refuse(400, "bad_request", "unknown action")
 end
