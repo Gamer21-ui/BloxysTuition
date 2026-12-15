@@ -12,6 +12,8 @@ Net.Functions = {
 	"QueueLeave", -- () -> { ok }
 	"GoToPlot", -- () -> { ok }
 	"Refresh", -- () -> { ok, message }
+	"BuyPet", -- (petId) -> { ok, message }
+	"EquipPet", -- (petId or nil) -> { ok, message }
 }
 
 Net.Events = {

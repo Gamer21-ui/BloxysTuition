@@ -12,6 +12,7 @@ export type Actions = { open: (string) -> (), goToPlot: () -> () }
 local nameLabel: TextLabel
 local coinsLabel: TextLabel
 local tokensLabel: TextLabel
+local boostLabel: TextLabel
 local linkButton: TextButton
 local testBadge: TextLabel
 
@@ -30,7 +31,7 @@ function Hud.mount(gui: ScreenGui, actions: Actions)
 	local top = UI.new("Frame", {
 		Parent = gui,
 		Position = UDim2.fromOffset(16, 16),
-		Size = UDim2.fromOffset(280, 90),
+		Size = UDim2.fromOffset(280, 108),
 		BackgroundColor3 = UI.C.Night,
 		BackgroundTransparency = 0.1,
 	}, { UI.corner(12), UI.stroke(UI.C.Royal, 2), UI.pad(10) })
@@ -38,6 +39,7 @@ function Hud.mount(gui: ScreenGui, actions: Actions)
 	local row = UI.new("Frame", { Parent = top, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 34) }, { UI.list(Enum.FillDirection.Horizontal, 8) })
 	coinsLabel = pill(row, UI.C.Gold, 1)
 	tokensLabel = pill(row, UI.C.Token, 2)
+	boostLabel = UI.text({ Parent = top, Text = "", TextSize = 14, TextColor3 = UI.C.Glow, Position = UDim2.fromOffset(0, 68), Size = UDim2.new(1, 0, 0, 18) })
 
 	testBadge = UI.text({
 		Parent = gui,
@@ -48,7 +50,7 @@ function Hud.mount(gui: ScreenGui, actions: Actions)
 		BackgroundColor3 = UI.C.Gold,
 		BackgroundTransparency = 0,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Position = UDim2.fromOffset(16, 112),
+		Position = UDim2.fromOffset(16, 130),
 		Size = UDim2.fromOffset(280, 24),
 		Visible = false,
 	})
@@ -58,7 +60,7 @@ function Hud.mount(gui: ScreenGui, actions: Actions)
 		Parent = gui,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -16, 0.5, 0),
-		Size = UDim2.fromOffset(140, 260),
+		Size = UDim2.fromOffset(140, 310),
 		BackgroundTransparency = 1,
 	}, { UI.list(Enum.FillDirection.Vertical, 8, Enum.HorizontalAlignment.Right) })
 	local function item(text: string, color: Color3, order: number, fn: () -> ()): TextButton
@@ -78,6 +80,9 @@ function Hud.mount(gui: ScreenGui, actions: Actions)
 	item("Convert", UI.C.Token, 4, function()
 		actions.open("Convert")
 	end)
+	item("Pets", UI.C.Steel, 5, function()
+		actions.open("Pets")
+	end)
 end
 
 function Hud.update(state: { [string]: any })
@@ -96,6 +101,8 @@ function Hud.update(state: { [string]: any })
 	tokensLabel.Text = Format.number(a.tokens or 0)
 	linkButton.Visible = not a.linked
 	testBadge.Visible = a.mock == true
+	local b = state.boost
+	boostLabel.Text = if a.linked and b then string.format("Boost: %.2fx XP, %.2fx coins", b.xp or 1, b.coins or 1) else ""
 end
 
 return Hud

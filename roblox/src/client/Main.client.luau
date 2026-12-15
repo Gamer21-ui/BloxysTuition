@@ -9,6 +9,7 @@ local LinkPanel = require(script.Parent.UI.LinkPanel)
 local BuildPanel = require(script.Parent.UI.BuildPanel)
 local ConvertPanel = require(script.Parent.UI.ConvertPanel)
 local GamesPanel = require(script.Parent.UI.GamesPanel)
+local PetsPanel = require(script.Parent.UI.PetsPanel)
 
 local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
@@ -24,6 +25,7 @@ local panels: { [string]: Panel } = {
 	Build = BuildPanel :: any,
 	Convert = ConvertPanel :: any,
 	Games = GamesPanel :: any,
+	Pets = PetsPanel :: any,
 }
 
 local function closeAll()
@@ -46,6 +48,7 @@ LinkPanel.mount(gui, closeAll, Toasts.show)
 BuildPanel.mount(gui, closeAll, Toasts.show)
 ConvertPanel.mount(gui, closeAll, Toasts.show)
 GamesPanel.mount(gui, closeAll, Toasts.show)
+PetsPanel.mount(gui, closeAll, Toasts.show)
 Hud.mount(gui, {
 	open = open,
 	goToPlot = function()

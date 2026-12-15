@@ -5,6 +5,8 @@
 -- Link codes it accepts:  ABC234 (O Level student)   FAST22 (A Level student: fast track)
 -- Change the starting numbers below to try other situations.
 
+local BoostRules = require(game:GetService("ReplicatedStorage").Shared.BoostRules)
+
 local MockBackend = {}
 
 local START = {
@@ -123,6 +125,10 @@ function MockBackend.handle(route: string, body: { [string]: any }): (boolean, n
 			p.tokens_won = won
 			return true, 200, p
 		end)
+	end
+	if route == "boost" then
+		local xp, coins = BoostRules.compute(tonumber(body.stages) or 0, if type(body.pet) == "string" then { [body.pet] = true } else {})
+		return true, 200, { ok = true, xp_mult = xp, coin_mult = coins }
 	end
 	return false, 404, { error = "Unknown route" }
 end

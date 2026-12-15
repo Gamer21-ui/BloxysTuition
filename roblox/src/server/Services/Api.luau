@@ -28,6 +28,7 @@ Api.Routes = {
 	convert = "/api/roblox/convert", -- { roblox_id, tokens, request_id }
 	spend = "/api/roblox/spend", -- { roblox_id, currency, amount, item, request_id }
 	minigame = "/api/roblox/minigame", -- { roblox_id, match_id, mode, game, place, paid, tokens, refund, opponents, request_id }
+	boost = "/api/roblox/boost", -- { roblox_id, stages, pet } -> { xp_mult, coin_mult } (Phase 6, SQL game_set_boost)
 }
 Api.KeyHeader = "x-game-key"
 Api.Timeout = 15
@@ -292,6 +293,16 @@ function Api.balance(userId: number): (Result, Balance?)
 		return r, Api.normalizeBalance(r.data)
 	end
 	return r, nil
+end
+
+-- Phase 6: tells the website how many tycoon stages are complete and the best pet owned. The website
+-- works the multipliers out itself (game_set_boost in 0041_game_boosts.sql) and applies them before its caps.
+function Api.setBoost(userId: number, stages: number, pet: string?): (Result, number?, number?)
+	local r = Api.request("boost", { roblox_id = userId, stages = stages, pet = pet or "" })
+	if r.ok and r.data then
+		return r, num(r.data.xp_mult, r.data.xpMult), num(r.data.coin_mult, r.data.coinMult)
+	end
+	return r, nil, nil
 end
 
 -- tokens -> coins. requestId makes a retried or double-clicked convert count once.

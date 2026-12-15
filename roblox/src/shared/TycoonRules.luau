@@ -94,6 +94,18 @@ function Rules.stageComplete(state: State, stageIndex: number): boolean
 end
 
 -- A stage is open when the student has been enrolled long enough and the stage before it is fully built.
+-- stages fully built, counted in order (a stage can only start once the one before it is complete)
+function Rules.stagesComplete(state: State): number
+	local n = 0
+	for i in Catalog.Stages do
+		if not Rules.stageComplete(state, i) then
+			break
+		end
+		n = i
+	end
+	return n
+end
+
 function Rules.stageOpen(state: State, stageIndex: number, student: Student): (boolean, string?)
 	if student.daysEnrolled < Rules.gateDays(stageIndex, student.tier) then
 		local daysLeft = math.ceil(Rules.gateDays(stageIndex, student.tier) - student.daysEnrolled)

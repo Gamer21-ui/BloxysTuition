@@ -107,6 +107,15 @@ elseif which == "arenas" then
 	local m = req(Builders.Arena.TileFloor)(roblox.CFrame.new(0, 0, 0), 9, 9, 8); m.Parent = h
 	local o = req(Builders.Arena.OrbField)(roblox.CFrame.new(120, 0, 0), 90); o.Parent = h
 	dump(h)
+elseif which == "pets" then
+	local h = roblox.Instance.new("Folder")
+	for i, name in { "Bookworm", "Owl", "RoboCat", "Phoenix", "Dragon" } do
+		local ok, m = pcall(function()
+			return req(Builders.Pets:FindFirstChild(name))(roblox.CFrame.new((i - 3) * 7, 0, 0))
+		end)
+		if ok then m.Parent = h else errors += 1; print("[!] " .. name .. ": " .. tostring(m)) end
+	end
+	dump(h)
 elseif which == "hub" then
 	local Hub = req(SSS.Server.World.Hub)
 	local Plots = req(SSS.Server.World.Plots)

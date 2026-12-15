@@ -69,6 +69,16 @@ Config.MiniGames = {
 	MaxArenas = 6,
 }
 
+-- Boosts (Phase 6): what the tycoon and pets add to the XP and coins a student earns on the website.
+-- The website applies them first and its caps (daily XP, 175 coins a week) after, so caps always hold.
+Config.Boosts = {
+	-- XP boost by tycoon stages fully built: 0 .. 7 (week marks are for the normal track)
+	StageXp = { 1.0, 1.05, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5 }, -- stage 1 / ~wk2 / ~wk6 / ~wk12 / ~wk20 / ~wk30 / complete
+	CoinShare = 0.25, -- coins get a quarter of the XP bonus (2.5x XP -> 1.375x coins)
+	MaxXp = 3.0, -- ceiling for stage + pet together
+	MaxCoins = 1.5,
+}
+
 -- Tokens -> coins conversion. The website decides the real rate; these are only shown
 -- until the first balance call returns the website's numbers.
 Config.Convert = {

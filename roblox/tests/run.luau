@@ -7,6 +7,8 @@ local Tycoon = load("TycoonRules")
 local Mini = load("MiniGameRules")
 local LinkCode = load("LinkCode")
 local Format = load("Format")
+local Pets = load("PetCatalog")
+local Boost = load("BoostRules")
 
 local passed, failed = 0, 0
 local function check(ok: boolean, msg: string)
@@ -175,6 +177,46 @@ eq((LinkCode.check(" ab-c 234 ")), "ABC234", "code tidied")
 check(LinkCode.check("ABC23") == nil, "too short")
 check(LinkCode.check("ABCO12") == nil, "O and 1 are never in codes")
 check(LinkCode.check(nil) == nil, "nothing typed")
+
+-- ---------------------------------------------------------------- boosts (phase 6)
+local curve = { [0] = 1, 1.05, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5 }
+for n = 0, 7 do
+	local xp, coins = Boost.compute(n, {})
+	eq(xp, curve[n], "stage curve at " .. n .. " stages")
+	eq(coins, math.floor((1 + (curve[n] - 1) / 4) * 1000 + 0.5) / 1000, "coins get a quarter of the bonus at " .. n)
+end
+local xp, coins = Boost.compute(7, {})
+eq(coins, 1.375, "complete school: 1.375x coins")
+xp, coins = Boost.compute(-3, {})
+eq(xp, 1, "negative stages clamp to 0")
+eq(Boost.compute(99, {}), 2.5, "too many stages clamp to complete")
+local pet
+xp, coins, pet = Boost.compute(2, { owl = 1, bookworm = 1 })
+eq(pet, "owl", "best pet counts")
+eq(xp, 1.35, "pets don't stack: 1.25 + 0.10")
+xp, coins = Boost.compute(7, { dragon = 1 })
+eq(xp, Config.Boosts.MaxXp, "ceiling: 2.5 + 0.5 = 3.0")
+eq(coins, 1.5, "coins at the ceiling: 1.5x")
+check(coins <= Config.Boosts.MaxCoins, "coins never over the ceiling")
+xp = Boost.compute(0, { nope = 1 })
+eq(xp, 1, "unknown pets give nothing")
+for _, p in Pets.List do
+	check(p.cost > 0 and p.xpBonus > 0 and p.xpBonus <= 0.5, p.id .. ": sensible pet")
+end
+local full = Tycoon.newState()
+eq(Tycoon.stagesComplete(full), 0, "new school: 0 stages")
+for _, u in Catalog.Stages[1].upgrades do
+	full.built[u.id] = 1
+end
+eq(Tycoon.stagesComplete(full), 1, "groundworks built: 1 stage")
+for _, u in Catalog.Stages[3].upgrades do
+	full.built[u.id] = 1
+end
+eq(Tycoon.stagesComplete(full), 1, "stages count in order")
+for id in Catalog.ById do
+	full.built[id] = 1
+end
+eq(Tycoon.stagesComplete(full), 7, "everything built: 7 stages")
 
 -- ---------------------------------------------------------------- format
 eq(Format.duration(93784), "1d 2h", "duration days")

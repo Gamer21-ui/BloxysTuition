@@ -16,6 +16,7 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local Rules = require(ReplicatedStorage.Shared.TycoonRules)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Api = require(script.Parent.Api)
+local Boosts = require(script.Parent.Boosts)
 local Profiles = require(script.Parent.Profiles)
 local Remotes = require(script.Parent.Remotes)
 local State = require(script.Parent.State)
@@ -277,6 +278,7 @@ local function finishBuilds(player: Player, now: number)
 	end
 	sess.dirty = true
 	task.spawn(save, player)
+	Boosts.setStages(player, Rules.stagesComplete(sess.state))
 	State.push(player)
 end
 
@@ -322,6 +324,7 @@ local function onJoin(player: Player)
 	sess.loaded = true
 	renderAll(player)
 	finishBuilds(player, os.time())
+	Boosts.setStages(player, Rules.stagesComplete(sess.state))
 	State.push(player)
 end
 

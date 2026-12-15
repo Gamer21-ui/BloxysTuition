@@ -11,7 +11,9 @@ What's in it:
   A Level (A2) students get the fast track: 3,475 coins in total, gates 3.5x shorter.
 - **Phase 7, mini-games**: Falling Tiles and Orb Rush, each playable as 1v1, Team or Free-for-all, with a 5-token entry
   and the daily token caps.
-- Hooks for later phases: one boost function (Phase 6) and one build-timer cut function (Phase 8).
+- **Phase 6, boosts**: finished tycoon stages and pets raise the XP and coins earned on the website (up to 3x XP,
+  1.5x coins). Five pets, bought with coins, follow you around. The website applies the boost, then its caps.
+- Hook for later: one build-timer cut function (Phase 8).
 
 ![Full campus](docs/preview-campus.jpg)
 ![Courtyard close-up](docs/preview-courtyard.jpg)
@@ -126,10 +128,26 @@ the game has no MarketplaceService code at all. No site name or link is shown in
 My reading of "token caps 1v1 10, team 15, free-for-all 20, total 30 a day": per-mode daily caps plus an overall daily
 cap. If you meant "most you can win in one game", change `Rules.payouts` in `src/shared/MiniGameRules.luau` (one place).
 
-### Hooks for later phases
+### Boosts (Phase 6)
 
-- **Phase 6 boosts**: `src/server/Services/Boosts.luau`, `Boosts.getMultiplier(player, source)`. Returns 1 today.
-  Fill in tycoon stage and pet bonuses there and nowhere else.
+Numbers in `Config.Boosts` and `src/shared/PetCatalog.luau`; maths in `src/shared/BoostRules.luau` (tested).
+
+| Stages built | 0 | 1 | 2 (~wk 2) | 3 (~wk 6) | 4 (~wk 12) | 5 (~wk 20) | 6 (~wk 30) | 7 (complete) |
+|---|---|---|---|---|---|---|---|---|
+| XP | 1.00x | 1.05x | 1.25x | 1.50x | 1.75x | 2.00x | 2.25x | 2.50x |
+| Coins (a quarter of the XP bonus) | 1.00x | 1.01x | 1.06x | 1.13x | 1.19x | 1.25x | 1.31x | 1.38x |
+
+Pets (best one owned counts, they don't stack): Bookworm 100 coins +0.05, Study Owl 250 +0.10, Robo-Cat 500 +0.20,
+Phoenix 900 +0.35, Scholar Dragon 1,500 +0.50. Ceiling: 3.0x XP, 1.5x coins in total.
+
+How it works: the game server sends the website the number of stages built and the best pet (`Api.setBoost`, on join,
+when a stage finishes and when a pet is bought). The website works the multipliers out again itself and applies them in
+`award_xp` to study rewards, **before** its caps (`supabase/migrations/0041_game_boosts.sql`, run by hand).
+Mini-game prizes, conversions and tokens are never boosted. Pets are bought like upgrades (`pet-<userId>-<petId>`
+request id, so each is charged once ever) and are saved in the `Pets_v1` DataStore. Pet models: `Builders/Pets/`.
+
+### Hook for later
+
 - **Phase 8 revision questions**: `TycoonService.cutBuildTimer(player, seconds, reason)` takes time off the running
   build and returns the seconds taken off. It never cuts more than half of a build's timer in total
   (`Config.Tycoon.MaxTimerCut`, rule in `TycoonRules.cutTimer`, tested).
@@ -150,14 +168,15 @@ alternatives (e.g. `tokens` or `token_balance`, `days_enrolled` / `weeks_enrolle
 | `/api/roblox/convert` | `roblox_id, tokens, request_id` | `{ok, ...balance}`; same `request_id` twice converts once |
 | `/api/roblox/spend` | `roblox_id, currency ("coins" or "tokens"), amount, item, request_id` | `{ok, duplicate?, ...balance}`; same `request_id` charges once |
 | `/api/roblox/minigame` | `roblox_id, match_id, mode, game, place, players, paid, tokens, refund, opponents[], request_id` | `{ok, ...balance}`; pays `tokens + refund` once per `request_id` |
+| `/api/roblox/boost` | `roblox_id, stages (0-7), pet ("" or a pet id)` | `{linked, xp_mult, coin_mult}` (SQL `game_set_boost`) |
 
 Balance: `{linked:true, name, coins, tokens, tier ("O"/"AS"/"A"), days_enrolled (or weeks_enrolled or enrolled_at),
 convert_step, convert_rate, convert_max}`. `{ok:false, error:"..."}` messages are shown to the student as they are,
 so keep them short and friendly.
 
 The website should check the mini-game caps again (it can count `minigame` reports per day), so a broken or
-modified game server can never pay out more than the rules allow. Item names: `tycoon:<upgradeId>` and
-`minigame:<matchId>`.
+modified game server can never pay out more than the rules allow. Item names: `tycoon:<upgradeId>`,
+`pet:<petId>` and `minigame:<matchId>`.
 
 ---
 
@@ -169,20 +188,22 @@ src/shared/                 ReplicatedStorage.Shared (server + client)
   Config.luau               every number: caps, entry, fast track, timer cut
   TycoonCatalog.luau        stages, upgrades, prices, timers, positions
   TycoonRules.luau          pure tycoon rules (tested)
+  BoostRules.luau, PetCatalog.luau  boost maths (tested) and the pets
   MiniGameRules.luau        pure token rules (tested)
   LinkCode.luau, Theme.luau, Net.luau, Format.luau
 src/server/                 ServerScriptService.Server (never visible to players)
   Main.server.luau          starts everything
   Services/Api.luau         the only door to the website
   Services/MockBackend.luau fake website for Studio tests
-  Services/...              Link, Economy, Tycoon, MiniGame, DailyLedger, Profiles, State, Remotes, Store, Boosts
+  Services/...              Link, Economy, Tycoon, MiniGame, DailyLedger, Profiles, State, Remotes, Store, Boosts, PetService
   Builders/Tycoon/*.luau    one module per tycoon model (26), swap any for a custom mesh later
   Builders/Kit.luau         part helpers (blocks, wedges, cylinders, unions), Shell.luau walls, Scaffold.luau
+  Builders/Pets/*.luau      one module per pet model (5)
   Builders/Arena/           mini-game arenas
   MiniGames/                FallingTiles, OrbRush, Common
   World/                    Hub (plaza, kiosks, pads, lighting) and Plots
-src/client/                 StarterPlayerScripts.Client: HUD, link screen, build menu, converter, mini-games
-tests/run.luau              161 checks of the economy rules (run with Lune)
+src/client/                 StarterPlayerScripts.Client: HUD, link screen, build menu, converter, mini-games, pets
+tests/run.luau              195 checks of the economy and boost rules (run with Lune)
 tools/preview/              renders builder output to images outside Roblox
 ```
 

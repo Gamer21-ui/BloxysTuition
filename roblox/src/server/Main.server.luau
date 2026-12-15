@@ -11,6 +11,8 @@ local LinkService = require(script.Parent.Services.LinkService)
 local EconomyService = require(script.Parent.Services.EconomyService)
 local TycoonService = require(script.Parent.Services.TycoonService)
 local MiniGameService = require(script.Parent.Services.MiniGameService)
+local Boosts = require(script.Parent.Services.Boosts)
+local PetService = require(script.Parent.Services.PetService)
 
 local hub = Hub.build()
 Plots.build(workspace)
@@ -19,6 +21,8 @@ LinkService.start()
 EconomyService.start()
 MiniGameService.start(hub.spawn.CFrame)
 TycoonService.start()
+Boosts.start()
+PetService.start()
 
 -- world prompts open the matching panel on that player's screen
 hub.linkPrompt.Triggered:Connect(function(player)
