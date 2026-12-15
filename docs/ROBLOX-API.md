@@ -1,0 +1,217 @@
+# Roblox game API (contract, version 2)
+
+The Roblox game talks to the website **only** through this API: never to Supabase directly. Built in phase 3;
+the Roblox side (phase 4 onwards) is built against this page. Code: `src/lib/game-api.ts` (route
+`src/app/api/game/route.ts`), database functions in `supabase/migrations/0036` and `0039`.
+
+Rules for the Roblox side (from the plan): no site name or links in-game, never sell tokens, no Robux rewards.
+
+## 1. The route and the secret
+
+```
+POST https://<site>/api/game
+Content-Type: application/json
+x-game-key: <ROBLOX_GAME_KEY>
+```
+
+- One route; the JSON body's `action` says what to do (section 4).
+- `x-game-key` is a shared secret: random text of 32+ characters, set as `ROBLOX_GAME_KEY` in Vercel. A key
+  shorter than 24 characters is never accepted. Keep it **only on the Roblox server**: in the experience's Secrets
+  store if you use it, otherwise in a ModuleScript in ServerStorage (server-only). Never in
+  ReplicatedStorage, a LocalScript or anything a player's computer can see.
+- Changing the key without downtime: set the new one as `ROBLOX_GAME_KEY_NEXT` (both work), update the game,
+  then move it to `ROBLOX_GAME_KEY` and remove `ROBLOX_GAME_KEY_NEXT`.
+- Only server scripts make these calls (`HttpService:RequestAsync`, with HTTP requests enabled for the experience).
+  A player's client never calls the API and never chooses any value in a request.
+
+## 2. Values the game sends
+
+| Field | Rule |
+|---|---|
+| `roblox_id` | `Player.UserId`, read on the server. Positive whole number. |
+| `match_id` | 4-80 characters, new for every match: `HttpService:GenerateGUID(false)`. The same `match_id` again is treated as a retry of the same match (it never pays twice). |
+| `mode` (mini-games) | `"1v1"`, `"team"` or `"ffa"` (free-for-all). |
+| `team` | 1-8, only in `"team"` games (1v2 = one player on team 1, two on team 2). |
+
+Retries are safe: every call can be repeated with the same body after a timeout (see each action for what a repeat
+returns). Use the same `match_id` when retrying.
+
+## 3. Answers and errors
+
+Every refusal has the same body: `{"ok": false, "error": "<code>", "message": "<text>"}`.
+
+| HTTP | `error` | Meaning | What the game does |
+|---|---|---|---|
+| 200 | (none) | Success. Body as described per action | Use it |
+| 200 | `bad_code` | `link`: the code is wrong or expired | Show `message`, let them try again |
+| 200 | `unknown_match` | `minigame_finish`/`minigame_cancel` for a `match_id` that was never started | Bug in the game: log it |
+| 200 | `winner_not_in_match` | A winner wasn't one of the players in `minigame_start` | Bug in the game: log it |
+| 400 | `bad_request` | The body broke a rule (`message` says which; `issues` lists up to 3 field problems) | Bug in the game: don't retry |
+| 401 | `not_allowed` | Missing or wrong `x-game-key` | Check the key; don't retry |
+| 429 | `rate_limited` | Too many calls (section 5) | Wait, then retry |
+| 503 | `sql_update_needed` | The website's database update for the game isn't installed yet | Tell the owner; retry later |
+| 500 | `database_error` | Something went wrong on the website | Retry once after a few seconds |
+
+Students who haven't linked their Roblox account get `{"linked": false}` from `profile`, `wallet` and `result`;
+they can still play, for nothing.
+
+## 4. Actions
+
+### `ping`: is everything set up?
+Request `{"action": "ping"}` → `{"ok": true, "api": 2, "db": 2, "time": "2026-12-15T05:30:00.000Z"}`.
+`db` is the version the database is ready for; a 503 means the SQL update isn't installed.
+
+### `link`: connect a Roblox account to a student
+The student makes a code on the website (the Me page: 6 characters, valid 10 minutes, single use) and types it in-game.
+
+Request `{"action": "link", "roblox_id": 123456, "code": "K7Q2MX"}` (case and spaces don't matter)
+- success: `{"ok": true, ...the profile below}`
+- wrong or expired: `{"ok": false, "error": "bad_code", "message": "That code is wrong or has expired. ..."}`
+- at most 5 tries a minute per player (then 429).
+
+Linking a Roblox account that was linked to someone else moves it. Unlinking happens on the website only.
+
+### `profile`: who is this player?
+Request `{"action": "profile", "roblox_id": 123456}` →
+```json
+{"linked": true, "name": "Ava", "role": "student", "tier": "O", "subjects": ["cs", "business"],
+ "xp": 2450, "level": 7, "prestige": 0, "xp_boost": 1.00, "coins": 310, "streak": 4,
+ "title": "The Comeback Kid", "name_style": "ocean", "frame": "silver",
+ "tokens": 45, "weeks_enrolled": 6, "scholar": true,
+ "today": {"xp_used": 25, "xp_cap": 400, "coins_used": 0, "coin_cap": 300}}
+```
+- `tier`: `"O"`, `"AS"` or `"A"` (A = A2, the last year: the fast track). `role`: `"student"` or `"tutor"`.
+- `subjects`: the student's subjects, or `null` for all. `title`: the equipped title's text; `name_style`/`frame`: equipped cosmetic codes; each `null` when none.
+- `weeks_enrolled`: whole weeks since they joined (tycoon stages unlock by this, phase 5).
+- `today`: what match results (`result`) have paid today against the tutor's daily XP cap. Game coins are always 0 now.
+
+### `wallet`: tokens and coins
+Request `{"action": "wallet", "roblox_id": 123456}` →
+```json
+{"linked": true, "tokens": 55, "coins": 310,
+ "today": {"tokens": 18, "cap": 50},
+ "week": {"coins": 60, "cap": 175},
+ "minigames": {"entry": 5, "won_today": 10, "daily_cap": 30,
+               "max_per_game": {"1v1": 10, "team": 15, "ffa": 20}, "repeat_limit": 3}}
+```
+- `today`: study tokens from quizzes, streak and battles today (homework and class tokens don't count).
+- `week`: coins this week from quizzes, the arcade, battles and converting, against the 175 cap.
+- `minigames`: the mini-game rules now (they're tunable on the website) and what this player has won today.
+- The game only shows tokens and coins: converting tokens into coins happens on the website.
+
+### `questions`: questions for a match
+Request `{"action": "questions", "roblox_id": 123456, "count": 5}` (`count` 1-20, default 5) →
+```json
+[{"id": "75b48a40-54d2-5629-ac30-5d9f06ce050f", "prompt": "How is the margin of safety calculated?",
+  "options": ["Actual output − break-even output", "Total revenue − profit for the year", "...", "..."],
+  "correct": 0, "course": "O Level Business", "chapter": "Operations management", "number": "4"}]
+```
+- From the student's level and subjects (any course if not linked), 2-6 options each, random order.
+- `correct` (0-based) is for the **server only**: never send it to a client. Send the client `prompt` and `options`,
+  and check answers on the server or let `result` check them.
+
+### `result`: a match's answers (XP and mistakes)
+Request:
+```json
+{"action": "result", "roblox_id": 123456, "match_id": "8f1c...", "mode": "pvp-1v1", "won": true,
+ "answers": [{"question_id": "75b48a40-...", "choice": 2, "ms": 3100}, {"question_id": "...", "choice": null}]}
+```
+- `mode`: free text, 1-30 characters (for the records). `answers`: up to 30; `choice` 0-9 or `null` (no answer);
+  `ms` optional, 0-600000.
+- Answers are checked on the website (the game's idea of right or wrong is never used). Wrong answers go to the
+  student's Mistakes page and Fix my mistakes deck.
+- Pays 5 XP per right answer and +20 XP for a win, times the prestige boost, cut to the tutor's daily XP cap.
+  **No coins** (wins pay study tokens through mini-games).
+- Response: `{"linked": true, "right": 1, "wrong": 1, "xp": 25, "coins": 0, "leveled_up": false, "capped": false, "today": {...}}`.
+  The same `match_id` again: `{"linked": true, "duplicate": true}` (nothing paid twice).
+- Send one `result` per linked player per match.
+
+### `minigame_start`: take the entries
+Request:
+```json
+{"action": "minigame_start", "match_id": "c0ffee...", "mode": "team",
+ "players": [{"roblox_id": 111, "team": 1}, {"roblox_id": 222, "team": 2}, {"roblox_id": 333, "team": 2}]}
+```
+- 2-16 different players. `"1v1"`: exactly 2. `"team"`: every player has a `team`, at least two teams.
+  `"ffa"`: no teams (everyone is their own side).
+- Each player who can still win something pays the entry (5 tokens) into the pot. The others play for nothing,
+  with a `reason`:
+
+| `reason` | Why they play for nothing |
+|---|---|
+| `not_linked` | No linked website account |
+| `not_student` | A tutor |
+| `free_game` | Mini-game tokens are switched off (entry set to 0) |
+| `daily_cap` | Already won 30 tokens today (less than one entry left) |
+| `repeat_opponent` | Already played 3 games today against every opponent in this game |
+| `no_tokens` | Fewer than 5 tokens |
+
+Response (the match state, also returned by finish and cancel):
+```json
+{"ok": true, "match_id": "c0ffee...", "mode": "team", "status": "open", "entry": 5, "pot": 15,
+ "players": [{"roblox_id": 111, "linked": true, "team": 1, "for_tokens": true, "paid": 5, "reason": null,
+              "won": null, "payout": 0, "refund": 0, "tokens": 40}, ...]}
+```
+- `tokens`: the player's balance after this call (`null` if not linked). `status`: `open`, `finished` or `cancelled`.
+- The same `match_id` again returns the existing match with `"duplicate": true` and charges nothing.
+
+### `minigame_finish`: pay the winners
+Request `{"action": "minigame_finish", "match_id": "c0ffee...", "winners": [222, 333]}`
+- `winners`: the whole winning team in a team game, the one winner in a 1v1 or free-for-all. `[]` = a draw:
+  everyone gets their entry back.
+- The winners who paid share the pot equally. Each gets at most 10 (1v1), 15 (team) or 20 (free-for-all), and at
+  most what's left of their 30 a day, but always at least their own entry back. What doesn't divide evenly or is
+  over a cap is gone: prizes only ever come out of the pot, so mini-games never create tokens. Prizes are never boosted.
+- Response: the match state with `won`, `payout` and the new `tokens` per player (`"draw": true` for a draw).
+  Finishing again returns it with `"duplicate": true` and pays nothing more.
+
+Examples with 5-token entries: 1v1, the winner gets 10. 2v2, each winner gets 10. 1v2, the solo winner gets 15
+(the pair would get 7 each). Free-for-all with 6 paying players, the winner gets 20 (the pot is 30).
+
+### `minigame_cancel`: the match didn't finish
+Request `{"action": "minigame_cancel", "match_id": "c0ffee..."}` → the match state, `status: "cancelled"`,
+every entry back in `refund`. Use it when a match is abandoned (players left, the server is shutting down:
+`game:BindToClose`). A match that is never finished or cancelled is cancelled and refunded automatically after
+2 hours. Cancelled matches don't count toward the 3-games-a-day limit.
+
+## 5. Rate limits
+
+Per server instance of the website: 60 calls a minute per player (`roblox_id`), 60 a minute per `match_id` for the
+mini-game calls, 30 pings a minute, and 5 `link` tries a minute per player. A normal game stays far below these.
+
+## 6. Example (Luau, server script)
+
+```lua
+local HttpService = game:GetService("HttpService")
+local URL = "https://<site>/api/game"
+local KEY = require(game:GetService("ServerStorage").GameApiKey) -- a ModuleScript that returns the key
+
+local function call(body)
+	for try = 1, 3 do
+		local ok, res = pcall(HttpService.RequestAsync, HttpService, {
+			Url = URL, Method = "POST",
+			Headers = { ["Content-Type"] = "application/json", ["x-game-key"] = KEY },
+			Body = HttpService:JSONEncode(body),
+		})
+		if ok and res.StatusCode == 200 then return HttpService:JSONDecode(res.Body) end
+		if ok and res.StatusCode ~= 429 and res.StatusCode < 500 then -- a refusal: retrying won't help
+			warn("game api", res.StatusCode, res.Body); return nil
+		end
+		task.wait(2 * try) -- network trouble, 429 or 5xx: wait and retry with the same body
+	end
+	return nil
+end
+
+-- a 1v1 mini-game
+local match = HttpService:GenerateGUID(false)
+local state = call({ action = "minigame_start", match_id = match, mode = "1v1",
+	players = { { roblox_id = p1.UserId }, { roblox_id = p2.UserId } } })
+-- ... play ...
+call({ action = "minigame_finish", match_id = match, winners = { winner.UserId } })
+```
+
+## 7. Not in the API yet
+
+Later phases add their own actions here: the tycoon (phase 5: build with coins, stages by `weeks_enrolled`,
+build timers), boosts (phase 6), revision speed-ups (phase 8: O/AS/A Level questions only, not Excel or Microsoft
+Office) and leaderboards (phase 9). Until then the game must not take coins or tokens any other way.

@@ -116,12 +116,15 @@ create table if not exists token_ledger (
 
 create index if not exists token_ledger_user on token_ledger(user_id, created_at desc);
 
-alter table token_ledger drop constraint if exists token_ledger_source_check;
-
-alter table token_ledger add constraint token_ledger_source_check check (
-  (source in ('homework', 'class', 'quiz', 'streak', 'battle') and amount >= 0)
-  or (source = 'tutor_grant' and amount > 0)
-  or (source in ('tutor_remove', 'convert') and amount < 0));
+-- added only when missing, so running this again never narrows what later updates allowed (0039 adds mini-games)
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'token_ledger_source_check') then
+    alter table token_ledger add constraint token_ledger_source_check check (
+      (source in ('homework', 'class', 'quiz', 'streak', 'battle') and amount >= 0)
+      or (source = 'tutor_grant' and amount > 0)
+      or (source in ('tutor_remove', 'convert') and amount < 0));
+  end if;
+end $$;
 
 -- append-only: rows can't be changed or deleted (except when a student's whole account is deleted)
 create or replace function token_ledger_append_only() returns trigger

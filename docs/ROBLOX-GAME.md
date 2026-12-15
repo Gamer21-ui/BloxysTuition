@@ -39,7 +39,10 @@ Website -> game:
 
 Game -> website:
 - Correct answers always give XP (even when you lose the fight).
-- Wins give coins + bonus XP.
+- Wins give bonus XP. **Since phase 3 (2026-12-15) wins pay study tokens, not coins:** mini-games take a 5-token
+  entry and the winners share the pot (at most 10 a 1v1, 15 a team game, 20 a free-for-all, 30 a day; no tokens
+  after 3 games a day against the same opponent). Coins only come from converting tokens on the website, under
+  the weekly cap. See docs/ROBLOX-API.md.
 - **Daily cap** on what the game can send back so it never outpaces studying. (proposal: 300 coins and 400 XP a day;
   Fun picks the real numbers, editable from the tutor panel.)
 - Season XP counts game XP the same as website XP. (proposal)
@@ -89,18 +92,10 @@ Tooling: Fun uses Roblox Studio. The game code will be a [Rojo](https://rojo.spa
 scripts sync into Studio in one go instead of pasting each one; a setup guide comes with step 2. Maps, models and
 weapons are built in Studio.
 
-## 8. Game API (built in step 1)
+## 8. Game API
 
-The Roblox **server** calls `POST https://<site>/api/game` with header `x-game-key: <ROBLOX_GAME_KEY>` and a JSON body.
-`roblox_id` is always `Player.UserId` read on the server. Never accept it, or answers' correctness, from a client.
-
-| `action` | Body | Returns |
-|---|---|---|
-| `profile` | `roblox_id` | `{linked:false}` or `{linked:true, name, tier, subjects, xp, level, prestige, xp_boost, coins, streak, title, name_style, frame, today:{xp_used, coins_used, xp_cap, coin_cap}}` |
-| `link` | `roblox_id, code` | `{ok:false, error}` or `{ok:true, ...profile}`. 5 tries a minute per player |
-| `questions` | `roblox_id, count` (1-20) | `[{id, prompt, options[], correct, course, chapter, number}]`: from the student's subjects and level (any course if unlinked). `correct` stays on the server |
-| `result` | `roblox_id, match_id, mode, won, answers:[{question_id, choice, ms}]` | `{linked, right, wrong, xp, coins, leveled_up, capped, today}`. Each `match_id` pays once per student |
-
-Rewards (in `game_record`, supabase/migrations/0036): 5 XP per right answer win or lose, +20 XP and 25 coins for a win
-(5 coins for a loss), times the prestige boost, cut to the tutor's daily cap (default 400 XP / 300 coins; Tutor HQ card).
-Game XP does not keep the study streak alive. Wrong answers appear on /mistakes and in the Fix my mistakes deck.
+The exact contract (route, secret header, every action's request and response, errors, retries, mini-game rules)
+is in **docs/ROBLOX-API.md** (version 2, phase 3). Step 1 built `profile`, `link`, `questions` and `result`;
+phase 3 added `ping`, `wallet` and the mini-game calls (`minigame_start`, `minigame_finish`, `minigame_cancel`),
+and `result` stopped paying coins. Game XP still has the tutor's daily cap (Tutor HQ card) and does not keep the
+study streak alive. Wrong answers appear on /mistakes and in the Fix my mistakes deck.

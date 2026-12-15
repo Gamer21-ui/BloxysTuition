@@ -4,7 +4,7 @@ Next.js 15 + Supabase + Vercel. Owner/tutor: Fun. Workflow: build → preview sc
 Never push without Fun's go-ahead. Style: few emoji, ASCII markers ([x] [OK] [!] >>), confetti only for a real win.
 
 ## Shortcuts (use these instead of re-typing the long commands)
-- `bash scripts/dev/test.sh [-v]`: starts local Postgres if needed, runs sql:bundle and the whole DB test suite; prints one line on success.
+- `bash scripts/dev/test.sh [-v]`: starts local Postgres if needed, runs sql:bundle, the whole DB test suite and the Roblox game API check (scripts/dev/game-api-check.ts); prints one line on success.
 - `node scripts/dev/update.mjs supabase/migrations/00NN_x.sql <slug> --check "<sql true when installed>"`:
   writes supabase/updates/<date>-<slug>.sql (split into parts under 18 KB if big), applies it twice to the `up2` DB, saves the check.
 - `node scripts/dev/check-query.mjs [n]`: one SELECT Fun pastes in Supabase to see which updates are installed.

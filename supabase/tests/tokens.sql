@@ -224,7 +224,7 @@ set role authenticated; select pg_temp.as_user(:'eve');
 select count(*) as eve_rows, count(*) filter (where user_id <> :'eve') as eve_sees_others from token_ledger \gset
 select count(*) as rules_visible from economy_rules \gset
 select pg_temp.check(:eve_rows > 0 and :eve_sees_others = 0, 'students see only their own token rows');
-select pg_temp.check(:rules_visible = 21, 'students can read the rules');
+select pg_temp.check(:rules_visible >= 21, 'students can read the rules');   -- 21 from 0037, more from later updates
 select pg_temp.check(pg_temp.fails(format('insert into token_ledger(user_id, request_id, source, amount) values (%L, ''hack'', ''tutor_grant'', 999)', :'eve'), 'permission denied')
   and pg_temp.fails('insert into study_days values (auth.uid(), current_date - 1)', 'permission denied')
   and pg_temp.fails('insert into comebacks(user_id) values (auth.uid())', 'permission denied')

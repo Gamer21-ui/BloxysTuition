@@ -1,0 +1,128 @@
+// Game API check (run by scripts/dev/test.sh after the database tests): sends real requests through
+// src/lib/game-api.ts, with the database calls going to the local test database as the service role,
+// so the route, its validation and the SQL functions' parameter names are tested together.
+// Prints "ok: ..." per check; exits 1 on the first failure.
+import { execFileSync } from "node:child_process";
+import { handleGame, type GameDeps } from "../../src/lib/game-api";
+
+const DB = process.env.GAME_API_DB || "funnybloxy_test";
+const env = { ...process.env, PGHOST: process.env.PGHOST || "/tmp/pgt", PGPORT: process.env.PGPORT || "54329", PGUSER: process.env.PGUSER || "postgres" };
+const psql = (sql: string) => execFileSync("psql", ["-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-d", DB, "-c", sql], { env, stdio: ["ignore", "pipe", "pipe"] }).toString().trim();
+const lit = (v: unknown) => "'" + (typeof v === "string" ? v : JSON.stringify(v)).replace(/'/g, "''") + "'";
+
+/** like supabase-js admin.rpc: named arguments, the function's jsonb result, or {message, code} */
+async function rpc(fn: string, args: Record<string, unknown>) {
+  const call = `${fn}(${Object.entries(args).map(([k, v]) => `${k} => ${lit(v)}`).join(", ")})`;
+  try {
+    const out = psql(`set role service_role; select to_jsonb(${call});`);
+    return { data: JSON.parse(out.split("\n").pop() || "null"), error: null };
+  } catch (e) {
+    const msg = String((e as { stderr?: Buffer }).stderr || e).match(/ERROR:\s+(.*)/)?.[1] || "unknown";
+    return { data: null, error: { message: msg, code: /does not exist/.test(msg) ? "42883" : /permission denied/.test(msg) ? "42501" : "P0001" } };
+  }
+}
+
+const KEY = "test-key-".padEnd(40, "x");
+const NEXT = "next-key-".padEnd(40, "y");
+const deps: GameDeps = { rpc, keys: [KEY, undefined], limit: () => true };
+async function call(body: unknown, opts: { key?: string | null; deps?: Partial<GameDeps>; raw?: string } = {}) {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  const key = opts.key === undefined ? KEY : opts.key;
+  if (key) headers["x-game-key"] = key;
+  const res = await handleGame(new Request("http://local/api/game", { method: "POST", headers, body: opts.raw ?? JSON.stringify(body) }), { ...deps, ...opts.deps });
+  return { status: res.status, body: (await res.json()) as any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+let n = 0;
+function check(ok: unknown, msg: string, detail?: unknown) {
+  if (!ok) { console.log(`FAIL: ${msg}`, detail === undefined ? "" : JSON.stringify(detail)); process.exit(1); }
+  console.log(`ok: api ${msg}`); n++;
+}
+
+async function main() {
+  // two fresh linked students with 50 tokens each (roblox 7171, 7172); 7199 is not linked
+  psql(`
+    insert into auth.users values ('00000000-0000-0000-0000-000000000071', '{"full_name":"Api One","provider_id":"71"}'),
+                                  ('00000000-0000-0000-0000-000000000072', '{"full_name":"Api Two","provider_id":"72"}') on conflict do nothing;
+    update profiles set status = 'approved', game_roblox_id = 7100 + right(id::text, 2)::int
+      where id in ('00000000-0000-0000-0000-000000000071', '00000000-0000-0000-0000-000000000072');
+    insert into token_ledger(user_id, request_id, source, amount)
+      select id, 'api-test:start', 'tutor_grant', 50 from profiles
+      where id in ('00000000-0000-0000-0000-000000000071', '00000000-0000-0000-0000-000000000072') on conflict do nothing;`);
+
+  // ---------------------------------------------------------------- the secret
+  let r = await call({ action: "ping" }, { key: null });
+  check(r.status === 401 && r.body.error === "not_allowed", "no key: 401");
+  r = await call({ action: "ping" }, { key: KEY.slice(0, -1) + "z" });
+  check(r.status === 401, "wrong key: 401");
+  r = await call({ action: "ping" }, { key: "short", deps: { keys: ["short"] } });
+  check(r.status === 401, "a configured key under 24 characters never works");
+  r = await call({ action: "ping" }, { key: NEXT, deps: { keys: [KEY, NEXT] } });
+  check(r.status === 200, "the next key works while rotating");
+  r = await call({ action: "ping" });
+  check(r.status === 200 && r.body.ok === true && r.body.api === 2 && r.body.db === 2, "ping: api 2, database ready", r.body);
+
+  // ---------------------------------------------------------------- validation
+  r = await call(null, { raw: "{not json" });
+  check(r.status === 400 && r.body.error === "bad_request", "broken JSON: 400");
+  r = await call({ action: "sell_tokens", roblox_id: 7171 });
+  check(r.status === 400, "unknown action: 400");
+  r = await call({ action: "profile", roblox_id: -5 });
+  check(r.status === 400, "bad roblox_id: 400");
+  r = await call({ action: "minigame_start", match_id: "api-bad-1", mode: "team", players: [{ roblox_id: 7171 }, { roblox_id: 7172 }] });
+  check(r.status === 400 && /team/.test(r.body.message), "team game without teams: 400", r.body);
+  r = await call({ action: "minigame_start", match_id: "api-bad-2", mode: "1v1", players: [{ roblox_id: 7171 }, { roblox_id: 7171 }] });
+  check(r.status === 400 && /once/.test(r.body.message), "the same player twice: 400", r.body);
+  r = await call({ action: "minigame_start", match_id: "api-bad-3", mode: "1v1", players: [{ roblox_id: 7171 }, { roblox_id: 7172 }, { roblox_id: 7199 }] });
+  check(r.status === 400, "1v1 with three players: 400");
+
+  // ---------------------------------------------------------------- profile, wallet, link, questions
+  r = await call({ action: "profile", roblox_id: 7171 });
+  check(r.status === 200 && r.body.linked === true && r.body.name === "Api One" && r.body.tokens === 50 && r.body.weeks_enrolled === 0, "profile: linked, tokens, weeks enrolled", r.body);
+  r = await call({ action: "profile", roblox_id: 7199 });
+  check(r.status === 200 && r.body.linked === false, "profile: not linked");
+  r = await call({ action: "wallet", roblox_id: 7171 });
+  check(r.body.tokens === 50 && r.body.minigames?.entry === 5 && r.body.minigames?.daily_cap === 30 && r.body.week?.cap === 175, "wallet", r.body);
+  r = await call({ action: "link", roblox_id: 7199, code: "NOPE99" });
+  check(r.status === 200 && r.body.ok === false && r.body.error === "bad_code" && r.body.message, "link with a wrong code: bad_code", r.body);
+  r = await call({ action: "questions", roblox_id: 7171, count: 3 });
+  check(r.status === 200 && Array.isArray(r.body) && r.body.length === 3 && "correct" in r.body[0], "questions (with the answer, for the server only)");
+  const q = r.body[0] as { id: string; correct: number };
+
+  // ---------------------------------------------------------------- a match result pays XP, no coins
+  r = await call({ action: "result", roblox_id: 7171, match_id: "api-match-0001", mode: "pvp-1v1", won: true, answers: [{ question_id: q.id, choice: q.correct, ms: 1500 }] });
+  check(r.status === 200 && r.body.right === 1 && r.body.xp > 0 && r.body.coins === 0, "result: XP for the right answer, no coins", r.body);
+  r = await call({ action: "result", roblox_id: 7171, match_id: "api-match-0001", mode: "pvp-1v1", won: true, answers: [] });
+  check(r.body.duplicate === true, "result: the same match pays once");
+
+  // ---------------------------------------------------------------- a mini-game, start to finish
+  r = await call({ action: "minigame_start", match_id: "api-mg-0001", mode: "1v1", players: [{ roblox_id: 7171 }, { roblox_id: 7172 }] });
+  check(r.status === 200 && r.body.ok && r.body.pot === 10 && r.body.players.every((p: { paid: number }) => p.paid === 5), "minigame_start: both pay 5", r.body);
+  r = await call({ action: "minigame_start", match_id: "api-mg-0001", mode: "1v1", players: [{ roblox_id: 7171 }, { roblox_id: 7172 }] });
+  check(r.body.duplicate === true && r.body.pot === 10, "minigame_start again: no second charge");
+  r = await call({ action: "minigame_finish", match_id: "api-mg-0001", winners: [7172] });
+  const two = r.body.players?.find((p: { roblox_id: number }) => p.roblox_id === 7172);
+  check(r.status === 200 && r.body.status === "finished" && two?.payout === 10 && two?.tokens === 55, "minigame_finish: the winner takes the pot", r.body);
+  r = await call({ action: "minigame_finish", match_id: "api-mg-0001", winners: [7171] });
+  check(r.body.duplicate === true, "minigame_finish again: nothing changes");
+  r = await call({ action: "minigame_start", match_id: "api-mg-0002", mode: "ffa", players: [{ roblox_id: 7171 }, { roblox_id: 7172 }, { roblox_id: 7199 }] });
+  check(r.body.pot === 10 && r.body.players.find((p: { roblox_id: number }) => p.roblox_id === 7199)?.reason === "not_linked", "free-for-all with an unlinked player", r.body);
+  r = await call({ action: "minigame_cancel", match_id: "api-mg-0002" });
+  check(r.body.ok && r.body.status === "cancelled" && r.body.players.every((p: { paid: number; refund: number }) => p.refund === p.paid), "minigame_cancel refunds", r.body);
+  r = await call({ action: "minigame_finish", match_id: "api-mg-9999", winners: [] });
+  check(r.status === 200 && r.body.ok === false && r.body.error === "unknown_match", "unknown match");
+  r = await call({ action: "wallet", roblox_id: 7172 });
+  check(r.body.tokens === 55 && r.body.minigames.won_today === 10, "wallet after the game", r.body);
+
+  // ---------------------------------------------------------------- limits and missing SQL
+  r = await call({ action: "link", roblox_id: 7199, code: "NOPE99" }, { deps: { limit: (k) => !k.startsWith("game-link:") } });
+  check(r.status === 429 && r.body.error === "rate_limited", "link tries are limited");
+  r = await call({ action: "wallet", roblox_id: 7171 }, { deps: { limit: () => false } });
+  check(r.status === 429, "calls are limited");
+  r = await call({ action: "wallet", roblox_id: 7171 }, { deps: { rpc: async () => ({ data: null, error: { message: "Could not find the function public.game_wallet(p_roblox) in the schema cache", code: "PGRST202" } }) } });
+  check(r.status === 503 && r.body.error === "sql_update_needed", "before the SQL update: 503");
+  r = await call({ action: "wallet", roblox_id: 7171 }, { deps: { rpc: async () => ({ data: null, error: { message: "connection reset", code: "08006" } }) } });
+  check(r.status === 500 && r.body.error === "database_error" && !/connection/.test(JSON.stringify(r.body)), "database trouble: 500 without details");
+  console.log(`game api: ${n} checks`);
+}
+
+main().catch((e) => { console.log("FAIL:", e); process.exit(1); });

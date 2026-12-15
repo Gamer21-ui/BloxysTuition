@@ -35,7 +35,8 @@ Source of truth: `supabase/migrations/`. 0001 = tables, 0002 = game logic functi
 | `battles`, `battle_players`, `battle_rounds`, `battle_answers` | Live quiz battles |
 | `game_answers`, `game_matches` | Roblox game: every answer (checked on the website) and one reward row per student per match |
 | `game_link_codes` | 10-minute codes that link a Roblox account (`profiles.game_roblox_id`); server-only |
-| `token_ledger` | Study tokens (0037): one row per change, balance = sum of `amount`. `request_id` is unique per student so nothing pays twice; append-only (fix mistakes with a correcting row). Paid by triggers on quiz_attempts, submissions, attendance and battles, plus the streak day in `award_xp` |
+| `minigame_matches`, `minigame_players` | Roblox mini-games (0039): one row per match (mode, status, entry, pot) and per player (team, entry paid or why not, won, payout, refund). Written only by the game server through /api/game; students can read their own |
+| `token_ledger` | Study tokens (0037): one row per change, balance = sum of `amount`. `request_id` is unique per student so nothing pays twice; append-only (fix mistakes with a correcting row). Paid by triggers on quiz_attempts, submissions, attendance and battles, plus the streak day in `award_xp`; Roblox mini-game entries, prizes and refunds (0039) |
 | `economy_rules` | Every token/coin number (rates, caps, Scholar threshold) as key + value; change a value to retune without code |
 | `study_days` | One row per day a student really studied (Streak Freeze days never get one); Scholar status counts these |
 | `comebacks` | When a student used a comeback (restarts their Scholar window, gives the title The Comeback Kid) |

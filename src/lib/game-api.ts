@@ -1,0 +1,118 @@
+import { timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+
+/**
+ * The Roblox game server's door into the website: POST /api/game (contract: docs/ROBLOX-API.md).
+ * Every call carries the shared secret in `x-game-key`; it lives only in Roblox server scripts, so players'
+ * computers can never call this. roblox_id always comes from the game server (Player.UserId), never from a player.
+ * The database (service role) does the real work and checks; this layer authenticates, validates and rate-limits.
+ * Kept free of Next.js and Supabase imports so scripts/dev/game-api-check.ts can test it against the test database.
+ */
+export const GAME_API_VERSION = 2;
+
+type RpcResult = { data: unknown; error: { message: string; code?: string } | null };
+export type GameDeps = {
+  /** call a database function as the service role */
+  rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<RpcResult>;
+  /** accepted secrets: the current key and, while rotating, the next one (unset entries are ignored) */
+  keys: (string | undefined)[];
+  /** true = allowed (sliding window per key) */
+  limit: (key: string, max: number, windowMs: number) => boolean;
+};
+
+const robloxId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+const matchId = z.string().min(4).max(80);
+const body = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("ping") }),
+  z.object({ action: z.literal("profile"), roblox_id: robloxId }),
+  z.object({ action: z.literal("wallet"), roblox_id: robloxId }),
+  z.object({ action: z.literal("link"), roblox_id: robloxId, code: z.string().trim().min(4).max(12) }),
+  z.object({ action: z.literal("questions"), roblox_id: robloxId, count: z.number().int().min(1).max(20).default(5) }),
+  z.object({
+    action: z.literal("result"), roblox_id: robloxId, match_id: matchId, mode: z.string().min(1).max(30), won: z.boolean(),
+    answers: z.array(z.object({ question_id: z.string().uuid(), choice: z.number().int().min(0).max(9).nullable(), ms: z.number().int().min(0).max(600000).optional() })).max(30),
+  }),
+  z.object({
+    action: z.literal("minigame_start"), match_id: matchId, mode: z.enum(["1v1", "team", "ffa"]),
+    players: z.array(z.object({ roblox_id: robloxId, team: z.number().int().min(1).max(8).optional() })).min(2).max(16),
+  }),
+  z.object({ action: z.literal("minigame_finish"), match_id: matchId, winners: z.array(robloxId).max(16) }),
+  z.object({ action: z.literal("minigame_cancel"), match_id: matchId }),
+]);
+type Body = z.infer<typeof body>;
+
+const json = (data: unknown, status = 200) => Response.json(data, { status });
+/** every refusal has the same shape: {ok:false, error:<code>, message} */
+const fail = (status: number, error: string, message: string, extra: Record<string, unknown> = {}) =>
+  json({ ok: false, error, message, ...extra }, status);
+
+function keyOk(got: string | null, keys: (string | undefined)[]) {
+  if (!got) return false;
+  const a = Buffer.from(got);
+  let ok = false;
+  for (const want of keys) {
+    if (!want || want.length < 24) continue;            // a short (or missing) key never works
+    const b = Buffer.from(want);
+    if (a.length === b.length && timingSafeEqual(a, b)) ok = true;
+  }
+  return ok;
+}
+
+/** rules zod can't express in a discriminated union */
+function shapeProblem(b: Body): string | null {
+  if (b.action !== "minigame_start") return null;
+  const ids = b.players.map((p) => p.roblox_id);
+  if (new Set(ids).size !== ids.length) return "each player can be listed once";
+  if (b.mode === "1v1" && ids.length !== 2) return "a 1v1 needs exactly 2 players";
+  if (b.mode === "team") {
+    if (b.players.some((p) => p.team === undefined)) return "in a team game every player needs a team (1-8)";
+    if (new Set(b.players.map((p) => p.team)).size < 2) return "a team game needs at least two teams";
+  }
+  return null;
+}
+
+/** which database function each action calls, with its arguments */
+function dbCall(b: Body): [string, Record<string, unknown>] {
+  switch (b.action) {
+    case "ping": return ["game_api_version", {}];
+    case "profile": return ["game_profile", { p_roblox: b.roblox_id }];
+    case "wallet": return ["game_wallet", { p_roblox: b.roblox_id }];
+    case "link": return ["game_redeem_link", { p_code: b.code, p_roblox: b.roblox_id }];
+    case "questions": return ["game_questions", { p_roblox: b.roblox_id, p_count: b.count }];
+    case "result": return ["game_record", { p_roblox: b.roblox_id, p_match: b.match_id, p_mode: b.mode, p_won: b.won, p_answers: b.answers }];
+    case "minigame_start": return ["minigame_start", { p_match: b.match_id, p_mode: b.mode, p_players: b.players }];
+    case "minigame_finish": return ["minigame_finish", { p_match: b.match_id, p_winners: b.winners }];
+    case "minigame_cancel": return ["minigame_cancel", { p_match: b.match_id }];
+  }
+}
+
+export async function handleGame(req: Request, deps: GameDeps): Promise<Response> {
+  if (!keyOk(req.headers.get("x-game-key"), deps.keys)) return fail(401, "not_allowed", "Not allowed");
+  const parsed = body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return fail(400, "bad_request", "Bad request", { issues: parsed.error.issues.slice(0, 3) });
+  const b = parsed.data;
+  const problem = shapeProblem(b);
+  if (problem) return fail(400, "bad_request", problem);
+
+  // per player for player calls, per match for mini-game calls (the database also makes every call safe to repeat)
+  if (b.action === "link" && !deps.limit("game-link:" + b.roblox_id, 5, 60_000)) return fail(429, "rate_limited", "Too many tries. Wait a minute.");
+  const bucket = "roblox_id" in b ? "game:" + b.roblox_id : "match_id" in b ? "game-match:" + b.match_id : "game-ping";
+  if (!deps.limit(bucket, b.action === "ping" ? 30 : 60, 60_000)) return fail(429, "rate_limited", "Slow down");
+
+  const [fn, args] = dbCall(b);
+  const { data, error } = await deps.rpc(fn, args);
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883" || /function .* does not exist|Could not find the function/i.test(error.message)) {
+      return fail(503, "sql_update_needed", "Run the Roblox game SQL update first");
+    }
+    // our own checks inside the database (raise exception) are the caller's mistake; anything else is ours
+    if (error.code === "P0001") return fail(400, "bad_request", error.message);
+    return fail(500, "database_error", "Database error");
+  }
+  if (b.action === "ping") return json({ ok: true, api: GAME_API_VERSION, db: data, time: new Date().toISOString() });
+  // a wrong or expired code: same shape as every other refusal
+  if (b.action === "link" && (data as { ok?: boolean } | null)?.ok === false) {
+    return json({ ok: false, error: "bad_code", message: (data as { error?: string }).error ?? "That code is wrong or has expired." });
+  }
+  return json(data);
+}

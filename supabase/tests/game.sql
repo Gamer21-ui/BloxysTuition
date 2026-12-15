@@ -43,8 +43,8 @@ do $$ begin
   if not exists (select 1 from review_items r join game_answers g on g.question_id = r.question_id and not g.correct
                  where r.user_id = '00000000-0000-0000-0000-000000000002') then raise exception 'wrong game answer not in deck'; end if;
   if (select xp from game_matches where match_id = 'match-0001') <= 0 then raise exception 'no XP paid'; end if;
-  if (select coins from game_matches where match_id = 'match-0001') <> 25 then raise exception 'win coins wrong'; end if;
-  raise notice 'ok: match recorded, mistake in deck, XP and coins paid';
+  if (select coins from game_matches where match_id = 'match-0001') <> 0 then raise exception 'game wins should pay no coins (0039)'; end if;
+  raise notice 'ok: match recorded, mistake in deck, XP paid (no coins: wins pay study tokens through mini-games)';
 end $$;
 set role service_role;
 select (game_record(4242, 'match-0001', 'pvp-1v1', true, '[]'))->>'duplicate' as same_match_twice_should_be_true;
