@@ -5,6 +5,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Motivation = require(ReplicatedStorage.Shared.Motivation)
 local Kit = require(script.Parent.Parent.Builders.Kit)
 local C = Kit.C
 
@@ -20,6 +21,8 @@ export type Built = {
 	linkPrompt: ProximityPrompt,
 	convertPrompt: ProximityPrompt,
 	buildPrompt: ProximityPrompt,
+	bookPrompt: ProximityPrompt,
+	bookClick: ClickDetector,
 	queuePads: { [string]: { pad: BasePart, prompt: ProximityPrompt, label: TextLabel } },
 }
 
@@ -88,6 +91,82 @@ local function kiosk(folder: Instance, cf: CFrame, title: string, color: Color3)
 	return screen
 end
 
+-- The Book of Knowledge and Comeback: an open book floating above the spawn, tilted so its pages face outward,
+-- with the light of knowledge hovering over it. The client bobs both and slowly turns the book (Float/Spin
+-- attributes, see client/Float.luau). Touching the light shows a motivational message (BookService).
+local BOOK_AT = Vector3.new(0, 11, 0)
+local LIGHT_AT = Vector3.new(0, 16.5, 0)
+local function buildBook(folder: Instance): (ProximityPrompt, ClickDetector)
+	local book = Kit.model("Book", folder)
+	local base = CFrame.new(BOOK_AT) * CFrame.Angles(math.rad(-22), 0, 0) -- pages tilted toward one side; the client turns it
+	for _, s in { -1, 1 } do
+		-- each half slopes up from the spine (a shallow V, like a book lying open)
+		local half = base * CFrame.Angles(0, 0, s * math.rad(10))
+		Kit.block(book, Vector3.new(5.4, 0.3, 7.4), half * CFrame.new(s * 2.75, 0, 0), C.Royal) -- cover
+		Kit.block(book, Vector3.new(0.3, 0.6, 7.4), half * CFrame.new(s * 5.3, 0.4, 0), C.Gold) -- cover edge trim
+		local pages = Kit.block(book, Vector3.new(5, 0.7, 7), half * CFrame.new(s * 2.6, 0.5, 0), C.White) -- page block
+		Kit.label(pages, if s < 0 then "KNOWLEDGE" else "COMEBACK", Enum.NormalId.Top, C.Deep)
+		if s > 0 then
+			-- a page turning: lifts a little off the right-hand pages
+			local lift = half * CFrame.new(0.15, 0.88, 0) * CFrame.Angles(0, 0, math.rad(6))
+			Kit.block(book, Vector3.new(4.4, 0.06, 6.6), lift * CFrame.new(2.25, 0, 0), C.Ice)
+		end
+	end
+	Kit.rod(book, 7.6, 0.7, base * CFrame.new(0, -0.05, 0) * CFrame.Angles(math.rad(90), 0, 0), C.Deep) -- spine
+	for _, p in book:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.CanCollide = false -- players spawn right underneath
+		end
+	end
+	book.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	book:SetAttribute("Float", 0.5) -- bob height in studs
+	book:SetAttribute("Spin", 10) -- degrees a second
+	book:SetAttribute("Centre", BOOK_AT)
+
+	local lightModel = Kit.model("KnowledgeLight", folder)
+	local orb = Kit.glow(Kit.ball(lightModel, 1.8, CFrame.new(LIGHT_AT), C.Gold), C.Gold, 40, 1.6)
+	local halo = Kit.glow(Kit.ball(lightModel, 3.2, CFrame.new(LIGHT_AT), C.Glow))
+	halo.Transparency = 0.75
+	local ring = Kit.glow(Kit.cylinder(lightModel, 0.15, 4.6, CFrame.new(LIGHT_AT), C.Gold))
+	ring.Transparency = 0.55
+	for _, p in lightModel:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.CanCollide = false
+		end
+	end
+	lightModel.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	lightModel:SetAttribute("Float", 0.7)
+	lightModel:SetAttribute("Phase", 1.6) -- bobs out of step with the book
+	lightModel:SetAttribute("Centre", LIGHT_AT)
+
+	local title = Instance.new("BillboardGui")
+	title.Size = UDim2.fromOffset(320, 40)
+	title.StudsOffset = Vector3.new(0, 3, 0)
+	title.MaxDistance = 90
+	title.LightInfluence = 0
+	title.Parent = orb
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.fromScale(1, 1)
+	t.Text = Motivation.Title
+	t.TextScaled = true
+	t.Font = Enum.Font.GothamBlack
+	t.TextColor3 = C.Gold
+	t.TextStrokeTransparency = 0.4
+	t.Parent = title
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Touch the light"
+	prompt.ObjectText = Motivation.Title
+	prompt.MaxActivationDistance = 22 -- the light floats about 12 studs above a player on the spawn
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = orb
+	local click = Instance.new("ClickDetector")
+	click.MaxActivationDistance = 60
+	click.Parent = orb
+	return prompt, click
+end
+
 function Hub.build(): Built
 	setupLighting()
 	local old = workspace:FindFirstChild("Baseplate")
@@ -131,13 +210,7 @@ function Hub.build(): Built
 	if decal then
 		decal:Destroy()
 	end
-	-- crest: a floating open book above the spawn
-	local crest = Kit.model("Crest", folder)
-	Kit.cylinder(crest, 1, 3, CFrame.new(0, 14, 0), C.Gold)
-	Kit.block(crest, Vector3.new(4, 0.4, 5), CFrame.new(-1.9, 16, 0) * CFrame.Angles(0, 0, math.rad(12)), C.White)
-	Kit.block(crest, Vector3.new(4, 0.4, 5), CFrame.new(1.9, 16, 0) * CFrame.Angles(0, 0, math.rad(-12)), C.White)
-	Kit.glow(Kit.ball(crest, 1.6, CFrame.new(0, 18.4, 0), C.Gold), C.Gold, 40, 1.5)
-	crest:SetAttribute("Float", true)
+	local bookPrompt, bookClick = buildBook(folder)
 
 	-- paths to each plot
 	for i = 1, Hub.PlotCount do
@@ -208,6 +281,8 @@ function Hub.build(): Built
 		linkPrompt = prompt(linkScreen, "Link account", "Link kiosk"),
 		convertPrompt = prompt(convertScreen, "Convert tokens", "Converter"),
 		buildPrompt = prompt(buildScreen, "Open build menu", "Builders"),
+		bookPrompt = bookPrompt,
+		bookClick = bookClick,
 		queuePads = pads,
 	}
 end

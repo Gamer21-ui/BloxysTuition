@@ -10,6 +10,7 @@ local Format = load("Format")
 local Pets = load("PetCatalog")
 local Boost = load("BoostRules")
 local Theme = load("Theme")
+local Motivation = load("Motivation")
 
 local passed, failed = 0, 0
 local function check(ok: boolean, msg: string)
@@ -264,6 +265,36 @@ eq(Format.duration(75), "1m 15s", "duration minutes")
 eq(Format.number(8690), "8,690", "number with comma")
 eq(Format.number(1234567), "1,234,567", "big number")
 eq(Format.number(999), "999", "small number")
+
+-- ---------------------------------------------------------------- book of knowledge messages
+check(#Motivation.Messages >= 10, "at least 10 motivational messages")
+for i, m in Motivation.Messages do
+	check(type(m) == "string" and #m > 0 and #m <= 120, "message " .. i .. " is 1-120 characters")
+	check(not string.find(string.lower(m), "http") and not string.find(m, "www%.") and not string.find(string.lower(m), "%.com"), "message " .. i .. " has no link")
+end
+check(Motivation.Cooldown >= 3, "book cooldown is at least 3 s")
+do
+	-- a fake Random that walks through every value: pick must never repeat the last message
+	local seq = 0
+	local fake = { NextInteger = function(_self: any, lo: number, hi: number): number
+		seq += 1
+		return lo + (seq % (hi - lo + 1))
+	end }
+	local last = Motivation.pick(nil, fake :: any)
+	local repeats, outOfRange = 0, 0
+	for _ = 1, 200 do
+		local i = Motivation.pick(last, fake :: any)
+		if i == last then
+			repeats += 1
+		end
+		if i < 1 or i > #Motivation.Messages then
+			outOfRange += 1
+		end
+		last = i
+	end
+	eq(repeats, 0, "book never shows the same message twice in a row")
+	eq(outOfRange, 0, "book picks are in range")
+end
 
 print(string.format("%s %d passed, %d failed", if failed == 0 then "[OK]" else "[!]", passed, failed))
 if failed > 0 then

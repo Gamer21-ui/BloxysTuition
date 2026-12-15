@@ -16,6 +16,7 @@ local ThemePanel = require(script.Parent.UI.ThemePanel)
 local Confirm = require(script.Parent.UI.Confirm)
 local UI = require(script.Parent.UI.Kit)
 local Theme = require(game:GetService("ReplicatedStorage").Shared.Theme)
+local Float = require(script.Parent.Float)
 
 local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
@@ -131,6 +132,8 @@ end)
 ClientState.event("Open").OnClientEvent:Connect(function(name: string)
 	open(name)
 end)
+
+Float.start() -- the hub's floating book and its light
 
 ClientState.set(ClientState.invoke("GetState"))
 

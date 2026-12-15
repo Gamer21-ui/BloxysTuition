@@ -151,6 +151,12 @@ on the website branch, which sets the 2.75x ceiling as economy rule `game_boost_
 Mini-game prizes, conversions and tokens are never boosted. Pets are bought like upgrades (`pet-<userId>-<petId>`
 request id, so each is charged once ever) and are saved in the `Pets_v1` DataStore. Pet models: `Builders/Pets/`.
 
+### Book of Knowledge and Comeback (hub)
+An open book floats above the spawn with the light of knowledge over it (`buildBook` in `src/server/World/Hub.luau`;
+the gentle bob and turn run on each player's screen, `src/client/Float.luau`). Touching the light (prompt or click)
+shows a random motivational message. Edit the messages in `src/shared/Motivation.luau` (keep them under 120
+characters, no links). One message per player every 8 seconds; it gives no coins or tokens.
+
 ### Buying and mini-game locks
 - Every purchase (tycoon stages, pets, token conversions) asks first in a box that names the item and the price.
   Its Confirm button unlocks after 2.5 seconds (a bar fills across it); Cancel works at once.
