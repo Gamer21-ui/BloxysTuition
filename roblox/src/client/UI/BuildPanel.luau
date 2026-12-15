@@ -169,7 +169,7 @@ function BuildPanel.open()
 end
 
 function BuildPanel.close()
-	panel.Visible = false
+	UI.hide(panel)
 end
 
 function BuildPanel.update(state: { [string]: any })

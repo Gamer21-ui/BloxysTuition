@@ -136,7 +136,7 @@ function SpeedupPanel.open()
 end
 
 function SpeedupPanel.close()
-	panel.Visible = false
+	UI.hide(panel)
 end
 
 function SpeedupPanel.update(_state: { [string]: any }) end

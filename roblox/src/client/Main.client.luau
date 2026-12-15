@@ -12,6 +12,9 @@ local ConvertPanel = require(script.Parent.UI.ConvertPanel)
 local GamesPanel = require(script.Parent.UI.GamesPanel)
 local PetsPanel = require(script.Parent.UI.PetsPanel)
 local SpeedupPanel = require(script.Parent.UI.SpeedupPanel)
+local ThemePanel = require(script.Parent.UI.ThemePanel)
+local UI = require(script.Parent.UI.Kit)
+local Theme = require(game:GetService("ReplicatedStorage").Shared.Theme)
 
 local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
@@ -29,6 +32,7 @@ local panels: { [string]: Panel } = {
 	Games = GamesPanel :: any,
 	Pets = PetsPanel :: any,
 	Speedup = SpeedupPanel :: any,
+	Theme = ThemePanel :: any,
 }
 
 local function closeAll()
@@ -53,6 +57,7 @@ ConvertPanel.mount(gui, closeAll, Toasts.show)
 GamesPanel.mount(gui, closeAll, Toasts.show)
 PetsPanel.mount(gui, closeAll, Toasts.show)
 SpeedupPanel.mount(gui, closeAll, Toasts.show)
+ThemePanel.mount(gui, closeAll, Toasts.show)
 BuildPanel.onSpeedup = function()
 	open("Speedup")
 end
@@ -67,7 +72,23 @@ Hud.mount(gui, {
 	end,
 })
 
+-- GUI colours: the student's choice, or the theme from the website ("site")
+local appliedTheme = ""
+local function applyTheme(state: { [string]: any })
+	local choice = (state.settings or {}).theme or "site"
+	local site = (state.account or {}).siteTheme
+	local key = choice
+	if choice == "site" and type(site) == "table" then
+		key ..= ":" .. tostring(site.background) .. tostring(site.surface) .. tostring(site.accent) .. tostring(site.text)
+	end
+	if key ~= appliedTheme then
+		appliedTheme = key
+		UI.applyTheme(gui, Theme.resolve(choice, site))
+	end
+end
+
 ClientState.onChange(function(state)
+	applyTheme(state)
 	Hud.update(state)
 	for _, p in panels do
 		p.update(state)

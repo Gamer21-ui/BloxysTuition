@@ -31,6 +31,7 @@ function EconomyService.start()
 			convertStep = b.convertStep or Config.Convert.StepTokens,
 			convertRate = b.convertRate or Config.Convert.CoinsPerToken,
 			convertMax = b.convertMax,
+			siteTheme = b.theme, -- the client turns it into colours (Theme.resolve)
 			mock = Api.isMock(),
 			configured = Api.isConfigured(),
 		}

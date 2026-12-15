@@ -88,7 +88,7 @@ function PetsPanel.open()
 end
 
 function PetsPanel.close()
-	panel.Visible = false
+	UI.hide(panel)
 end
 
 function PetsPanel.update(s: { [string]: any })

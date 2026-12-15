@@ -56,6 +56,7 @@ function Profiles.setBalance(player: Player, balance: Api.Balance)
 	balance.convertStep = balance.convertStep or s.balance.convertStep
 	balance.convertRate = balance.convertRate or s.balance.convertRate
 	balance.convertMax = balance.convertMax or s.balance.convertMax
+	balance.theme = balance.theme or s.balance.theme
 	s.balance = balance
 	s.loaded = true
 	Profiles.changed(player)

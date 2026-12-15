@@ -9,6 +9,7 @@ local LinkCode = load("LinkCode")
 local Format = load("Format")
 local Pets = load("PetCatalog")
 local Boost = load("BoostRules")
+local Theme = load("Theme")
 
 local passed, failed = 0, 0
 local function check(ok: boolean, msg: string)
@@ -234,6 +235,28 @@ for id in Catalog.ById do
 	full.built[id] = 1
 end
 eq(Tycoon.stagesComplete(full), 7, "everything built: 7 stages")
+
+-- ---------------------------------------------------------------- GUI themes
+local c = Theme.parseHex("#FF8000")
+check(c ~= nil and math.abs(c.R - 1) < 1e-6 and math.abs(c.G - 128 / 255) < 1e-6 and c.B == 0, "parse #RRGGBB")
+check(Theme.parseHex("ff8000") ~= nil, "parse without #")
+check(Theme.parseHex("#FF80") == nil and Theme.parseHex("red") == nil and Theme.parseHex(nil) == nil, "bad colours are ignored")
+local site = { name = "Sunset", background = "#1A0F14", surface = "#2A1820", accent = "#FF8A3D", text = "#FFE9DC" }
+local sp = Theme.fromSite(site)
+check(sp ~= nil and sp.Sky == Theme.parseHex("#FF8A3D") and sp.Night == Theme.parseHex("#1A0F14"), "site theme maps accent and background")
+check(Theme.fromSite({ accent = "#FF8A3D" }) == nil, "an incomplete site theme is ignored")
+check(Theme.resolve("site", site).Sky == sp.Sky, "'site' follows the website")
+check(Theme.resolve("site", nil).Night == Theme.Color.Night, "'site' without a website theme falls back to Midnight")
+check(Theme.resolve("ocean", site).Sky == Theme.Presets.ocean.Sky, "a preset wins over the website")
+check(Theme.resolve("nope", nil).Night == Theme.Color.Night, "unknown choice falls back to Midnight")
+for _, name in Theme.PresetOrder do
+	check(Theme.PresetNames[name] ~= nil, name .. ": has a display name")
+	if name ~= "site" then
+		for _, k in Theme.UiKeys do
+			check(Theme.Presets[name][k] ~= nil, name .. "." .. k .. " set")
+		end
+	end
+end
 
 -- ---------------------------------------------------------------- format
 eq(Format.duration(93784), "1d 2h", "duration days")

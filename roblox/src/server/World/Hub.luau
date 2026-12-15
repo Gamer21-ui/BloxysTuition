@@ -99,14 +99,16 @@ function Hub.build(): Built
 	folder.Parent = workspace
 
 	-- ground and the void floor
-	local ground = Kit.block(folder, Vector3.new(800, 4, 800), CFrame.new(0, -2.1, 0), C.Grass)
+	-- top at -1: plot slabs, paths and the plaza ring stand a full stud above it, never a thin sliver
+	-- (a 0.1-stud edge shimmers as the camera moves)
+	local ground = Kit.block(folder, Vector3.new(800, 4, 800), CFrame.new(0, -3, 0), C.Grass)
 	ground.Name = "Ground"
 
 	-- plaza
 	local plaza = Kit.model("Plaza", folder)
 	-- each ring sits ON the one below (tops at 0.2 / 0.5 / 0.8) instead of all starting at the same height a
 	-- hair apart: 0.1-stud gaps between big faces flicker (z-fighting) when the camera moves
-	Kit.cylinder(plaza, 0.4, Hub.PlazaRadius * 2, CFrame.new(0, 0, 0), C.Stone)
+	Kit.cylinder(plaza, 1.2, Hub.PlazaRadius * 2, CFrame.new(0, -0.4, 0), C.Stone)
 	Kit.cylinder(plaza, 0.3, Hub.PlazaRadius * 2 - 6, CFrame.new(0, 0.35, 0), C.Deep)
 	Kit.cylinder(plaza, 0.3, 26, CFrame.new(0, 0.65, 0), C.Royal)
 	for i = 0, 15 do
@@ -144,7 +146,7 @@ function Hub.build(): Built
 		local to = d * (Hub.PlotRadius - 50)
 		local mid = (from + to) / 2
 		local len = (to - from).Magnitude
-		Kit.block(folder, Vector3.new(8, 0.3, len), CFrame.lookAt(mid, to) * CFrame.new(0, -0.05, 0), C.Stone)
+		Kit.block(folder, Vector3.new(8, 1.1, len), CFrame.lookAt(mid, to) * CFrame.new(0, -0.45, 0), C.Stone)
 		for t = 8, len - 4, 12 do
 			local p = from + d * t
 			for _, side in { -1, 1 } do
@@ -173,7 +175,7 @@ function Hub.build(): Built
 			tries += 1
 			local pos = dir(base + rng:NextNumber(-10, 10)) * rng:NextNumber(70, 290)
 			if not onAPlot(pos) then
-				Kit.tree(folder, CFrame.new(pos), rng:NextNumber(1.2, 2.2))
+				Kit.tree(folder, CFrame.new(pos + Vector3.new(0, -1, 0)), rng:NextNumber(1.2, 2.2))
 				placed += 1
 			end
 		end
@@ -199,6 +201,7 @@ function Hub.build(): Built
 		pads[mode] = { pad = pad, prompt = p, label = label }
 	end
 
+	Kit.unfight(folder)
 	return {
 		folder = folder,
 		spawn = spawn,

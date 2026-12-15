@@ -14,6 +14,7 @@ local MiniGameService = require(script.Parent.Services.MiniGameService)
 local Boosts = require(script.Parent.Services.Boosts)
 local PetService = require(script.Parent.Services.PetService)
 local SpeedupService = require(script.Parent.Services.SpeedupService)
+local SettingsService = require(script.Parent.Services.SettingsService)
 
 local hub = Hub.build()
 Plots.build(workspace)
@@ -25,6 +26,7 @@ TycoonService.start()
 Boosts.start()
 PetService.start()
 SpeedupService.start()
+SettingsService.start()
 
 -- world prompts open the matching panel on that player's screen
 hub.linkPrompt.Triggered:Connect(function(player)

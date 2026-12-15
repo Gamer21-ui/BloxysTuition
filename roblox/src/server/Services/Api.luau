@@ -62,6 +62,7 @@ export type Balance = {
 	convertStep: number?,
 	convertRate: number?, -- coins per token
 	convertMax: number?, -- most tokens they can convert right now (weekly coin cap)
+	theme: { [string]: any }?, -- the GUI theme picked on the website: { name, background, surface, accent, text } ("#RRGGBB")
 }
 
 -- ---------------------------------------------------------------- settings
@@ -298,6 +299,7 @@ function Api.normalizeBalance(data: { [string]: any }?): Balance
 		convertStep = num(convert.convert_step, convert.step, convert.convert_step_tokens),
 		convertRate = num(convert.convert_rate, convert.rate, convert.convert_coins_per_token),
 		convertMax = num(convert.convert_max, convert.max),
+		theme = if type(p.theme) == "table" then p.theme :: any else nil,
 	}
 end
 

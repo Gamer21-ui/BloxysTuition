@@ -1,6 +1,7 @@
 -- Loads the pure modules in src/shared outside Roblox, faking `script.Parent.X` requires.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
 
 local cache = {}
 local function load(name: string)
@@ -17,6 +18,8 @@ local function load(name: string)
 		debugName = name,
 		environment = {
 			script = { Parent = parent, Name = name },
+			Color3 = roblox.Color3,
+			Enum = roblox.Enum,
 			require = function(m)
 				return load(m.__module)
 			end,

@@ -203,6 +203,67 @@ function Kit.tree(parent: Instance, cf: CFrame, scale: number?): Model
 end
 
 -- Put the model's PrimaryPart on a small invisible anchor at the origin, so it can be moved later.
+-- Anti-flicker pass: two flat top faces of different colours less than MIN apart (a detail laid 0.03 above a
+-- floor, a trim flush with a wall top) z-fight as the camera moves. Lifts the smaller part so its top sits MIN
+-- above the bigger one's. Only parts with a real flat top (blocks and cylinders standing upright) are touched.
+local MIN = 0.1
+type Top = { part: BasePart, y: number, x0: number, x1: number, z0: number, z1: number, area: number }
+local function flatTop(p: BasePart): Top?
+	if not (p:IsA("Part") and (p.Shape == Enum.PartType.Block or p.Shape == Enum.PartType.Cylinder)) then
+		return nil
+	end
+	local cf, size = p.CFrame, p.Size
+	local axes = { cf.RightVector, cf.UpVector, -cf.LookVector }
+	local dims = { size.X, size.Y, size.Z }
+	local upAxis = nil
+	for i, v in axes do
+		if math.abs(v.Y) > 0.999 then
+			upAxis = i
+		end
+	end
+	if not upAxis or (p.Shape == Enum.PartType.Cylinder and upAxis ~= 1) then
+		return nil -- tilted, or a cylinder lying down (round top)
+	end
+	local ex, ez = 0, 0
+	for i, v in axes do
+		ex += math.abs(v.X) * dims[i] / 2
+		ez += math.abs(v.Z) * dims[i] / 2
+	end
+	local pos = cf.Position
+	return { part = p, y = pos.Y + dims[upAxis] / 2, x0 = pos.X - ex, x1 = pos.X + ex, z0 = pos.Z - ez, z1 = pos.Z + ez, area = 4 * ex * ez }
+end
+
+function Kit.unfight(root: Instance): number
+	local tops: { Top } = {}
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			local t = flatTop(d)
+			if t then
+				table.insert(tops, t)
+			end
+		end
+	end
+	table.sort(tops, function(a: Top, b: Top): boolean
+		return a.area > b.area
+	end)
+	local moved = 0
+	for i, big in tops do
+		for j = i + 1, #tops do
+			local small = tops[j]
+			local dy = small.y - big.y
+			if math.abs(dy) < MIN - 0.001 and small.part.Color ~= big.part.Color
+				and math.min(small.x1, big.x1) - math.max(small.x0, big.x0) > 0.01
+				and math.min(small.z1, big.z1) - math.max(small.z0, big.z0) > 0.01 then
+				local lift = MIN - dy
+				small.part.CFrame += Vector3.new(0, lift, 0)
+				small.y += lift
+				moved += 1
+			end
+		end
+	end
+	return moved
+end
+
 function Kit.anchor(m: Model, origin: CFrame): Model
 	local root = Instance.new("Part")
 	root.Name = "Root"
@@ -215,6 +276,7 @@ function Kit.anchor(m: Model, origin: CFrame): Model
 	root.Anchored = true
 	root.Parent = m
 	m.PrimaryPart = root
+	Kit.unfight(m)
 	return m
 end
 

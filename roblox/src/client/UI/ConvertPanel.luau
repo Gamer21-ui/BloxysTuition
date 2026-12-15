@@ -114,7 +114,7 @@ function ConvertPanel.open()
 end
 
 function ConvertPanel.close()
-	panel.Visible = false
+	UI.hide(panel)
 end
 
 function ConvertPanel.update(state: { [string]: any })

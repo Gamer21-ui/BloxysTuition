@@ -146,7 +146,7 @@ function GamesPanel.open()
 end
 
 function GamesPanel.close()
-	panel.Visible = false
+	UI.hide(panel)
 end
 
 function GamesPanel.update(state: { [string]: any })

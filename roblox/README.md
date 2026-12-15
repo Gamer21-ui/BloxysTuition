@@ -149,6 +149,14 @@ on the website branch, which sets the 2.75x ceiling as economy rule `game_boost_
 Mini-game prizes, conversions and tokens are never boosted. Pets are bought like upgrades (`pet-<userId>-<petId>`
 request id, so each is charged once ever) and are saved in the `Pets_v1` DataStore. Pet models: `Builders/Pets/`.
 
+### GUI theme
+
+- Menu > **Theme**: "My website theme" (default) follows the theme picked on the study site; or Midnight, Ocean,
+  Forest, Sunset, Grape, Mono. The choice is saved per player (`Settings_v1` DataStore). Only looks.
+- The website theme comes from the `profile` answer: `theme = { name, background, surface, accent, text }`, each
+  `"#RRGGBB"` (or `null`). `src/shared/Theme.luau` turns those four colours into the GUI palette (tested). Test mode
+  fakes a sunset theme.
+
 ### Revision speed-ups (Phase 8)
 
 - Build menu > **Revise: build faster** (shown while a build runs and it can still be cut): 3 questions at a time.
@@ -173,7 +181,7 @@ API version 4 (the contract is `docs/ROBLOX-API.md` on the website branch). Ever
 |---|---|---|
 | `ping` | is the website set up | `Api.ping` |
 | `link` | typing the 6-character code | `Api.link` |
-| `profile` | name, tier, coins, tokens, `weeks_enrolled` | `Api.profile` |
+| `profile` | name, tier, coins, tokens, `weeks_enrolled`, `theme` (GUI colours) | `Api.profile` |
 | `wallet` | tokens, coins, the mini-game rules now | `Api.wallet` |
 | `questions`, `result` | match questions and XP (ready, not used yet) | `Api.questions`, `Api.result` |
 | `minigame_start` / `_finish` / `_cancel` | mini-game entries and prizes | `Api.minigameStart` / `Finish` / `Cancel` |

@@ -50,6 +50,8 @@ local function profile(id: number): { [string]: any }
 		tokens = a.tokens,
 		weeks_enrolled = a.weeks,
 		xp_boost = 1,
+		-- a fake website theme, so "My website theme" can be tried in Studio
+		theme = { name = "Sunset (test)", background = "#1A0F14", surface = "#2A1820", accent = "#FF8A3D", text = "#FFE9DC" },
 	}
 end
 

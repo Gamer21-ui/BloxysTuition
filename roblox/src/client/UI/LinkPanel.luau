@@ -76,7 +76,7 @@ function LinkPanel.open()
 end
 
 function LinkPanel.close()
-	panel.Visible = false
+	UI.hide(panel)
 end
 
 function LinkPanel.update(state: { [string]: any })

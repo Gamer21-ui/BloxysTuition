@@ -68,6 +68,8 @@ function UI.text(props: Props): TextLabel
 	return UI.new("TextLabel", p)
 end
 
+-- Buttons feel physical: they grow a little and shine on hover, and press in when clicked.
+local QUICK = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 function UI.button(text: string, color: Color3?, onClick: (() -> ())?, props: Props?): TextButton
 	local p: Props = {
 		Text = text,
@@ -75,20 +77,56 @@ function UI.button(text: string, color: Color3?, onClick: (() -> ())?, props: Pr
 		TextColor3 = UI.C.White,
 		Font = UI.F.Bold,
 		TextSize = 16,
-		AutoButtonColor = true,
+		AutoButtonColor = false,
 		Size = UDim2.new(0, 120, 0, 36),
 	}
 	for k, v in (props or {}) :: Props do
 		p[k] = v
 	end
-	local b = UI.new("TextButton", p, { UI.corner(8) })
+	local b = UI.new("TextButton", p, { UI.corner(7) })
+	local scale = UI.new("UIScale", { Parent = b })
+	local shine = UI.new("Frame", {
+		Name = "Shine",
+		Parent = b,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = b.ZIndex + 1,
+	}, { UI.corner(7) })
+	local stroke = UI.new("UIStroke", { Parent = b, Color = Color3.new(1, 1, 1), Transparency = 0.85, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	local hovering = false
+	local function look(s: number, shineT: number, strokeT: number)
+		TweenService:Create(scale, QUICK, { Scale = s }):Play()
+		TweenService:Create(shine, QUICK, { BackgroundTransparency = shineT }):Play()
+		TweenService:Create(stroke, QUICK, { Transparency = strokeT }):Play()
+	end
+	b.MouseEnter:Connect(function()
+		hovering = true
+		look(1.04, 0.88, 0.5)
+	end)
+	b.MouseLeave:Connect(function()
+		hovering = false
+		look(1, 1, 0.85)
+	end)
+	b.MouseButton1Down:Connect(function()
+		look(0.94, 0.75, 0.3)
+	end)
+	b.MouseButton1Up:Connect(function()
+		if hovering then
+			look(1.04, 0.88, 0.5)
+		else
+			look(1, 1, 0.85)
+		end
+	end)
 	if onClick then
 		b.Activated:Connect(onClick)
 	end
 	return b
 end
 
--- A centred panel with a title bar and a close button. Returns the panel and its body frame.
+-- A centred panel in the "study notebook" look: a binder spine with rings on the left, faint ruled lines, the
+-- title underlined with a highlighter stroke, and a round close button. Returns the panel and its body frame.
+-- Open with UI.pop(panel), close with UI.hide(panel): they fade and scale it.
 function UI.panel(parent: Instance, title: string, size: UDim2, onClose: () -> ()): (Frame, Frame)
 	local panel = UI.new("Frame", {
 		Name = title,
@@ -96,35 +134,157 @@ function UI.panel(parent: Instance, title: string, size: UDim2, onClose: () -> (
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.52),
 		Size = size,
-		BackgroundColor3 = UI.C.Night,
-		BackgroundTransparency = 0.05,
-		Visible = false,
-	}, { UI.corner(14), UI.stroke(UI.C.Royal, 2), UI.new("UISizeConstraint", { MaxSize = Vector2.new(size.X.Offset > 0 and size.X.Offset or 900, 640) }) })
-	UI.text({
-		Parent = panel,
-		Text = title,
-		Font = UI.F.Title,
-		TextSize = 22,
-		TextColor3 = UI.C.White,
-		Position = UDim2.fromOffset(18, 12),
-		Size = UDim2.new(1, -70, 0, 30),
-	})
-	local closeButton = UI.button("X", UI.C.Danger, onClose, { Parent = panel, Name = "Close", Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -46, 0, 10), ZIndex = 5 })
-	closeButton.TextSize = 18
-	local body = UI.new("Frame", {
-		Parent = panel,
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(18, 52),
-		Size = UDim2.new(1, -36, 1, -66),
+		Visible = false,
+	}, { UI.new("UISizeConstraint", { MaxSize = Vector2.new(size.X.Offset > 0 and size.X.Offset or 900, 640) }), UI.new("UIScale", {}) })
+	local card = UI.new("CanvasGroup", {
+		Name = "Card",
+		Parent = panel,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = UI.C.Night,
+		GroupTransparency = 0,
+	}, { UI.corner(10), UI.stroke(UI.C.Royal, 1.5) })
+	-- ruled lines
+	local lines = UI.new("Frame", { Name = "Ruled", Parent = card, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
+	for i = 1, 24 do
+		UI.new("Frame", {
+			Parent = lines,
+			BackgroundColor3 = UI.C.Steel,
+			BackgroundTransparency = 0.88,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(18, 48 + i * 26),
+			Size = UDim2.new(1, -18, 0, 1),
+		})
+	end
+	-- binder spine and rings
+	local spine = UI.new("Frame", { Name = "Spine", Parent = card, BackgroundColor3 = UI.C.Royal, BorderSizePixel = 0, Size = UDim2.new(0, 10, 1, 0) })
+	local grad = UI.new("UIGradient", { Parent = spine, Rotation = 90 })
+	grad:SetAttribute("ThemeFrom", "Royal")
+	grad:SetAttribute("ThemeTo", "Glow")
+	grad.Color = ColorSequence.new(UI.C.Royal, UI.C.Glow)
+	for i = 1, 3 do
+		UI.new("Frame", {
+			Parent = card,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundColor3 = UI.C.Night,
+			Position = UDim2.new(0, 5, i / 4, 0),
+			Size = UDim2.fromOffset(6, 6),
+			ZIndex = 2,
+		}, { UI.corner(3) })
+	end
+	UI.text({
+		Parent = card,
+		Text = string.upper(title),
+		Font = UI.F.Title,
+		TextSize = 20,
+		TextColor3 = UI.C.White,
+		Position = UDim2.fromOffset(28, 12),
+		Size = UDim2.new(1, -80, 0, 28),
+		ZIndex = 2,
+	})
+	-- highlighter stroke under the title
+	UI.new("Frame", { Parent = card, BackgroundColor3 = UI.C.Glow, BackgroundTransparency = 0.25, Position = UDim2.fromOffset(28, 40), Size = UDim2.fromOffset(64, 4) }, { UI.corner(2) })
+	local closeButton = UI.button("X", UI.C.Danger, onClose, { Parent = card, Name = "Close", Size = UDim2.fromOffset(30, 30), Position = UDim2.new(1, -42, 0, 12), ZIndex = 5 })
+	closeButton.TextSize = 16
+	local corner = closeButton:FindFirstChildOfClass("UICorner")
+	if corner then
+		corner.CornerRadius = UDim.new(1, 0)
+	end
+	local body = UI.new("Frame", {
+		Name = "Body",
+		Parent = card,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(28, 54),
+		Size = UDim2.new(1, -46, 1, -66),
+		ZIndex = 2,
 	})
 	return panel, body
 end
 
+local OPEN = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local FADE = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local CLOSE = TweenInfo.new(0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+
+-- open with a fade and a little "pop"
 function UI.pop(frame: GuiObject)
+	frame:SetAttribute("Closing", nil)
 	frame.Visible = true
 	local scale = frame:FindFirstChildOfClass("UIScale") or UI.new("UIScale", { Parent = frame })
-	scale.Scale = 0.92
-	TweenService:Create(scale, TweenInfo.new(0.15, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	scale.Scale = 0.9
+	TweenService:Create(scale, OPEN, { Scale = 1 }):Play()
+	local card = frame:FindFirstChild("Card")
+	if card and card:IsA("CanvasGroup") then
+		card.GroupTransparency = 1
+		TweenService:Create(card, FADE, { GroupTransparency = 0 }):Play()
+	end
+end
+
+-- close with a quick fade and shrink, then hide
+function UI.hide(frame: GuiObject)
+	if not frame.Visible or frame:GetAttribute("Closing") then
+		return
+	end
+	frame:SetAttribute("Closing", true)
+	local scale = frame:FindFirstChildOfClass("UIScale") or UI.new("UIScale", { Parent = frame })
+	TweenService:Create(scale, CLOSE, { Scale = 0.94 }):Play()
+	local card = frame:FindFirstChild("Card")
+	if card and card:IsA("CanvasGroup") then
+		TweenService:Create(card, CLOSE, { GroupTransparency = 1 }):Play()
+	end
+	task.delay(CLOSE.Time, function()
+		if frame:GetAttribute("Closing") then -- not reopened meanwhile
+			frame:SetAttribute("Closing", nil)
+			frame.Visible = false
+		end
+	end)
+end
+
+-- ---------------------------------------------------------------- theme
+-- Re-colours everything already on screen from the current palette to `palette` (Theme.UiKeys only), then makes
+-- it the palette for anything created later. Colours are matched by value, so panels need no special code.
+local COLOR_PROPS = { "BackgroundColor3", "TextColor3", "Color", "ScrollBarImageColor3", "PlaceholderColor3" }
+local function same(a: Color3, b: Color3): boolean
+	return math.abs(a.R - b.R) < 0.002 and math.abs(a.G - b.G) < 0.002 and math.abs(a.B - b.B) < 0.002
+end
+function UI.applyTheme(root: Instance, palette: { [string]: Color3 })
+	local swap: { { from: Color3, to: Color3 } } = {}
+	for _, k in Theme.UiKeys do
+		local to = palette[k]
+		if to and not same(UI.C[k], to) then
+			table.insert(swap, { from = UI.C[k], to = to })
+		end
+	end
+	if #swap == 0 then
+		return
+	end
+	for _, d in root:GetDescendants() do
+		if d:IsA("UIGradient") and d:GetAttribute("ThemeFrom") then
+			local a, b = palette[d:GetAttribute("ThemeFrom") :: string], palette[d:GetAttribute("ThemeTo") :: string]
+			if a and b then
+				d.Color = ColorSequence.new(a, b)
+			end
+		elseif (d:IsA("GuiObject") or d:IsA("UIStroke")) and not d:GetAttribute("NoTheme")
+			and not (d.Parent and d.Parent:GetAttribute("NoTheme")) then
+			for _, prop in COLOR_PROPS do
+				local ok, value = pcall(function()
+					return (d :: any)[prop]
+				end)
+				if ok and typeof(value) == "Color3" then
+					for _, s in swap do
+						if same(value, s.from) then
+							(d :: any)[prop] = s.to
+							break
+						end
+					end
+				end
+			end
+		end
+	end
+	for _, k in Theme.UiKeys do
+		if palette[k] then
+			UI.C[k] = palette[k]
+		end
+	end
 end
 
 return UI
