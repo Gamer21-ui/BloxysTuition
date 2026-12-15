@@ -5710,7 +5710,7 @@ insert into economy_rules(key, value, note) values
   ('convert_coins_per_token', 2.5, 'Coins for each token converted (0 switches converting off)'),
   ('convert_step_tokens', 2, 'Tokens are converted in steps of this many'),
   ('scholar_window_days', 30, 'Scholar is checked over this many days'),
-  ('scholar_min_days', 20, 'Study days needed in the window to be a Scholar (placeholder: Fun to confirm)'),
+  ('scholar_min_days', 20, 'Study days needed in the window to be a Scholar (20 of 30, confirmed by Fun)'),
   ('comeback_cooldown_days', 30, 'Days between two comebacks')
 on conflict (key) do nothing;
 
