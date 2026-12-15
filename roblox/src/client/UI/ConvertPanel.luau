@@ -48,11 +48,12 @@ function ConvertPanel.mount(gui: ScreenGui, close: () -> (), toast: (string, str
 	panel, body = UI.panel(gui, "Convert tokens to coins", UDim2.fromOffset(440, 300), close)
 	info = UI.text({ Parent = body, Text = "", Size = UDim2.new(1, 0, 0, 60) })
 	local row = UI.new("Frame", { Parent = body, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 70), Size = UDim2.new(1, 0, 0, 44) })
-	UI.button("-", UI.C.Deep, function()
+	local minus = UI.button("-", UI.C.Deep, function()
 		local step = limits()
 		amount -= step
 		redraw()
 	end, { Parent = row, Size = UDim2.fromOffset(44, 44) })
+	minus:SetAttribute("Grow", "left") -- the pair grows outward, mirroring each other
 	-- type an amount: kept to steps of `step`, between 0 and the most allowed now (tokens owned, weekly cap)
 	amountBox = UI.new("TextBox", {
 		Parent = row,
@@ -77,11 +78,12 @@ function ConvertPanel.mount(gui: ScreenGui, close: () -> (), toast: (string, str
 		redraw() -- clamps to 0..most and rounds down to a step
 		amountBox.Text = tostring(amount)
 	end)
-	UI.button("+", UI.C.Deep, function()
+	local plus = UI.button("+", UI.C.Deep, function()
 		local step = limits()
 		amount += step
 		redraw()
 	end, { Parent = row, Position = UDim2.new(1, -44, 0, 0), Size = UDim2.fromOffset(44, 44) })
+	plus:SetAttribute("Grow", "right")
 	resultLabel = UI.text({ Parent = body, Text = "", Font = UI.F.Bold, TextColor3 = UI.C.Gold, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 120), Size = UDim2.new(1, 0, 0, 24) })
 	local busy = false
 	UI.button("Convert", UI.C.Token, function()

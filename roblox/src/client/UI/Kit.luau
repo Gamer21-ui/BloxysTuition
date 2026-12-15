@@ -69,6 +69,9 @@ function UI.text(props: Props): TextLabel
 end
 
 -- Buttons feel physical: they grow a little and shine on hover, and press in when clicked.
+-- Which way a button grows: b:SetAttribute("Grow", "center" | "up" | "left" | "right"). Default: from the centre,
+-- and full-width buttons grow upward only (no room at the sides). Buttons placed by a list or grid layout use
+-- an even scale instead (their position belongs to the layout).
 local QUICK = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 function UI.button(text: string, color: Color3?, onClick: (() -> ())?, props: Props?): TextButton
 	local p: Props = {
@@ -95,27 +98,65 @@ function UI.button(text: string, color: Color3?, onClick: (() -> ())?, props: Pr
 	}, { UI.corner(7) })
 	local stroke = UI.new("UIStroke", { Parent = b, Color = Color3.new(1, 1, 1), Transparency = 0.85, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 	local hovering = false
-	local function look(s: number, shineT: number, strokeT: number)
-		TweenService:Create(scale, QUICK, { Scale = s }):Play()
+	local base: { size: UDim2, pos: UDim2 }? = nil -- the button's own size and place while it is animated
+	local function inLayout(): boolean
+		local parent = b.Parent
+		return parent ~= nil and (parent:FindFirstChildOfClass("UIListLayout") ~= nil or parent:FindFirstChildOfClass("UIGridLayout") ~= nil)
+	end
+	-- state: "rest", "hover" or "press"
+	local function look(state: string)
+		local shineT = if state == "hover" then 0.88 elseif state == "press" then 0.75 else 1
+		local strokeT = if state == "hover" then 0.5 elseif state == "press" then 0.3 else 0.85
 		TweenService:Create(shine, QUICK, { BackgroundTransparency = shineT }):Play()
 		TweenService:Create(stroke, QUICK, { Transparency = strokeT }):Play()
+		if inLayout() then
+			TweenService:Create(scale, QUICK, { Scale = if state == "hover" then 1.04 elseif state == "press" then 0.95 else 1 }):Play()
+			return
+		end
+		if state == "rest" then
+			if base then
+				local back = base
+				base = nil
+				TweenService:Create(b, QUICK, { Size = back.size, Position = back.pos }):Play()
+			end
+			return
+		end
+		if not base then
+			base = { size = b.Size, pos = b.Position }
+		end
+		local from = base :: { size: UDim2, pos: UDim2 }
+		local full = from.size.X.Scale >= 0.99
+		local dir = (b:GetAttribute("Grow") :: string?) or (if full then "up" else "center")
+		local gx, gy = if full then 0 else 6, 4
+		if state == "press" then
+			gx, gy = if full then 0 else -4, -3
+			dir = "center"
+		end
+		local dx = if dir == "left" then -gx elseif dir == "right" then 0 else -gx / 2
+		local dy = if dir == "up" then -gy else -gy / 2
+		TweenService:Create(b, QUICK, {
+			Size = from.size + UDim2.fromOffset(gx, gy),
+			Position = from.pos + UDim2.fromOffset(dx, dy),
+		}):Play()
 	end
 	b.MouseEnter:Connect(function()
 		hovering = true
-		look(1.04, 0.88, 0.5)
+		look("hover")
 	end)
 	b.MouseLeave:Connect(function()
 		hovering = false
-		look(1, 1, 0.85)
+		look("rest")
 	end)
 	b.MouseButton1Down:Connect(function()
-		look(0.94, 0.75, 0.3)
+		look("press")
 	end)
 	b.MouseButton1Up:Connect(function()
-		if hovering then
-			look(1.04, 0.88, 0.5)
-		else
-			look(1, 1, 0.85)
+		look(if hovering then "hover" else "rest")
+	end)
+	b:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not b.Visible then
+			hovering = false
+			look("rest")
 		end
 	end)
 	if onClick then

@@ -55,7 +55,7 @@ function GamesPanel.mount(gui: ScreenGui, close: () -> (), toast: (string, strin
 		UI.button("Join", UI.C.Sky, function()
 			local r = ClientState.invoke("QueueJoin", mode)
 			toastFn(r.message or "", if r.ok then "info" else "warn")
-		end, { Parent = card, Position = UDim2.new(0, 0, 1, -40), Size = UDim2.new(1, 0, 0, 40) })
+		end, { Parent = card, Position = UDim2.new(0, 0, 1, -40), Size = UDim2.new(1, 0, 0, 40) }):SetAttribute("Grow", "up")
 	end
 	queueLabel = UI.text({ Parent = body, Text = "", Font = UI.F.Bold, TextColor3 = UI.C.Glow, Position = UDim2.fromOffset(0, 266), Size = UDim2.new(1, -130, 0, 40) })
 	leaveButton = UI.button("Leave queue", UI.C.Deep, function()
