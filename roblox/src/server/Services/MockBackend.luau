@@ -393,7 +393,7 @@ function MockBackend.handle(action: string, body: { [string]: any }): (boolean, 
 		}
 	elseif action == "questions" then
 		-- like the website: each question has its course and chapter. A scope (API v7) keeps only those inside it.
-		local scope = if type(body.scope) == "table" then body.scope else nil
+		local scope: any = if type(body.scope) == "table" then body.scope else nil
 		local function fits(subject: string, number: string): boolean
 			if not scope then
 				return true
@@ -420,13 +420,13 @@ function MockBackend.handle(action: string, body: { [string]: any }): (boolean, 
 			local cs = math.random() < 0.5
 			local subject = if cs then "computer-science" else "business"
 			if fits(subject, tostring(i)) then
-				local id = "mock-" .. subject .. "-" .. i .. "-" .. math.random(1, 1e6)
+				local qid = "mock-" .. subject .. "-" .. i .. "-" .. math.random(1, 1e6)
 				table.insert(list, {
-					id = id, prompt = string.format("Test %s ch %d: what is %d + %d?", if cs then "CS" else "Business", i, i, i),
+					id = qid, prompt = string.format("Test %s ch %d: what is %d + %d?", if cs then "CS" else "Business", i, i, i),
 					options = { tostring(i * 2), tostring(i * 2 + 1), tostring(i), "0" }, correct = 0,
 					course = if cs then "O Level Computer Science" else "O Level Business", chapter = "Test chapter " .. i, number = tostring(i),
 				})
-				issued[id] = 0
+				issued[qid] = 0
 			end
 		end
 		return true, 200, list
