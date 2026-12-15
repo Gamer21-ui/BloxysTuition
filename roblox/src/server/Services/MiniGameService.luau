@@ -1,14 +1,14 @@
 --!strict
 -- Phase 7: mini-game queues and matches.
 --
--- Token flow for one match (all on the server; clients only ask to join a queue):
---   1. Read each player's balance (website) and today's record (DailyLedger).
---   2. MiniGameRules.decidePaid: who plays for tokens and who plays for fun, and why.
---   3. Charge each paid player the 5-token entry (Api.spend, request id per match + player).
---      If too few could pay, the ones charged get their entry back and the game is for fun.
---   4. Run the game; it returns the ranking.
---   5. MiniGameRules.payouts: pot to the winners, cut to the daily caps. Never boosted.
---   6. Record the day (DailyLedger) and report every linked player's result to the website.
+-- Token flow for one match (API v2; all on the server, clients only ask to join a queue):
+--   1. Api.minigameStart: the website takes the 5-token entries from everyone who can still win something
+--      and says, for the others, why they play for nothing.
+--   2. Run the game; it returns the ranking.
+--   3. Api.minigameFinish with the winners (the whole winning team, or the one winner; a tie for first = a draw).
+--      The website shares the pot, applies the per-game and daily caps and pays out. Never boosted.
+--      If the game crashed, or the server is shutting down mid-match: Api.minigameCancel (every entry back).
+--   If the website can't be reached at the start, the match is played just for fun.
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,7 +16,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Rules = require(ReplicatedStorage.Shared.MiniGameRules)
 local Api = require(script.Parent.Api)
-local DailyLedger = require(script.Parent.DailyLedger)
 local Profiles = require(script.Parent.Profiles)
 local Remotes = require(script.Parent.Remotes)
 local State = require(script.Parent.State)
@@ -34,6 +33,7 @@ local countdowns: { [string]: number } = {} -- mode -> seconds left
 local inMatch: { [Player]: string } = {}
 local arenaUsed: { [number]: boolean } = {}
 local hubSpawn: CFrame = CFrame.new(0, 4, 0)
+local openMatches: { [string]: boolean } = {} -- started on the website, not yet finished or cancelled
 
 for _, mode in Config.MiniGames.ModeOrder do
 	queues[mode] = {}
@@ -135,68 +135,37 @@ local function runMatch(mode: string, players: { Player })
 		teams = Rules.splitTeams(ids)
 	end
 
-	-- 1. balances and today's records, fetched in parallel
-	local daily: { [number]: Rules.Daily } = {}
-	local pendingReads = #players
-	for _, p in players do
-		task.spawn(function()
-			Profiles.refresh(p, 10)
-			daily[p.UserId] = DailyLedger.get(p.UserId)
-			pendingReads -= 1
-		end)
-	end
-	while pendingReads > 0 do
-		task.wait(0.1)
-	end
-
-	-- 2. who plays for tokens
-	local entrants: { Rules.Entrant } = {}
-	for _, p in players do
-		local b = Profiles.get(p).balance
-		table.insert(entrants, {
-			userId = p.UserId,
-			linked = b.linked,
-			tokens = b.tokens,
-			team = teams and teams[p.UserId] or nil,
-			daily = daily[p.UserId],
-		})
-	end
-	local paid, reasons = Rules.decidePaid(entrants, mode)
-
-	-- 3. charge entries
-	local charged: { [number]: boolean } = {}
+	-- 1. entries: the website decides who plays for tokens
 	local byId: { [number]: Player } = {}
+	local list = {}
 	for _, p in players do
 		byId[p.UserId] = p
+		table.insert(list, { userId = p.UserId, team = teams and teams[p.UserId] or nil })
 	end
-	local pendingCharges = 0
-	for id in paid do
-		pendingCharges += 1
-		task.spawn(function()
-			local p = byId[id]
-			local r, balance = Api.spend(id, "tokens", Config.MiniGames.EntryTokens, "minigame:" .. matchId, "mge-" .. matchId .. "-" .. id)
-			if r.ok then
-				charged[id] = true
-				if balance then
-					Profiles.setBalance(p, balance)
-				end
+	local paid: { [number]: boolean } = {}
+	local reasons: { [number]: string } = {}
+	local pot = 0
+	local rStart, started = Api.minigameStart(matchId, mode, list)
+	if rStart.ok and started then
+		openMatches[matchId] = true
+		pot = started.pot
+		for id, mp in started.players do
+			if mp.forTokens then
+				paid[id] = true
 			else
-				(paid :: any)[id] = nil
-				reasons[id] = r.error or "Couldn't take your entry, so this one is for fun"
+				reasons[id] = Rules.reasonText(mp.reason) or "This one is just for fun"
 			end
-			pendingCharges -= 1
-		end)
-	end
-	while pendingCharges > 0 do
-		task.wait(0.1)
-	end
-	local refundAll = false
-	if next(paid) and not Rules.hasPaidOpponents(entrants, paid, cfg.Teams) then
-		refundAll = true
-		for id in paid do
-			reasons[id] = "Not enough players could pay, so this one is for fun (entry given back)"
+			local p = byId[id]
+			if p and mp.tokens then
+				Profiles.get(p).balance.tokens = mp.tokens
+				Profiles.changed(p)
+			end
 		end
-		paid = {}
+	else
+		warn("[MiniGames] minigame_start failed: " .. tostring(rStart.code or rStart.error))
+		for _, p in players do
+			reasons[p.UserId] = "Couldn't reach the website, so this one is just for fun"
+		end
 	end
 
 	-- pick a game that supports this mode
@@ -218,13 +187,7 @@ local function runMatch(mode: string, players: { Player })
 			paid = paid[p.UserId] == true,
 			reason = reasons[p.UserId],
 			entry = Config.MiniGames.EntryTokens,
-			pot = (function()
-				local n = 0
-				for _ in paid do
-					n += 1
-				end
-				return n * Config.MiniGames.EntryTokens
-			end)(),
+			pot = pot,
 			team = teams and teams[p.UserId] or nil,
 		})
 	end
@@ -262,12 +225,6 @@ local function runMatch(mode: string, players: { Player })
 	local ranking: { { number } } = if okRun then result :: any else {}
 	if not okRun then
 		warn("[MiniGames] " .. chosen.name .. " crashed: " .. tostring(result))
-		-- give everyone their entry back: one group = a draw
-		local all = {}
-		for _, p in players do
-			table.insert(all, p.UserId)
-		end
-		ranking = { all }
 	end
 	-- anyone the game forgot ranks last
 	local ranked: { [number]: boolean } = {}
@@ -282,19 +239,30 @@ local function runMatch(mode: string, players: { Player })
 			table.insert(missing, p.UserId)
 		end
 	end
-	if #missing > 0 then
+	if #missing > 0 and #ranking > 0 then
 		table.insert(ranking, missing)
 	end
 
-	-- 5. payouts (never boosted)
-	local prize, refund = Rules.payouts(mode, ranking, paid, daily)
-	if refundAll then
-		for id in charged do
-			refund[id] = Config.MiniGames.EntryTokens
+	-- 3. pay out (the website does the maths; never boosted)
+	local winners = Rules.winners(ranking, teams)
+	local final = nil
+	if openMatches[matchId] then
+		local r, m
+		if okRun then
+			r, m = Api.minigameFinish(matchId, winners)
+		else
+			r, m = Api.minigameCancel(matchId)
+		end
+		if r.ok then
+			openMatches[matchId] = nil
+			final = m
+		else
+			-- left open: the website cancels and refunds it by itself after 2 hours
+			warn("[MiniGames] finishing " .. matchId .. " failed: " .. tostring(r.code or r.error))
 		end
 	end
 
-	-- 6. record and report
+	-- tell everyone how it went
 	local placeOf: { [number]: number } = {}
 	local place = 1
 	for _, g in ranking do
@@ -314,45 +282,21 @@ local function runMatch(mode: string, players: { Player })
 	end
 	for _, p in players do
 		local id = p.UserId
-		local opponents = {}
-		for _, o in players do
-			if o ~= p and not (teams and teams[o.UserId] == teams[id]) then
-				table.insert(opponents, o.UserId)
-			end
+		local mp = final and final.players[id]
+		if mp and mp.tokens then
+			Profiles.get(p).balance.tokens = mp.tokens
+			Profiles.changed(p)
 		end
-		local won = prize[id] or 0
-		local back = refund[id] or 0
-		task.spawn(function()
-			DailyLedger.record(id, mode, won, opponents)
-			if Profiles.get(p).balance.linked or charged[id] then
-				local r, balance = Api.reportMiniGame(id, {
-					matchId = matchId,
-					mode = mode,
-					game = chosen.name,
-					place = placeOf[id] or #players,
-					players = #players,
-					paid = charged[id] == true,
-					tokens = won,
-					refund = back,
-					opponents = opponents,
-				})
-				if r.ok and balance and Common.present(p) then
-					Profiles.setBalance(p, balance)
-				elseif not r.ok then
-					warn("[MiniGames] report failed for " .. id .. ": " .. tostring(r.error))
-				end
-			end
-		end)
 		if Common.present(p) then
 			Remotes.fire(p, "Match", "end", {
 				game = chosen.label,
 				place = placeOf[id],
 				players = #players,
-				paid = charged[id] == true and not refundAll,
-				tokens = won,
-				refund = back,
+				paid = paid[id] == true,
+				tokens = if mp then math.max(0, mp.payout) else 0,
+				refund = if mp then mp.refund else 0,
 				ranking = names,
-				reason = reasons[id],
+				reason = if paid[id] and not final then "The result couldn't be saved yet; if it isn't, your entry comes back within 2 hours" else reasons[id],
 			})
 		end
 	end
@@ -466,6 +410,14 @@ function MiniGameService.start(spawnCFrame: CFrame)
 	Remotes.handle("QueueLeave", 20, function(player)
 		MiniGameService.leave(player)
 		return { ok = true }
+	end)
+
+	-- server shutting down mid-match: give the entries back now rather than in 2 hours
+	game:BindToClose(function()
+		for id in openMatches do
+			task.spawn(Api.minigameCancel, id)
+		end
+		task.wait(3)
 	end)
 
 	Players.PlayerRemoving:Connect(function(player)

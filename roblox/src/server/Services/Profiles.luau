@@ -65,7 +65,7 @@ function Profiles.refresh(player: Player, minGap: number?): (boolean, string?)
 		return true, nil
 	end
 	s.lastRefresh = os.clock()
-	local r, balance = Api.balance(player.UserId)
+	local r, balance = Api.profile(player.UserId)
 	if r.ok and balance then
 		Profiles.setBalance(player, balance)
 		return true, nil

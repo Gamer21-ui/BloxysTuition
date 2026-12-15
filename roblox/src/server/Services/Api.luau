@@ -2,11 +2,13 @@
 -- The game's only door to the website: HTTPS calls to the Vercel API (never to the database).
 -- Runs on the server only; players' computers can't see this script or the key.
 --
--- Everything you may need to adjust when the website side lands is at the top:
---   * Api.Routes      paths of each call
---   * Api.KeyHeader   name of the shared-secret header
---   * the normalize* functions, which turn the website's JSON into what the game uses,
---     accepting a few likely field names so small renames on the website don't break the game.
+-- Website API version 2 (docs/ROBLOX-API.md on the website branch): one route, POST <url>/api/game, with the
+-- shared secret in the x-game-key header and the JSON body's "action" saying what to do.
+--   * Api.Path, Api.KeyHeader   the route and the header name
+--   * Api.Actions               every action the game uses
+--   * Api.normalizeBalance      turns the website's profile JSON into what the game uses
+-- spend, convert and boost are NOT in v2 yet: their exact contract is coming from the website side, and the
+-- three functions at the bottom (Api.spend, Api.convert, Api.setBoost) will be fitted to it then.
 --
 -- Where the key and address come from (see roblox/README.md):
 --   1. Roblox Secrets: HttpService:GetSecret("bloxy_api_key") and ("bloxy_api_url"), or
@@ -22,22 +24,31 @@ local MockBackend = require(script.Parent.MockBackend)
 
 local Api = {}
 
-Api.Routes = {
-	link = "/api/roblox/link", -- { roblox_id, code }
-	balance = "/api/roblox/balance", -- { roblox_id }
-	convert = "/api/roblox/convert", -- { roblox_id, tokens, request_id }
-	spend = "/api/roblox/spend", -- { roblox_id, currency, amount, item, request_id }
-	minigame = "/api/roblox/minigame", -- { roblox_id, match_id, mode, game, place, paid, tokens, refund, opponents, request_id }
-	boost = "/api/roblox/boost", -- { roblox_id, stages, pet } -> { xp_mult, coin_mult } (Phase 6, SQL game_set_boost)
-}
+Api.Path = "/api/game"
 Api.KeyHeader = "x-game-key"
+Api.Actions = {
+	ping = true, -- {} -> { ok, api, db, time }
+	link = true, -- { roblox_id, code } -> { ok, ...profile } or { ok = false, error = "bad_code", message }
+	profile = true, -- { roblox_id } -> { linked, name, tier, coins, tokens, weeks_enrolled, ... }
+	wallet = true, -- { roblox_id } -> { linked, tokens, coins, today, week, minigames }
+	questions = true, -- { roblox_id, count } -> [ { id, prompt, options, correct, ... } ] (correct: server only)
+	result = true, -- { roblox_id, match_id, mode, won, answers } -> { linked, right, wrong, xp, ... }
+	minigame_start = true, -- { match_id, mode, players = { { roblox_id, team? } } } -> match state
+	minigame_finish = true, -- { match_id, winners = { roblox_id } } -> match state
+	minigame_cancel = true, -- { match_id } -> match state, every entry refunded
+	-- not in v2 yet (contract coming from the website side):
+	spend = true,
+	convert = true,
+	boost = true,
+}
 Api.Timeout = 15
-Api.Retries = 2 -- extra tries on network errors, 429 and 5xx (all writes carry a request_id, so retrying is safe)
+Api.Retries = 2 -- extra tries on network errors, 429 and 5xx (v2: every call can be repeated with the same body)
 
 export type Result = {
 	ok: boolean, -- the call reached the website and it said yes
 	status: number, -- HTTP status (0 = network error)
-	data: { [string]: any }?,
+	data: any?, -- the JSON answer (an object, or a list for "questions")
+	code: string?, -- the website's error code (bad_code, rate_limited, ...) when it said no
 	error: string?, -- a message safe to show the student
 }
 
@@ -126,12 +137,17 @@ end
 
 -- ---------------------------------------------------------------- core request
 
+-- v2 refusals: { ok = false, error = "<code>", message = "<text>" }. Only some messages are for students.
+local SHOW_MESSAGE = { bad_code = true, rate_limited = true }
 local function friendlyError(status: number, data: { [string]: any }?): string
-	local msg = data and (data.error or data.message)
-	if type(msg) == "string" and #msg > 0 and #msg < 200 then
+	local code = data and data.error
+	local msg = data and data.message
+	if type(msg) == "string" and #msg > 0 and #msg < 200 and (SHOW_MESSAGE[code] or status == 200) then
 		return msg
 	end
-	if status == 0 then
+	if code == "sql_update_needed" then
+		return "The website is being updated. Try again later."
+	elseif status == 0 then
 		return "Couldn't reach the website. Try again in a moment."
 	elseif status == 401 or status == 403 then
 		return "The game isn't allowed to talk to the website right now."
@@ -143,18 +159,22 @@ local function friendlyError(status: number, data: { [string]: any }?): string
 	return "Something went wrong."
 end
 
-function Api.request(route: string, body: { [string]: any }): Result
+local function codeOf(data: any): string?
+	return if type(data) == "table" and type(data.error) == "string" then data.error else nil
+end
+
+function Api.request(action: string, body: { [string]: any }): Result
+	assert(Api.Actions[action], "unknown API action " .. action)
+	body.action = action
 	local s = settings()
 	if s.mock then
-		local ok, status, data = MockBackend.handle(route, body)
-		return { ok = ok, status = status, data = data, error = if ok then nil else friendlyError(status, data) }
+		local ok, status, data = MockBackend.handle(action, body)
+		return { ok = ok, status = status, data = data, code = if ok then nil else codeOf(data), error = if ok then nil else friendlyError(status, data) }
 	end
 	if not s.url or not s.key then
 		return { ok = false, status = 0, data = nil, error = "The website link isn't set up yet." }
 	end
-	local path = Api.Routes[route]
-	assert(path, "unknown API route " .. route)
-	local fullUrl: any = if type(s.url) == "string" then s.url .. path else s.url:AddSuffix(path)
+	local fullUrl: any = if type(s.url) == "string" then s.url .. Api.Path else s.url:AddSuffix(Api.Path)
 
 	local attempt = 0
 	while true do
@@ -175,7 +195,7 @@ function Api.request(route: string, body: { [string]: any }): Result
 			})
 		end)
 		local status = 0
-		local data: { [string]: any }? = nil
+		local data: any = nil
 		if okCall and response then
 			status = response.StatusCode
 			local okJson, decoded = pcall(function()
@@ -185,7 +205,7 @@ function Api.request(route: string, body: { [string]: any }): Result
 				data = decoded
 			end
 		else
-			warn("[Api] " .. route .. " failed: " .. tostring(response))
+			warn("[Api] " .. action .. " failed: " .. tostring(response))
 		end
 
 		local retryable = status == 0 or status == 429 or status >= 500
@@ -193,12 +213,16 @@ function Api.request(route: string, body: { [string]: any }): Result
 			task.wait(0.5 * 2 ^ attempt)
 		else
 			-- 2xx with { ok = false } is the website saying no (wrong code, not enough tokens, ...)
-			local ok = status >= 200 and status < 300 and not (data ~= nil and (data :: any).ok == false)
+			local ok = status >= 200 and status < 300 and not (type(data) == "table" and data.ok == false)
+			if not ok and status ~= 200 and status ~= 0 then
+				warn(string.format("[Api] %s: HTTP %d %s", action, status, tostring(codeOf(data))))
+			end
 			return {
 				ok = ok,
 				status = status,
 				data = data,
-				error = if ok then nil else friendlyError(status, data),
+				code = if ok then nil else codeOf(data),
+				error = if ok then nil else friendlyError(status, if type(data) == "table" then data else nil),
 			}
 		end
 	end
@@ -277,7 +301,12 @@ function Api.normalizeBalance(data: { [string]: any }?): Balance
 	}
 end
 
--- ---------------------------------------------------------------- calls
+-- ---------------------------------------------------------------- calls (v2)
+
+-- is everything set up? { ok, api, db, time }; a 503 means the website's SQL update isn't installed
+function Api.ping(): Result
+	return Api.request("ping", {})
+end
 
 function Api.link(userId: number, code: string): (Result, Balance?)
 	local r = Api.request("link", { roblox_id = userId, code = code })
@@ -287,23 +316,103 @@ function Api.link(userId: number, code: string): (Result, Balance?)
 	return r, nil
 end
 
-function Api.balance(userId: number): (Result, Balance?)
-	local r = Api.request("balance", { roblox_id = userId })
+-- who is this player: name, tier, coins, tokens, weeks enrolled ({ linked = false } if not linked)
+function Api.profile(userId: number): (Result, Balance?)
+	local r = Api.request("profile", { roblox_id = userId })
 	if r.ok then
 		return r, Api.normalizeBalance(r.data)
 	end
 	return r, nil
 end
+Api.balance = Api.profile
 
--- Phase 6: tells the website how many tycoon stages are complete and the best pet owned. The website
--- works the multipliers out itself (game_set_boost in 0041_game_boosts.sql) and applies them before its caps.
-function Api.setBoost(userId: number, stages: number, pet: string?): (Result, number?, number?)
-	local r = Api.request("boost", { roblox_id = userId, stages = stages, pet = pet or "" })
-	if r.ok and r.data then
-		return r, num(r.data.xp_mult, r.data.xpMult), num(r.data.coin_mult, r.data.coinMult)
-	end
-	return r, nil, nil
+-- tokens, coins and the mini-game rules as the website has them now
+function Api.wallet(userId: number): Result
+	return Api.request("wallet", { roblox_id = userId })
 end
+
+-- Questions for a match (Phase 8). Each has a `correct` index that must never be sent to a client.
+function Api.questions(userId: number, count: number): Result
+	return Api.request("questions", { roblox_id = userId, count = math.clamp(math.floor(count), 1, 20) })
+end
+
+export type Answer = { question_id: string, choice: number?, ms: number? }
+
+-- A match's answers: the website checks them and pays XP (the same matchId twice pays once).
+function Api.result(userId: number, matchId: string, mode: string, won: boolean, answers: { Answer }): Result
+	return Api.request("result", { roblox_id = userId, match_id = matchId, mode = mode, won = won, answers = answers })
+end
+
+-- ---------------------------------------------------------------- mini-games (v2)
+-- The website decides who pays the entry and what the winners get; the game only says who played and who won.
+
+export type MatchPlayer = {
+	userId: number,
+	linked: boolean,
+	team: number?,
+	forTokens: boolean, -- paid the entry
+	paid: number,
+	reason: string?, -- why they play for nothing: not_linked, daily_cap, repeat_opponent, no_tokens, ...
+	payout: number,
+	refund: number,
+	tokens: number?, -- balance after the call (nil if not linked)
+}
+export type Match = { status: string, pot: number, entry: number, draw: boolean, players: { [number]: MatchPlayer } }
+
+function Api.normalizeMatch(data: any): Match
+	local d = if type(data) == "table" then data else {}
+	local players: { [number]: MatchPlayer } = {}
+	for _, p in (if type(d.players) == "table" then d.players else {}) do
+		local id = num(p.roblox_id)
+		if id then
+			players[id] = {
+				userId = id,
+				linked = p.linked == true,
+				team = num(p.team),
+				forTokens = p.for_tokens == true,
+				paid = num(p.paid) or 0,
+				reason = if type(p.reason) == "string" then p.reason else nil,
+				payout = num(p.payout) or 0,
+				refund = num(p.refund) or 0,
+				tokens = num(p.tokens),
+			}
+		end
+	end
+	return {
+		status = if type(d.status) == "string" then d.status else "open",
+		pot = num(d.pot) or 0,
+		entry = num(d.entry) or 0,
+		draw = d.draw == true,
+		players = players,
+	}
+end
+
+-- players: { { userId, team? } }; matchId: 4-80 characters, new for every match (same id again = a retry)
+function Api.minigameStart(matchId: string, mode: string, players: { { userId: number, team: number? } }): (Result, Match?)
+	local list = {}
+	for _, p in players do
+		table.insert(list, { roblox_id = p.userId, team = if mode == "team" then p.team else nil })
+	end
+	local r = Api.request("minigame_start", { match_id = matchId, mode = mode, players = list })
+	return r, if r.ok then Api.normalizeMatch(r.data) else nil
+end
+
+-- winners: the whole winning team, or the one winner; {} = a draw (everyone's entry back)
+function Api.minigameFinish(matchId: string, winners: { number }): (Result, Match?)
+	local r = Api.request("minigame_finish", { match_id = matchId, winners = winners })
+	return r, if r.ok then Api.normalizeMatch(r.data) else nil
+end
+
+-- the match didn't finish: every entry back
+function Api.minigameCancel(matchId: string): (Result, Match?)
+	local r = Api.request("minigame_cancel", { match_id = matchId })
+	return r, if r.ok then Api.normalizeMatch(r.data) else nil
+end
+
+-- ---------------------------------------------------------------- PENDING: not in API v2 yet
+-- The website is adding spend, convert and boost; their exact contract will be sent over. Until then these send
+-- the shapes below to /api/game and the live website refuses them (bad_request), so building, pets and converting
+-- only work in the Studio test mode. Fit the bodies and answers here when the contract arrives.
 
 -- tokens -> coins. requestId makes a retried or double-clicked convert count once.
 function Api.convert(userId: number, tokens: number, requestId: string): (Result, Balance?)
@@ -314,8 +423,7 @@ function Api.convert(userId: number, tokens: number, requestId: string): (Result
 	return r, nil
 end
 
--- Spend coins (tycoon) or tokens (mini-game entry). Same requestId twice = charged once
--- (the website answers { ok = true, duplicate = true }).
+-- Spend coins (tycoon upgrades, pets). Same requestId twice = charged once.
 function Api.spend(userId: number, currency: "coins" | "tokens", amount: number, item: string, requestId: string): (Result, Balance?)
 	local r = Api.request("spend", {
 		roblox_id = userId,
@@ -330,36 +438,14 @@ function Api.spend(userId: number, currency: "coins" | "tokens", amount: number,
 	return r, nil
 end
 
-export type MiniGameReport = {
-	matchId: string,
-	mode: string,
-	game: string,
-	place: number, -- 1 = best
-	players: number,
-	paid: boolean, -- did they pay the entry
-	tokens: number, -- tokens won (already cut to the caps)
-	refund: number, -- entry given back (draws, cancelled games)
-	opponents: { number }, -- roblox ids of their opponents
-}
-
-function Api.reportMiniGame(userId: number, report: MiniGameReport): (Result, Balance?)
-	local r = Api.request("minigame", {
-		roblox_id = userId,
-		match_id = report.matchId,
-		mode = report.mode,
-		game = report.game,
-		place = report.place,
-		players = report.players,
-		paid = report.paid,
-		tokens = report.tokens,
-		refund = report.refund,
-		opponents = report.opponents,
-		request_id = "mg-" .. report.matchId .. "-" .. userId,
-	})
-	if r.ok then
-		return r, Api.normalizeBalance(r.data)
+-- Phase 6: tycoon stages complete and the best pet owned; the website works the multipliers out itself
+-- (game_set_boost in 0041_game_boosts.sql) and applies them before its caps.
+function Api.setBoost(userId: number, stages: number, pet: string?): (Result, number?, number?)
+	local r = Api.request("boost", { roblox_id = userId, stages = stages, pet = pet or "" })
+	if r.ok and type(r.data) == "table" then
+		return r, num(r.data.xp_mult, r.data.xpMult), num(r.data.coin_mult, r.data.coinMult)
 	end
-	return r, nil
+	return r, nil, nil
 end
 
 return Api

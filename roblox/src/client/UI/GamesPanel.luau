@@ -37,9 +37,9 @@ function GamesPanel.mount(gui: ScreenGui, close: () -> (), toast: (string, strin
 	UI.text({
 		Parent = body,
 		Text = string.format(
-			"Entry: %d tokens. Winners share the pot. Most you can win a day: %d tokens (1v1 %d, Team %d, Free-for-all %d). After %d games against the same player in a day, games with them are just for fun.",
+			"Entry: %d tokens. The winners share the pot. Most you can win: %d tokens a day, and in one game 1v1 %d, Team %d, Free-for-all %d. After %d games in a day against the same players, games with them are just for fun.",
 			Config.MiniGames.EntryTokens, Config.MiniGames.DailyTokenCap,
-			Config.MiniGames.Modes["1v1"].DailyTokenCap, Config.MiniGames.Modes.team.DailyTokenCap, Config.MiniGames.Modes.ffa.DailyTokenCap,
+			Config.MiniGames.Modes["1v1"].GameTokenCap, Config.MiniGames.Modes.team.GameTokenCap, Config.MiniGames.Modes.ffa.GameTokenCap,
 			Config.MiniGames.SameOpponentPaidGames
 		),
 		TextSize = 14,
@@ -51,7 +51,7 @@ function GamesPanel.mount(gui: ScreenGui, close: () -> (), toast: (string, strin
 		local card = UI.new("Frame", { Parent = cards, LayoutOrder = i, BackgroundColor3 = UI.C.Navy, Size = UDim2.new(1 / 3, -7, 1, 0) }, { UI.corner(10), UI.pad(10) })
 		UI.text({ Parent = card, Text = cfg.Label, Font = UI.F.Title, TextSize = 20, TextColor3 = UI.C.White, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, 26) })
 		local players = if cfg.MinPlayers == cfg.MaxPlayers then tostring(cfg.MinPlayers) else cfg.MinPlayers .. "-" .. cfg.MaxPlayers
-		UI.text({ Parent = card, Text = players .. " players\nup to " .. cfg.DailyTokenCap .. " tokens a day", TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 40) })
+		UI.text({ Parent = card, Text = players .. " players\nwin up to " .. cfg.GameTokenCap .. " tokens", TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 40) })
 		UI.button("Join", UI.C.Sky, function()
 			local r = ClientState.invoke("QueueJoin", mode)
 			toastFn(r.message or "", if r.ok then "info" else "warn")

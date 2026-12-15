@@ -32,10 +32,12 @@ Config.Tycoon = {
 
 -- Mini-games (Phase 7). Tokens are only ever earned by studying on the website and won/lost here.
 -- They are never sold, and there are no Robux rewards anywhere in the game.
+-- Since API v2 the WEBSITE decides who pays and what winners get (minigame_start / minigame_finish); these numbers
+-- are what the game shows and what the Studio test mode (MockBackend) uses. Keep them equal to the website's.
 Config.MiniGames = {
 	EntryTokens = 5,
 	DailyTokenCap = 30, -- most tokens one student can win from mini-games in a day, all modes together
-	SameOpponentPaidGames = 3, -- after this many games against the same opponent in a day, no tokens
+	SameOpponentPaidGames = 3, -- after this many games today against every opponent in a match, no tokens
 	-- Day boundary for the daily caps, in hours from UTC (0 = midnight UTC).
 	DayStartUtcOffsetHours = 0,
 	Modes = {
@@ -43,28 +45,25 @@ Config.MiniGames = {
 			Label = "1v1",
 			MinPlayers = 2,
 			MaxPlayers = 2,
-			DailyTokenCap = 10,
+			GameTokenCap = 10, -- most one player can win in one game
 			Teams = false,
 		},
 		team = {
 			Label = "Team",
 			MinPlayers = 4,
 			MaxPlayers = 8,
-			DailyTokenCap = 15,
+			GameTokenCap = 15,
 			Teams = true,
 		},
 		ffa = {
 			Label = "Free-for-all",
 			MinPlayers = 3,
 			MaxPlayers = 8,
-			DailyTokenCap = 20,
+			GameTokenCap = 20,
 			Teams = false,
 		},
-	} :: { [string]: { Label: string, MinPlayers: number, MaxPlayers: number, DailyTokenCap: number, Teams: boolean } },
+	} :: { [string]: { Label: string, MinPlayers: number, MaxPlayers: number, GameTokenCap: number, Teams: boolean } },
 	ModeOrder = { "1v1", "team", "ffa" },
-	-- free-for-all: share of the pot for 1st, 2nd, 3rd (ties split the places they share)
-	FfaSplit = { 0.5, 0.3, 0.2 },
-	FfaSplitThree = { 0.6, 0.4 },
 	QueueCountdown = 10, -- seconds to wait for more players once the minimum is reached
 	MaxArenas = 6,
 }

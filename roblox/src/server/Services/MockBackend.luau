@@ -1,18 +1,21 @@
 --!strict
--- A fake website, used only in Studio when no API key is set, so the whole game can be tried
+-- A fake website (API v2 shapes), used only in Studio when no API key is set, so the whole game can be tried
 -- before the real API is live. It forgets everything when the test session stops.
 --
 -- Link codes it accepts:  ABC234 (O Level student)   FAST22 (A Level student: fast track)
 -- Change the starting numbers below to try other situations.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local BoostRules = require(game:GetService("ReplicatedStorage").Shared.BoostRules)
+local BoostRules = require(ReplicatedStorage.Shared.BoostRules)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Mini = require(ReplicatedStorage.Shared.MiniGameRules)
 
 local MockBackend = {}
 
 local START = {
 	coins = 9000, -- enough to try every upgrade
 	tokens = 60,
-	daysEnrolled = 400, -- every stage open; set to 0 to see the week-gates
+	weeksEnrolled = 57, -- every stage open; set to 0 to see the week-gates
 }
 
 local CODES = {
@@ -20,9 +23,16 @@ local CODES = {
 	FAST22 = "A",
 }
 
-type Account = { coins: number, tokens: number, tier: string, days: number, name: string }
+type Account = { coins: number, tokens: number, tier: string, weeks: number, name: string, daily: Mini.Daily }
 local accounts: { [number]: Account } = {}
 local seenRequests: { [string]: { [string]: any } } = {}
+
+type MockMatch = { mode: string, status: string, players: { { [string]: any } }, paid: { [number]: boolean } }
+local matches: { [string]: MockMatch } = {}
+
+local function refuse(status: number, code: string, message: string): (boolean, number, { [string]: any })
+	return false, status, { ok = false, error = code, message = message }
+end
 
 local function profile(id: number): { [string]: any }
 	local a = accounts[id]
@@ -32,19 +42,18 @@ local function profile(id: number): { [string]: any }
 	return {
 		linked = true,
 		name = a.name,
+		role = "student",
+		tier = a.tier,
 		coins = a.coins,
 		tokens = a.tokens,
-		tier = a.tier,
-		days_enrolled = a.days,
-		convert_step = 2,
-		convert_rate = 2.5,
-		convert_max = a.tokens - a.tokens % 2,
+		weeks_enrolled = a.weeks,
+		xp_boost = 1,
 	}
 end
 
 local function once(requestId: any, fn: () -> (boolean, number, { [string]: any })): (boolean, number, { [string]: any })
 	if type(requestId) ~= "string" then
-		return false, 400, { error = "Bad request" }
+		return refuse(400, "bad_request", "request_id is missing")
 	end
 	local prev = seenRequests[requestId]
 	if prev then
@@ -59,22 +68,149 @@ local function once(requestId: any, fn: () -> (boolean, number, { [string]: any 
 	return ok, status, data
 end
 
-function MockBackend.handle(route: string, body: { [string]: any }): (boolean, number, { [string]: any })
+local function matchState(id: string, m: MockMatch, extra: { [string]: any }?): { [string]: any }
+	local pot = 0
+	for _ in m.paid do
+		pot += Config.MiniGames.EntryTokens
+	end
+	local players = {}
+	for _, p in m.players do
+		local row = table.clone(p)
+		local a = accounts[p.roblox_id]
+		row.tokens = if a then a.tokens else nil
+		table.insert(players, row)
+	end
+	local s: { [string]: any } = { ok = true, match_id = id, mode = m.mode, status = m.status, entry = Config.MiniGames.EntryTokens, pot = pot, players = players }
+	for k, v in extra or {} do
+		s[k] = v
+	end
+	return s
+end
+
+local function minigame(action: string, body: { [string]: any }): (boolean, number, { [string]: any })
+	local id = body.match_id
+	if type(id) ~= "string" or #id < 4 or #id > 80 then
+		return refuse(400, "bad_request", "bad match_id")
+	end
+	local m = matches[id]
+	if action == "minigame_start" then
+		if m then
+			return true, 200, matchState(id, m, { duplicate = true })
+		end
+		local mode = body.mode
+		local cfg = Config.MiniGames.Modes[mode]
+		if not cfg or type(body.players) ~= "table" or #body.players < 2 then
+			return refuse(400, "bad_request", "bad mode or players")
+		end
+		local entrants: { Mini.Entrant } = {}
+		for _, p in body.players :: { any } do
+			local a = accounts[p.roblox_id]
+			table.insert(entrants, {
+				userId = p.roblox_id,
+				linked = a ~= nil,
+				tokens = if a then a.tokens else 0,
+				team = p.team,
+				daily = if a then a.daily else Mini.newDaily(),
+			})
+		end
+		local paid, reasons = Mini.decidePaid(entrants, mode)
+		local rows: { { [string]: any } } = {}
+		for _, e in entrants do
+			local a = accounts[e.userId]
+			if paid[e.userId] and a then
+				a.tokens -= Config.MiniGames.EntryTokens
+			end
+			table.insert(rows, ({
+				roblox_id = e.userId, linked = e.linked, team = e.team, for_tokens = paid[e.userId] == true,
+				paid = if paid[e.userId] then Config.MiniGames.EntryTokens else 0, reason = reasons[e.userId],
+				won = nil, payout = 0, refund = 0,
+			} :: any))
+		end
+		m = { mode = mode, status = "open", players = rows, paid = paid }
+		matches[id] = m
+		return true, 200, matchState(id, m)
+	end
+	if not m then
+		return false, 200, { ok = false, error = "unknown_match", message = "That match was never started." }
+	end
+	if m.status ~= "open" then
+		return true, 200, matchState(id, m, { duplicate = true })
+	end
+	if action == "minigame_cancel" then
+		m.status = "cancelled"
+		for _, row in m.players do
+			local a = accounts[row.roblox_id]
+			if row.for_tokens and a then
+				a.tokens += row.paid
+				row.refund = row.paid
+			end
+		end
+		return true, 200, matchState(id, m)
+	end
+	-- minigame_finish
+	local winners: { number } = if type(body.winners) == "table" then body.winners :: any else {}
+	local isWinner: { [number]: boolean } = {}
+	for _, w in winners do
+		isWinner[w] = true
+	end
+	for w in isWinner do
+		local found = false
+		for _, row in m.players do
+			found = found or row.roblox_id == w
+		end
+		if not found then
+			return false, 200, { ok = false, error = "winner_not_in_match", message = "A winner wasn't in the match." }
+		end
+	end
+	local daily: { [number]: Mini.Daily } = {}
+	for _, row in m.players do
+		local a = accounts[row.roblox_id]
+		daily[row.roblox_id] = if a then a.daily else Mini.newDaily()
+	end
+	local prize, refund = Mini.payouts(m.mode, winners, m.paid, daily)
+	m.status = "finished"
+	for _, row in m.players do
+		local uid = row.roblox_id
+		local a = accounts[uid]
+		row.won = if #winners == 0 then nil else isWinner[uid] == true
+		row.payout = prize[uid] or 0
+		row.refund = refund[uid] or 0
+		if a then
+			a.tokens += row.payout + row.refund
+			local opponents = {}
+			for _, o in m.players do
+				if o.roblox_id ~= uid and not (m.mode == "team" and o.team == row.team) then
+					table.insert(opponents, o.roblox_id)
+				end
+			end
+			Mini.record(a.daily, row.payout, opponents)
+		end
+	end
+	return true, 200, matchState(id, m, { draw = #winners == 0 })
+end
+
+function MockBackend.handle(action: string, body: { [string]: any }): (boolean, number, any)
 	task.wait(0.2) -- feel like a real network call
+	if action == "ping" then
+		return true, 200, { ok = true, api = 2, db = 2, mock = true }
+	elseif string.sub(action, 1, 9) == "minigame_" then
+		return minigame(action, body)
+	end
 	local id = body.roblox_id
 	if type(id) ~= "number" then
-		return false, 400, { error = "Bad request" }
+		return refuse(400, "bad_request", "roblox_id is missing")
 	end
 
-	if route == "balance" then
+	if action == "profile" then
 		return true, 200, profile(id)
-	elseif route == "link" then
-		local tier = CODES[body.code]
+	elseif action == "link" then
+		local code = string.upper((string.gsub(tostring(body.code), "%s", "")))
+		local tier = CODES[code]
 		if not tier then
-			return false, 200, { ok = false, error = "That code is wrong or has expired. Make a new one on your profile." }
+			return false, 200, { ok = false, error = "bad_code", message = "That code is wrong or has expired. Make a new one on your profile." }
 		end
 		accounts[id] = accounts[id]
-			or { coins = START.coins, tokens = START.tokens, tier = tier, days = START.daysEnrolled, name = "Test student" }
+			or { coins = START.coins, tokens = START.tokens, tier = tier, weeks = START.weeksEnrolled, name = "Test student", daily = Mini.newDaily() }
 		local p = profile(id)
 		p.ok = true
 		return true, 200, p
@@ -82,17 +218,37 @@ function MockBackend.handle(route: string, body: { [string]: any }): (boolean, n
 
 	local a = accounts[id]
 	if not a then
-		return false, 200, { ok = false, error = "Link your account first" }
+		return true, 200, { linked = false }
 	end
 
-	if route == "convert" then
+	if action == "wallet" then
+		return true, 200, {
+			linked = true, tokens = a.tokens, coins = a.coins,
+			minigames = { entry = Config.MiniGames.EntryTokens, won_today = a.daily.won, daily_cap = Config.MiniGames.DailyTokenCap },
+		}
+	elseif action == "questions" then
+		local list = {}
+		for i = 1, math.clamp(tonumber(body.count) or 5, 1, 20) do
+			table.insert(list, { id = "mock-" .. i, prompt = "Test question " .. i .. ": what is " .. i .. " + " .. i .. "?", options = { tostring(i * 2), tostring(i * 2 + 1), tostring(i), "0" }, correct = 0 })
+		end
+		return true, 200, list
+	elseif action == "result" then
+		local right = 0
+		for _, ans in (if type(body.answers) == "table" then body.answers else {}) do
+			if ans.choice == 0 then
+				right += 1
+			end
+		end
+		return true, 200, { linked = true, right = right, xp = right * 5 + (if body.won then 20 else 0), coins = 0 }
+	-- PENDING on the website (not in v2 yet): convert, spend, boost
+	elseif action == "convert" then
 		return once(body.request_id, function()
 			local t = body.tokens
 			if type(t) ~= "number" or t < 2 or t % 2 ~= 0 then
-				return false, 200, { ok = false, error = "Convert tokens in steps of 2" }
+				return false, 200, { ok = false, error = "bad_amount", message = "Convert tokens in steps of 2" }
 			end
 			if a.tokens < t then
-				return false, 200, { ok = false, error = "Not enough tokens" }
+				return false, 200, { ok = false, error = "no_tokens", message = "Not enough tokens" }
 			end
 			a.tokens -= t
 			a.coins += math.floor(t * 2.5)
@@ -100,37 +256,25 @@ function MockBackend.handle(route: string, body: { [string]: any }): (boolean, n
 			p.ok = true
 			return true, 200, p
 		end)
-	elseif route == "spend" then
+	elseif action == "spend" then
 		return once(body.request_id, function()
 			local amount = body.amount
 			if type(amount) ~= "number" or amount <= 0 then
-				return false, 400, { error = "Bad request" }
+				return refuse(400, "bad_request", "bad amount")
 			end
-			local field = if body.currency == "tokens" then "tokens" else "coins"
-			if (a :: any)[field] < amount then
-				return false, 200, { ok = false, error = "Not enough " .. field }
+			if a.coins < amount then
+				return false, 200, { ok = false, error = "no_coins", message = "Not enough coins" }
 			end
-			(a :: any)[field] -= amount
+			a.coins -= amount
 			local p = profile(id)
 			p.ok = true
 			return true, 200, p
 		end)
-	elseif route == "minigame" then
-		return once(body.request_id, function()
-			local won = math.max(0, tonumber(body.tokens) or 0)
-			local refund = math.max(0, tonumber(body.refund) or 0)
-			a.tokens += won + refund
-			local p = profile(id)
-			p.ok = true
-			p.tokens_won = won
-			return true, 200, p
-		end)
-	end
-	if route == "boost" then
+	elseif action == "boost" then
 		local xp, coins = BoostRules.compute(tonumber(body.stages) or 0, if type(body.pet) == "string" then { [body.pet] = true } else {})
-		return true, 200, { ok = true, xp_mult = xp, coin_mult = coins }
+		return true, 200, { ok = true, linked = true, xp_mult = xp, coin_mult = coins }
 	end
-	return false, 404, { error = "Unknown route" }
+	return refuse(400, "bad_request", "unknown action")
 end
 
 return MockBackend

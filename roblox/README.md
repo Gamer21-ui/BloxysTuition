@@ -55,7 +55,7 @@ With no API key set, **Play in Studio** uses a fake website (`src/server/Service
 shows a yellow **TEST MODE** badge. It never runs in the published game.
 
 - Link codes: `ABC234` = O Level student, `FAST22` = A Level student (fast track).
-- Test students start with 9,000 coins, 60 tokens and 400 days enrolled, so every stage is open
+- Test students start with 9,000 coins, 60 tokens and 57 weeks enrolled, so every stage is open
   (change `START` at the top of MockBackend to try the week-gates).
 - Mini-games need 2+ players: Test tab > Clients and Servers > **2 players** (1v1) or **4 players** (Team), Start.
   Each test window links with its own code.
@@ -68,7 +68,7 @@ the published game:
 1. **Roblox Secrets** (best: the key never sits in the place file).
    Creator Hub > your experience > Secrets > Add:
    - `bloxy_api_key`: value = the game key, domain = your site's domain (e.g. `yoursite.vercel.app`).
-   - `bloxy_api_url`: value = `https://yoursite.vercel.app`, same domain.
+   - `bloxy_api_url`: value = `https://yoursite.vercel.app` (no path: the game adds `/api/game`), same domain.
 2. **ServerStorage attributes** (easy for Studio testing). In the Explorer: ServerStorage > Insert Object >
    **Configuration**, name it `ApiSettings`, then in Properties > Attributes add two **string** attributes:
    `ApiUrl` = `https://yoursite.vercel.app` and `ApiKey` = the game key. ServerStorage is never sent to players,
@@ -114,19 +114,20 @@ the game has no MarketplaceService code at all. No site name or link is shown in
 
 ### Mini-games (Phase 7)
 
-- Entry 5 tokens; the entries make the pot. 1v1 and Team: the winners split it. Free-for-all: 50/30/20% for
-  1st/2nd/3rd (60/40 with three paid players). A draw gives entries back.
-- Most a student can win a day: **1v1 10, Team 15, Free-for-all 20, all modes together 30**. Wins are cut to what's
-  left; the rest isn't paid out.
-- After **3 games in a day against the same opponent**, games with them pay nothing (and cost nothing).
-- Unlinked, fewer than 5 tokens or capped = plays "for fun" (no entry, no prize); a game pays only if at least two
-  opponents are paid.
+The website decides and pays (API v2 `minigame_start` / `minigame_finish` / `minigame_cancel`); the game only says
+who played and who won. `src/shared/MiniGameRules.luau` mirrors the rules for the Studio test mode and the tests.
+
+- Entry 5 tokens from every player who can still win something; the entries make the pot.
+- One side wins: the whole winning team, or the one winner of a 1v1 / free-for-all (a tie for first is a draw).
+  The winners who paid share the pot. A draw gives every entry back.
+- Most a player can win **in one game: 1v1 10, Team 15, Free-for-all 20**, and **30 a day** in total, but always at
+  least their own entry back. What's over a cap is gone, so mini-games never create tokens.
+- After **3 games in a day against every opponent in a game**, it's just for fun for that player.
+- Unlinked, fewer than 5 tokens or under one entry left today = plays for fun (no entry, no prize).
 - Mini-game winnings are **never boosted** (`Boosts.getMultiplier(_, "minigame")` always returns 1, and the mini-game
   code doesn't call Boosts at all).
-- The day resets at midnight UTC (`DayStartUtcOffsetHours`).
-
-My reading of "token caps 1v1 10, team 15, free-for-all 20, total 30 a day": per-mode daily caps plus an overall daily
-cap. If you meant "most you can win in one game", change `Rules.payouts` in `src/shared/MiniGameRules.luau` (one place).
+- A crashed game or a server shutting down mid-match cancels the match (every entry back); a match that is never
+  finished is refunded by the website after 2 hours. If the website can't be reached at the start, it's for fun.
 
 ### Boosts (Phase 6)
 
@@ -156,27 +157,24 @@ request id, so each is charged once ever) and are saved in the `Pets_v1` DataSto
 
 ## Website API the game expects
 
-All calls are `POST <ApiUrl><route>` from Roblox **servers** only, JSON body, header `x-game-key: <ROBLOX_GAME_KEY>`.
-`roblox_id` is always `Player.UserId` read on the server. Routes and header name are at the top of
-`src/server/Services/Api.luau`; field names are mapped in `Api.normalizeBalance`, which already accepts a few
-alternatives (e.g. `tokens` or `token_balance`, `days_enrolled` / `weeks_enrolled` / `enrolled_at`).
+API version 2 (the contract is `docs/ROBLOX-API.md` on the website branch). Every call is
+`POST <ApiUrl>/api/game` from Roblox **servers** only, JSON body with an `action`, header `x-game-key: <ROBLOX_GAME_KEY>`.
+`roblox_id` is always `Player.UserId` read on the server. Everything is in `src/server/Services/Api.luau`
+(`Api.Path`, `Api.Actions`, and `Api.normalizeBalance` / `Api.normalizeMatch` for the answers).
 
-| Route | Body | Answer |
+| Action | Used for | Game function |
 |---|---|---|
-| `/api/roblox/link` | `roblox_id, code` | `{ok:false, error}` or `{ok:true, ...balance}` |
-| `/api/roblox/balance` | `roblox_id` | `{linked:false}` or the balance below |
-| `/api/roblox/convert` | `roblox_id, tokens, request_id` | `{ok, ...balance}`; same `request_id` twice converts once |
-| `/api/roblox/spend` | `roblox_id, currency ("coins" or "tokens"), amount, item, request_id` | `{ok, duplicate?, ...balance}`; same `request_id` charges once |
-| `/api/roblox/minigame` | `roblox_id, match_id, mode, game, place, players, paid, tokens, refund, opponents[], request_id` | `{ok, ...balance}`; pays `tokens + refund` once per `request_id` |
-| `/api/roblox/boost` | `roblox_id, stages (0-7), pet ("" or a pet id)` | `{linked, xp_mult, coin_mult}` (SQL `game_set_boost`) |
+| `ping` | is the website set up | `Api.ping` |
+| `link` | typing the 6-character code | `Api.link` |
+| `profile` | name, tier, coins, tokens, `weeks_enrolled` | `Api.profile` |
+| `wallet` | tokens, coins, the mini-game rules now | `Api.wallet` |
+| `questions`, `result` | revision questions (Phase 8, ready, not used yet) | `Api.questions`, `Api.result` |
+| `minigame_start` / `_finish` / `_cancel` | mini-game entries and prizes | `Api.minigameStart` / `Finish` / `Cancel` |
+| `spend`, `convert`, `boost` | **pending**: not in v2 yet, the website is adding them | `Api.spend`, `Api.convert`, `Api.setBoost` |
 
-Balance: `{linked:true, name, coins, tokens, tier ("O"/"AS"/"A"), days_enrolled (or weeks_enrolled or enrolled_at),
-convert_step, convert_rate, convert_max}`. `{ok:false, error:"..."}` messages are shown to the student as they are,
-so keep them short and friendly.
-
-The website should check the mini-game caps again (it can count `minigame` reports per day), so a broken or
-modified game server can never pay out more than the rules allow. Item names: `tycoon:<upgradeId>`,
-`pet:<petId>` and `minigame:<matchId>`.
+[!] Until `spend`, `convert` and `boost` are live (and fitted in `Api.luau` once their contract arrives), building,
+buying pets, converting and the boost sync only work in the Studio test mode. Item names used by `spend`:
+`tycoon:<upgradeId>`, `pet:<petId>`.
 
 ---
 
@@ -195,7 +193,7 @@ src/server/                 ServerScriptService.Server (never visible to players
   Main.server.luau          starts everything
   Services/Api.luau         the only door to the website
   Services/MockBackend.luau fake website for Studio tests
-  Services/...              Link, Economy, Tycoon, MiniGame, DailyLedger, Profiles, State, Remotes, Store, Boosts, PetService
+  Services/...              Link, Economy, Tycoon, MiniGame, Profiles, State, Remotes, Store, Boosts, PetService
   Builders/Tycoon/*.luau    one module per tycoon model (26), swap any for a custom mesh later
   Builders/Kit.luau         part helpers (blocks, wedges, cylinders, unions), Shell.luau walls, Scaffold.luau
   Builders/Pets/*.luau      one module per pet model (5)
@@ -203,7 +201,7 @@ src/server/                 ServerScriptService.Server (never visible to players
   MiniGames/                FallingTiles, OrbRush, Common
   World/                    Hub (plaza, kiosks, pads, lighting) and Plots
 src/client/                 StarterPlayerScripts.Client: HUD, link screen, build menu, converter, mini-games, pets
-tests/run.luau              195 checks of the economy and boost rules (run with Lune)
+tests/run.luau              197 checks of the economy and boost rules (run with Lune)
 tools/preview/              renders builder output to images outside Roblox
 ```
 

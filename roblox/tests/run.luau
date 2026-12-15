@@ -96,80 +96,86 @@ local m = Tycoon.merge(
 )
 check(m.built.a == 5 and m.built.b == 9 and #m.building == 1 and m.building[1].id == "c", "merge: built beats building")
 
--- ---------------------------------------------------------------- mini-game rules
+-- ---------------------------------------------------------------- mini-game rules (API v2)
 local function entrant(id, tokens, daily, team)
 	return { userId = id, linked = true, tokens = tokens, team = team, daily = daily or Mini.newDaily() }
 end
 local paid, reasons = Mini.decidePaid({ entrant(1, 20), entrant(2, 20) }, "1v1")
 check(paid[1] and paid[2], "1v1: both paid")
 paid, reasons = Mini.decidePaid({ entrant(1, 20), entrant(2, 4) }, "1v1")
-check(not paid[1] and not paid[2], "1v1: if one can't pay, it's for fun for both")
-check(reasons[2] == "You need 5 tokens to enter", "reason for too few tokens")
+check(paid[1] and not paid[2], "1v1: a player who can pay still pays when the other can't")
+eq(reasons[2], "no_tokens", "reason for too few tokens")
+check(Mini.reasonText("no_tokens") == "You need 5 tokens to enter", "reason text")
+check(Mini.reasonText("something_new") ~= nil, "unknown reason codes still get a text")
 local d3 = Mini.newDaily()
 d3.vs["2"] = 3
 paid, reasons = Mini.decidePaid({ entrant(1, 20, d3), entrant(2, 20) }, "1v1")
-check(not paid[1] and not paid[2], "no tokens after 3 games against the same opponent")
+eq(reasons[1], "repeat_opponent", "no tokens after 3 games against the same opponent")
+local dmix = Mini.newDaily()
+dmix.vs["2"] = 3
+paid = Mini.decidePaid({ entrant(1, 20, dmix), entrant(2, 20), entrant(3, 20) }, "ffa")
+check(paid[1], "repeat limit only when it's every opponent in the game")
 local d2 = Mini.newDaily()
 d2.vs["2"] = 2
 paid = Mini.decidePaid({ entrant(1, 20, d2), entrant(2, 20) }, "1v1")
 check(paid[1] and paid[2], "the 3rd game still pays")
 local capped = Mini.newDaily()
-capped.won = 30
+capped.won = 26
 paid, reasons = Mini.decidePaid({ entrant(1, 20, capped), entrant(2, 20), entrant(3, 20) }, "ffa")
-check(not paid[1] and paid[2] and paid[3], "ffa: capped player plays for fun, others still paid")
+check(not paid[1] and reasons[1] == "daily_cap" and paid[2] and paid[3], "less than one entry left today: plays for fun")
 local unlinked = entrant(4, 50)
 unlinked.linked = false
-paid = Mini.decidePaid({ unlinked, entrant(5, 50) }, "1v1")
-check(not paid[4] and not paid[5], "unlinked players never pay")
-
--- team: same team counts as teammates, not opponents
+paid, reasons = Mini.decidePaid({ unlinked, entrant(5, 50) }, "1v1")
+check(not paid[4] and reasons[4] == "not_linked", "unlinked players never pay")
 local dt = Mini.newDaily()
 dt.vs["2"] = 5 -- played lots with teammate 2: fine
 paid = Mini.decidePaid({ entrant(1, 20, dt, 1), entrant(2, 20, nil, 1), entrant(3, 20, nil, 2), entrant(4, 20, nil, 2) }, "team")
 check(paid[1] and paid[2] and paid[3] and paid[4], "team: teammates don't count as opponents")
-paid = Mini.decidePaid({ entrant(1, 20, nil, 1), entrant(2, 20, nil, 1), entrant(3, 2, nil, 2), entrant(4, 2, nil, 2) }, "team")
-check(not paid[1] and not paid[2], "team: needs a paid player on each side")
 
--- payouts
+-- payouts (the website's examples)
 local all = { [1] = true, [2] = true }
-local prize, refund = Mini.payouts("1v1", { { 1 }, { 2 } }, all, {})
-eq(prize[1], 10, "1v1 winner takes the pot of 10")
+local prize, refund = Mini.payouts("1v1", { 1 }, all, {})
+eq(prize[1], 10, "1v1 winner gets 10")
 eq(prize[2], nil, "1v1 loser gets nothing")
-prize, refund = Mini.payouts("1v1", { { 1, 2 } }, all, {})
-check(refund[1] == 5 and refund[2] == 5 and next(prize) == nil, "draw refunds both")
-local half = Mini.newDaily()
-half.modes["1v1"] = 6
-half.won = 6
-prize = Mini.payouts("1v1", { { 1 }, { 2 } }, all, { [1] = half })
-eq(prize[1], 4, "1v1 win cut to what's left of the 10 cap")
+prize, refund = Mini.payouts("1v1", {}, all, {})
+check(refund[1] == 5 and refund[2] == 5 and next(prize) == nil, "draw: everyone's entry back")
+local four = { [1] = true, [2] = true, [3] = true, [4] = true }
+prize = Mini.payouts("team", { 1, 2 }, four, {})
+check(prize[1] == 10 and prize[2] == 10 and prize[3] == nil, "2v2: each winner gets 10")
+local three = { [1] = true, [2] = true, [3] = true }
+prize = Mini.payouts("team", { 1 }, three, {})
+eq(prize[1], 15, "1v2: the solo winner gets 15")
+prize = Mini.payouts("team", { 2, 3 }, three, {})
+check(prize[2] == 7 and prize[3] == 7, "1v2: the pair gets 7 each")
+local six = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true }
+prize = Mini.payouts("ffa", { 1 }, six, {})
+eq(prize[1], 20, "ffa of 6: the winner gets 20 (the game cap, pot 30)")
 local near = Mini.newDaily()
-near.won = 28
-prize = Mini.payouts("ffa", { { 1 }, { 2 }, { 3 }, { 4 } }, { [1] = true, [2] = true, [3] = true, [4] = true }, { [1] = near })
-eq(prize[1], 2, "overall cap of 30 a day")
-eq(prize[2], 6, "ffa 2nd of 4: 30% of 20")
-eq(prize[3], 4, "ffa 3rd of 4: 20% of 20")
-eq(prize[4], nil, "ffa 4th: nothing")
-prize = Mini.payouts("ffa", { { 1 }, { 2 }, { 3 }, { 4 }, { 5 }, { 6 }, { 7 }, { 8 } },
-	{ [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true, [8] = true }, {})
-eq(prize[1], 20, "ffa 1st of 8: 50% of 40 = 20 (the ffa cap)")
-prize = Mini.payouts("ffa", { { 1, 2 }, { 3 }, { 4 } }, { [1] = true, [2] = true, [3] = true, [4] = true }, {})
-eq(prize[1], 8, "ffa tie for 1st shares 1st+2nd: (50%+30%)/2 of 20")
-eq(prize[3], 4, "ffa 3rd after a tie gets 3rd share")
-prize = Mini.payouts("ffa", { { 9 }, { 1 }, { 2 }, { 3 } }, { [1] = true, [2] = true, [3] = true }, {})
-eq(prize[1], 9, "unpaid winner is skipped: best paid player gets 1st share of 3 (60% of 15)")
-eq(prize[9], nil, "unpaid player wins nothing")
-local teamPaid = { [1] = true, [2] = true, [3] = true, [4] = true }
-prize = Mini.payouts("team", { { 1, 2 }, { 3, 4 } }, teamPaid, {})
-check(prize[1] == 10 and prize[2] == 10 and prize[3] == nil, "2v2 winners split 20")
-prize = Mini.payouts("team", { { 1, 2, 3, 4 }, { 5, 6, 7, 8 } },
-	{ [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true, [8] = true }, {})
-eq(prize[1], 10, "4v4 winners split 40")
+near.won = 27
+prize = Mini.payouts("ffa", { 1 }, six, { [1] = near })
+eq(prize[1], 5, "near the 30 a day: still at least the entry back")
+local half = Mini.newDaily()
+half.won = 22
+prize = Mini.payouts("1v1", { 1 }, all, { [1] = half })
+eq(prize[1], 8, "1v1 win cut to what's left of 30 a day")
+prize = Mini.payouts("1v1", { 9 }, { [1] = true }, {})
+check(next(prize) == nil, "an unpaid winner wins nothing")
+
+-- winners from a ranking
+local w = Mini.winners({ { 3 }, { 1 }, { 2 } }, nil)
+check(#w == 1 and w[1] == 3, "ffa: the best player wins")
+eq(#Mini.winners({ { 3, 1 }, { 2 } }, nil), 0, "ffa tie for first: a draw")
+eq(#Mini.winners({ { 1, 2 } }, nil), 0, "one group: a draw")
+w = Mini.winners({ { 2 }, { 1 } }, { [1] = 1, [2] = 2, [3] = 1, [4] = 2 })
+check(#w == 2 and w[1] == 2 and w[2] == 4, "team: the whole team of the best player")
+eq(#Mini.winners({ { 1, 2 }, { 3 } }, { [1] = 1, [2] = 2, [3] = 1 }), 0, "teams tied: a draw")
 
 -- record
-local rec = Mini.record(Mini.newDaily(), "1v1", 10, { 2 })
-check(rec.won == 10 and rec.modes["1v1"] == 10 and rec.vs["2"] == 1, "record keeps today's totals")
-eq(Mini.roomLeft(rec, "1v1"), 0, "1v1 cap reached")
-eq(Mini.roomLeft(rec, "ffa"), 20, "ffa still has room")
+local rec = Mini.record(Mini.newDaily(), 10, { 2 })
+check(rec.won == 10 and rec.vs["2"] == 1, "record keeps today's totals")
+eq(Mini.roomLeft(rec, "ffa"), 20, "ffa: room for the full game cap")
+rec.won = 25
+eq(Mini.roomLeft(rec, "ffa"), 5, "30 a day caps the game cap")
 eq(Mini.dayKey(0), "1970-01-01", "day key")
 
 -- ---------------------------------------------------------------- link codes

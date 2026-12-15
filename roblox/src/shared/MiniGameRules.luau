@@ -1,15 +1,15 @@
 --!strict
 -- Pure mini-game token rules (no Roblox services), tested in roblox/tests.
+-- Since API v2 the WEBSITE applies these (minigame_start / minigame_finish, docs/ROBLOX-API.md on the website
+-- branch); this module mirrors them for the Studio test mode (MockBackend) and the tests. Keep them in step.
 --
--- How tokens move:
---   * Each paid player puts in Config.MiniGames.EntryTokens (5). Together that is the pot.
---   * The pot goes to the paid players who placed best: 1v1 and team = winners split it,
---     free-for-all = 1st/2nd/3rd shares (Config.MiniGames.FfaSplit). A draw refunds everyone.
---   * What a player can win is cut to what is left of their daily caps: the mode's cap
---     (1v1 10, team 15, free-for-all 20) and the overall cap (30 a day). Anything over is not paid out.
---   * A player plays "for fun" (no entry, no prize) when they are not linked, have fewer tokens than the
---     entry, have hit a cap, or have already played Config.MiniGames.SameOpponentPaidGames games today
---     against someone in this match. A game only pays if at least two opponents are paid.
+--   * Every player who can still win something pays Config.MiniGames.EntryTokens (5) into the pot. The others play
+--     for nothing, with a reason code: not_linked, daily_cap, repeat_opponent, no_tokens.
+--   * One side wins: the whole winning team, or the one winner of a 1v1 / free-for-all. No winners = a draw:
+--     everyone who paid gets their entry back.
+--   * The winners who paid share the pot equally. Each gets at most the game cap (1v1 10, team 15, ffa 20) and at
+--     most what is left of their 30 a day, but always at least their own entry back. The rest is gone, so
+--     mini-games never create tokens.
 --   * Mini-game winnings are never boosted (no pets, no stage bonus). Nothing here calls Boosts.
 
 local Config = require(script.Parent.Config)
@@ -18,7 +18,6 @@ local Rules = {}
 
 export type Daily = {
 	won: number, -- tokens won today, all modes
-	modes: { [string]: number }, -- tokens won today per mode
 	vs: { [string]: number }, -- games played today against each opponent (by user id as text)
 }
 
@@ -26,12 +25,29 @@ export type Entrant = {
 	userId: number,
 	linked: boolean,
 	tokens: number,
-	team: number?, -- 1 or 2 in team mode
+	team: number?, -- team games only
 	daily: Daily,
 }
 
+-- what the student sees for each reason code the website sends
+Rules.ReasonText = {
+	not_linked = "Link your account to play for tokens",
+	not_student = "Tutors play just for fun",
+	free_game = "Mini-games are just for fun right now",
+	daily_cap = "You've won today's token limit",
+	repeat_opponent = "You've played these players " .. Config.MiniGames.SameOpponentPaidGames .. " times today",
+	no_tokens = "You need " .. Config.MiniGames.EntryTokens .. " tokens to enter",
+} :: { [string]: string }
+
+function Rules.reasonText(code: any): string?
+	if code == nil then
+		return nil
+	end
+	return Rules.ReasonText[code] or "This one is just for fun"
+end
+
 function Rules.newDaily(): Daily
-	return { won = 0, modes = {}, vs = {} }
+	return { won = 0, vs = {} }
 end
 
 -- "YYYY-MM-DD" of the mini-game day that `now` (unix seconds) falls in.
@@ -40,13 +56,11 @@ function Rules.dayKey(now: number): string
 	return string.format("%04d-%02d-%02d", t.year, t.month, t.day)
 end
 
--- tokens this player can still win today in this mode
+-- the most this player can win in one game of this mode right now
 function Rules.roomLeft(daily: Daily, mode: string): number
 	local modeCfg = Config.MiniGames.Modes[mode]
 	assert(modeCfg, "unknown mode " .. mode)
-	local modeRoom = modeCfg.DailyTokenCap - (daily.modes[mode] or 0)
-	local totalRoom = Config.MiniGames.DailyTokenCap - daily.won
-	return math.max(0, math.min(modeRoom, totalRoom))
+	return math.max(0, math.min(modeCfg.GameTokenCap, Config.MiniGames.DailyTokenCap - daily.won))
 end
 
 local function opponentsOf(e: Entrant, all: { Entrant }, teams: boolean): { Entrant }
@@ -59,32 +73,34 @@ local function opponentsOf(e: Entrant, all: { Entrant }, teams: boolean): { Entr
 	return list
 end
 
--- Why this player cannot play for tokens (nil = they can).
+-- Why this player plays for nothing (a reason code), or nil when they pay the entry.
 function Rules.unpaidReason(e: Entrant, all: { Entrant }, mode: string): string?
 	local modeCfg = Config.MiniGames.Modes[mode]
 	if not e.linked then
-		return "Link your account to play for tokens"
+		return "not_linked"
+	end
+	if Config.MiniGames.DailyTokenCap - e.daily.won < Config.MiniGames.EntryTokens then
+		return "daily_cap"
+	end
+	local opponents = opponentsOf(e, all, modeCfg.Teams)
+	local repeated = #opponents > 0
+	for _, o in opponents do
+		if (e.daily.vs[tostring(o.userId)] or 0) < Config.MiniGames.SameOpponentPaidGames then
+			repeated = false
+			break
+		end
+	end
+	if repeated then
+		return "repeat_opponent"
 	end
 	if e.tokens < Config.MiniGames.EntryTokens then
-		return string.format("You need %d tokens to enter", Config.MiniGames.EntryTokens)
-	end
-	if e.daily.won >= Config.MiniGames.DailyTokenCap then
-		return "You've won today's token limit"
-	end
-	if (e.daily.modes[mode] or 0) >= modeCfg.DailyTokenCap then
-		return "You've won today's " .. modeCfg.Label .. " token limit"
-	end
-	for _, o in opponentsOf(e, all, modeCfg.Teams) do
-		if (e.daily.vs[tostring(o.userId)] or 0) >= Config.MiniGames.SameOpponentPaidGames then
-			return "You've played this opponent " .. Config.MiniGames.SameOpponentPaidGames .. " times today"
-		end
+		return "no_tokens"
 	end
 	return nil
 end
 
--- Decide who plays for tokens. Returns paid set (userId -> true) and reasons for everyone else.
+-- Who pays the entry. Returns the paid set (userId -> true) and reason codes for everyone else.
 function Rules.decidePaid(entrants: { Entrant }, mode: string): ({ [number]: boolean }, { [number]: string })
-	local modeCfg = Config.MiniGames.Modes[mode]
 	local paid: { [number]: boolean } = {}
 	local reasons: { [number]: string } = {}
 	for _, e in entrants do
@@ -95,114 +111,79 @@ function Rules.decidePaid(entrants: { Entrant }, mode: string): ({ [number]: boo
 			paid[e.userId] = true
 		end
 	end
-	if not Rules.hasPaidOpponents(entrants, paid, modeCfg.Teams) then
-		for _, e in entrants do
-			if paid[e.userId] then
-				paid[e.userId] = nil
-				reasons[e.userId] = "Not enough players are playing for tokens, so this one is for fun"
-			end
-		end
-	end
 	return paid, reasons
 end
 
--- At least two paid players who are on opposite sides.
-function Rules.hasPaidOpponents(entrants: { Entrant }, paid: { [number]: boolean }, teams: boolean): boolean
-	if teams then
-		local sides: { [number]: boolean } = {}
-		local count = 0
-		for _, e in entrants do
-			if paid[e.userId] and e.team and not sides[e.team] then
-				sides[e.team] = true
-				count += 1
-			end
-		end
-		return count >= 2
-	end
-	local n = 0
-	for _, e in entrants do
-		if paid[e.userId] then
-			n += 1
-		end
-	end
-	return n >= 2
-end
-
--- ranking: groups of user ids from best to worst; players in one group tied.
--- Team mode passes the whole winning team as the first group.
--- Returns prize (userId -> tokens won) and refund (userId -> entry given back).
+-- winners: the whole winning team, or the one winner; {} = a draw.
+-- Returns prize (userId -> tokens paid out, entry included) and refund (userId -> entry given back on a draw).
 function Rules.payouts(
 	mode: string,
-	ranking: { { number } },
+	winners: { number },
 	paid: { [number]: boolean },
 	dailyByUser: { [number]: Daily }
 ): ({ [number]: number }, { [number]: number })
 	local entry = Config.MiniGames.EntryTokens
 	local prize: { [number]: number } = {}
 	local refund: { [number]: number } = {}
-
-	-- keep only paid players, dropping empty groups
-	local groups: { { number } } = {}
-	local paidCount = 0
-	for _, g in ranking do
-		local kept = {}
-		for _, id in g do
-			if paid[id] then
-				table.insert(kept, id)
-			end
-		end
-		if #kept > 0 then
-			table.insert(groups, kept)
-			paidCount += #kept
-		end
-	end
-	if paidCount == 0 then
-		return prize, refund
-	end
-	-- a draw (everyone tied), or only one paid player left: give the entries back
-	if #groups == 1 then
-		for _, id in groups[1] do
+	if #winners == 0 then
+		for id in paid do
 			refund[id] = entry
 		end
 		return prize, refund
 	end
-
-	local pot = entry * paidCount
-	local raw: { [number]: number } = {}
-	if mode == "ffa" and paidCount >= 3 then
-		local split = if paidCount == 3 then Config.MiniGames.FfaSplitThree else Config.MiniGames.FfaSplit
-		local place = 1
-		for _, g in groups do
-			local share = 0
-			for p = place, place + #g - 1 do
-				share += split[p] or 0
-			end
-			for _, id in g do
-				raw[id] = math.floor(pot * share / #g)
-			end
-			place += #g
-		end
-	else
-		-- 1v1, team, or a free-for-all with only two paid players: the best group splits the pot
-		for _, id in groups[1] do
-			raw[id] = math.floor(pot / #groups[1])
+	local paidCount = 0
+	for _ in paid do
+		paidCount += 1
+	end
+	local paidWinners = {}
+	for _, id in winners do
+		if paid[id] then
+			table.insert(paidWinners, id)
 		end
 	end
-
-	for id, amount in raw do
-		local daily = dailyByUser[id] or Rules.newDaily()
-		local capped = math.min(amount, Rules.roomLeft(daily, mode))
-		if capped > 0 then
-			prize[id] = capped
-		end
+	if #paidWinners == 0 then
+		return prize, refund
+	end
+	local share = math.floor(entry * paidCount / #paidWinners)
+	for _, id in paidWinners do
+		local room = Rules.roomLeft(dailyByUser[id] or Rules.newDaily(), mode)
+		prize[id] = math.max(entry, math.min(share, room))
 	end
 	return prize, refund
 end
 
+-- The winners for a finished game. ranking: groups of user ids from best to worst (one group = tied).
+-- Team games: the team of the best-placed player. 1v1 / ffa: the single best player; a tie for first is a draw.
+function Rules.winners(ranking: { { number } }, teams: { [number]: number }?): { number }
+	local first = ranking[1]
+	if not first or #first == 0 or #ranking < 2 then
+		return {}
+	end
+	if teams then
+		local side = teams[first[1]]
+		for _, id in first do
+			if teams[id] ~= side then
+				return {} -- both teams tied
+			end
+		end
+		local list = {}
+		for id, t in teams do
+			if t == side then
+				table.insert(list, id)
+			end
+		end
+		table.sort(list)
+		return list
+	end
+	if #first > 1 then
+		return {}
+	end
+	return { first[1] }
+end
+
 -- Update a player's daily record after a game (call for every player, paid or not).
-function Rules.record(daily: Daily, mode: string, won: number, opponents: { number }): Daily
+function Rules.record(daily: Daily, won: number, opponents: { number }): Daily
 	daily.won += won
-	daily.modes[mode] = (daily.modes[mode] or 0) + won
 	for _, id in opponents do
 		local k = tostring(id)
 		daily.vs[k] = (daily.vs[k] or 0) + 1
