@@ -25,6 +25,7 @@ local Plots = require(ServerScriptService.Server.World.Plots)
 local Scaffold = require(ServerScriptService.Server.Builders.Scaffold)
 local Campus = require(ServerScriptService.Server.Builders.Campus)
 local PlaceService = require(script.Parent.PlaceService)
+local SeatService = require(script.Parent.SeatService)
 
 local BuildersFolder = ServerScriptService.Server.Builders.Tycoon
 
@@ -138,6 +139,7 @@ local function placeBuilt(player: Player, id: string)
 	model.Parent = plot.built
 	collectMovers(model)
 	PlaceService.attach(model, player)
+	SeatService.attach(model)
 end
 
 local function placeSite(player: Player, b: Rules.Building)
@@ -438,6 +440,7 @@ function TycoonService.start()
 		local plot = Plots.of(player)
 		local character = player.Character
 		if plot and character then
+			SeatService.standUp(player)
 			character:PivotTo(Plots.entrance(plot))
 			return { ok = true }
 		end

@@ -15,6 +15,7 @@ return function(origin: CFrame): Model
 	-- chair
 	Kit.block(m, Vector3.new(1.8, 0.3, 1.8), Kit.at(origin, 0, 1.8, -2), C.Royal)
 	Kit.block(m, Vector3.new(1.8, 2, 0.3), Kit.at(origin, 0, 2.8, -2.9), C.Royal)
+	Kit.seat(m, Kit.at(origin, 0, 1.95, -2, 180), 1.8, 1.8, "Chair")
 	for _, x in { -0.7, 0.7 } do
 		for _, z in { -1.3, -2.7 } do
 			Kit.block(m, Vector3.new(0.25, 1.7, 0.25), Kit.at(origin, x, 0.85, z), C.Navy)

@@ -184,7 +184,8 @@ local function codeOf(data: any): string?
 	return if type(data) == "table" and type(data.error) == "string" then data.error else nil
 end
 
-function Api.request(action: string, body: { [string]: any }): Result
+-- quick = one try, no retries (for calls a player is waiting on, like a match's questions)
+function Api.request(action: string, body: { [string]: any }, quick: boolean?): Result
 	assert(Api.Actions[action], "unknown API action " .. action)
 	body.action = action
 	local s = settings()
@@ -230,7 +231,7 @@ function Api.request(action: string, body: { [string]: any }): Result
 		end
 
 		local retryable = status == 0 or status == 429 or status >= 500
-		if retryable and attempt <= Api.Retries then
+		if retryable and not quick and attempt <= Api.Retries then
 			task.wait(0.5 * 2 ^ attempt)
 		else
 			-- 2xx with { ok = false } is the website saying no (wrong code, not enough tokens, ...)
@@ -357,8 +358,8 @@ function Api.wallet(userId: number): Result
 end
 
 -- Questions for a match (Phase 8). Each has a `correct` index that must never be sent to a client.
-function Api.questions(userId: number, count: number): Result
-	return Api.request("questions", { roblox_id = userId, count = math.clamp(math.floor(count), 1, 20) })
+function Api.questions(userId: number, count: number, quick: boolean?): Result
+	return Api.request("questions", { roblox_id = userId, count = math.clamp(math.floor(count), 1, 20) }, quick)
 end
 
 export type Answer = { question_id: string, choice: number?, ms: number? }
@@ -440,8 +441,8 @@ export type SpeedupQuestion = { id: string, kind: string, prompt: string, option
 
 -- Revision questions for this student (the tutor's own first, then their subjects' bank; O/AS/A Level only).
 -- `correct` stays on the server: never send it to a client before the player answers.
-function Api.speedupQuestions(userId: number, count: number): (Result, { SpeedupQuestion }?)
-	local r = Api.request("speedup_questions", { roblox_id = userId, count = math.clamp(math.floor(count), 1, 10) })
+function Api.speedupQuestions(userId: number, count: number, quick: boolean?): (Result, { SpeedupQuestion }?)
+	local r = Api.request("speedup_questions", { roblox_id = userId, count = math.clamp(math.floor(count), 1, 10) }, quick)
 	if not r.ok or type(r.data) ~= "table" or r.data.linked == false then
 		return r, nil
 	end

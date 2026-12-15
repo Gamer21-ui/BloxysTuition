@@ -191,13 +191,67 @@ function Rules.record(daily: Daily, won: number, opponents: { number }): Daily
 	return daily
 end
 
--- Split a list of players into two teams as evenly as possible.
+-- Split a list of players into two teams as evenly as possible (an odd number gives 2v1, 3v2, 4v3).
 function Rules.splitTeams(userIds: { number }): { [number]: number }
 	local teams: { [number]: number } = {}
 	for i, id in userIds do
 		teams[id] = if i % 2 == 1 then 1 else 2
 	end
 	return teams
+end
+
+-- players on each team: { [1] = n1, [2] = n2 }
+function Rules.teamSizes(teams: { [number]: number }): { number }
+	local sizes = { 0, 0 }
+	for _, t in teams do
+		local k = if t == 2 then 2 else 1
+		sizes[k] += 1
+	end
+	return sizes
+end
+
+-- Uneven teams (2v1, 3v2, 4v3): each player on the smaller team gets a handicap so the sides are fair:
+-- bigger team's size / their team's size (2v1: the solo player 2x, everyone else 1x). Even teams: all 1.
+-- What it does depends on the game (Falling Tiles: extra lives, Orb Rush: orbs count for more, fights: more health).
+function Rules.handicap(teams: { [number]: number }?): { [number]: number }
+	local out: { [number]: number } = {}
+	if not teams then
+		return out
+	end
+	local sizes = Rules.teamSizes(teams)
+	local big = math.max(sizes[1], sizes[2])
+	for id, t in teams do
+		local own = sizes[if t == 2 then 2 else 1]
+		out[id] = if own > 0 then big / own else 1
+	end
+	return out
+end
+
+-- Falling Tiles' version: the smaller team gets as many extra lives as it is short of players, shared round
+-- its members (2v1: the solo player 1 extra life; 4v3: one player of the three gets 1).
+function Rules.extraLives(teams: { [number]: number }?): { [number]: number }
+	local out: { [number]: number } = {}
+	if not teams then
+		return out
+	end
+	local sizes = Rules.teamSizes(teams)
+	if sizes[1] == sizes[2] then
+		return out
+	end
+	local small = if sizes[1] < sizes[2] then 1 else 2
+	local short = math.abs(sizes[1] - sizes[2])
+	local members = {}
+	for id, t in teams do
+		if (if t == 2 then 2 else 1) == small then
+			table.insert(members, id)
+		end
+	end
+	table.sort(members)
+	for i = 1, short do
+		local id = members[(i - 1) % #members + 1]
+		out[id] = (out[id] or 0) + 1
+	end
+	return out
 end
 
 return Rules

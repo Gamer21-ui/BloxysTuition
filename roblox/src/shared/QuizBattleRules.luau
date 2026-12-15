@@ -16,7 +16,8 @@ export type Fighter = { id: number, outAt: number?, healthShare: number, team: n
 
 -- Ranking from best to worst (groups are ties). Still standing beats knocked out; among those standing, more of
 -- their health left (as a share of their maximum) is better; among those out, the later one is better.
--- Teams: the team with more players standing wins; then the higher total health share; equal is a draw.
+-- Teams: the team with a bigger share of its players standing wins (so 2v1 is fair: the solo player standing
+-- counts as their whole team); then the higher average health share; equal is a draw.
 function Rules.rank(fighters: { Fighter }, teams: boolean): { { number } }
 	if teams then
 		local standing, share = { 0, 0 }, { 0, 0 }
@@ -29,11 +30,15 @@ function Rules.rank(fighters: { Fighter }, teams: boolean): { { number } }
 				share[t] += f.healthShare
 			end
 		end
+		local function part(n: number, t: number): number
+			return if #members[t] > 0 then n / #members[t] else 0
+		end
 		local function better(a: number, b: number): boolean
-			if standing[a] ~= standing[b] then
-				return standing[a] > standing[b]
+			local sa, sb = part(standing[a], a), part(standing[b], b)
+			if math.abs(sa - sb) > 1e-6 then
+				return sa > sb
 			end
-			return share[a] > share[b] + 1e-6
+			return part(share[a], a) > part(share[b], b) + 1e-6
 		end
 		if better(1, 2) then
 			return { members[1], members[2] }

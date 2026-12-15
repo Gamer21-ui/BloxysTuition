@@ -50,7 +50,7 @@ Config.MiniGames = {
 		},
 		team = {
 			Label = "Team",
-			MinPlayers = 4,
+			MinPlayers = 3, -- 3 = 2v1: uneven teams are evened out in-game (MiniGameRules.handicap)
 			MaxPlayers = 8,
 			GameTokenCap = 15,
 			Teams = true,
@@ -91,6 +91,24 @@ Config.Sprint = {
 	WalkSpeed = 16, -- Roblox's normal speed
 	SprintSpeed = 28,
 }
+
+-- Riding your pet (press R, or the Ride button): faster than running, and sprinting on top adds a little more.
+-- Walk 16 < sprint 28 < ride 30 < ride + sprint 38. Off during mini-games, like sprinting.
+Config.Ride = {
+	Enabled = true,
+	Speed = 30, -- riding
+	SprintSpeed = 38, -- riding while holding Shift
+	Height = 2.6, -- the pet is scaled to about this tall while ridden (so riders still fit through doors)
+	SeatLift = 1.5, -- how far above the pet's back the rider's middle sits
+}
+
+-- every speed the game sets for walking about (the movement script only swaps between these)
+function Config.moveSpeed(riding: boolean, sprinting: boolean): number
+	if riding then
+		return if sprinting then Config.Ride.SprintSpeed else Config.Ride.Speed
+	end
+	return if sprinting then Config.Sprint.SprintSpeed else Config.Sprint.WalkSpeed
+end
 
 -- Boosts (Phase 6): what the tycoon and pets add to the XP and coins a student earns on the website.
 -- The website applies them first and its caps (daily XP, 175 coins a week) after, so caps always hold.

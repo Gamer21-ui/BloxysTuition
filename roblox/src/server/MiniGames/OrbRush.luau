@@ -43,6 +43,10 @@ local Game: Common.Game = {
 			if p.Character then
 				byCharacter[p.Character] = p
 			end
+			local hc = ctx.handicap[p.UserId] or 1
+			if hc > 1 then
+				ctx.toast(p, string.format("Your team has fewer players, so your orbs count %.3gx.", hc))
+			end
 		end
 		-- someone who resets comes back into the arena
 		local conns = {}
@@ -59,7 +63,7 @@ local Game: Common.Game = {
 		local function sendScores()
 			local list = {}
 			for _, p in ctx.players do
-				table.insert(list, { name = p.DisplayName, score = score[p.UserId], team = (teams or {} :: { [number]: number })[p.UserId] })
+				table.insert(list, { name = p.DisplayName, score = math.floor(score[p.UserId] * 10 + 0.5) / 10, team = (teams or {} :: { [number]: number })[p.UserId] })
 			end
 			ctx.send("score", list)
 		end
@@ -81,7 +85,7 @@ local Game: Common.Game = {
 				local p = model and byCharacter[model]
 				if p and Common.alive(p) then
 					taken = true
-					score[p.UserId] += orb:GetAttribute("Points") :: number
+					score[p.UserId] += (orb:GetAttribute("Points") :: number) * (ctx.handicap[p.UserId] or 1)
 					orb:Destroy()
 					sendScores()
 				end

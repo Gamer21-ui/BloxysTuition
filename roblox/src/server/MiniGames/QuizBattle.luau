@@ -14,58 +14,11 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Rules = require(ReplicatedStorage.Shared.QuizBattleRules)
 local Common = require(script.Parent.Common)
 local QuizRound = require(script.Parent.QuizRound)
-local Fallback = require(script.Parent.QuizFallback)
+local Questions = require(script.Parent.Questions)
 local QuizStage = require(ServerScriptService.Server.Builders.Arena.QuizStage)
 local Api = require(ServerScriptService.Server.Services.Api)
 
 local Q = Config.QuizBattle
-
--- ---------------------------------------------------------------- questions
-
-local function shuffled<T>(list: { T }): { T }
-	local out = table.clone(list)
-	for i = #out, 2, -1 do
-		local j = math.random(1, i)
-		out[i], out[j] = out[j], out[i]
-	end
-	return out
-end
-
--- the player's own subjects first (tutor's revision, then their bank), then any subject, then general questions
-local function questionsFor(player: Player, count: number): { QuizRound.Question }
-	local list: { QuizRound.Question } = {}
-	local seen: { [string]: boolean } = {}
-	local function add(q: QuizRound.Question)
-		if #list < count and not seen[q.id] and #q.options >= 2 and q.correct >= 0 and q.correct < #q.options then
-			seen[q.id] = true
-			table.insert(list, q)
-		end
-	end
-	local okOwn, rOwn, own = pcall(Api.speedupQuestions, player.UserId, count)
-	if okOwn and rOwn.ok and own then
-		for _, q in own do
-			add({ id = q.id, prompt = q.prompt, options = q.options, correct = q.correct, explanation = q.explanation, topic = q.topic, fromSite = true })
-		end
-	end
-	if #list < count then
-		local okAny, rAny = pcall(Api.questions, player.UserId, count)
-		if okAny and rAny.ok and type(rAny.data) == "table" then
-			for _, q in rAny.data do
-				if type(q) == "table" and type(q.id) == "string" and type(q.prompt) == "string" and type(q.options) == "table" and tonumber(q.correct) then
-					local options = {}
-					for _, o in q.options do
-						table.insert(options, tostring(o))
-					end
-					add({ id = q.id, prompt = q.prompt, options = options, correct = tonumber(q.correct) :: number, explanation = if type(q.explanation) == "string" then q.explanation else nil, topic = if type(q.chapter) == "string" then q.chapter else nil, fromSite = true })
-				end
-			end
-		end
-	end
-	for _, q in shuffled(Fallback) do
-		add({ id = q.id, prompt = q.prompt, options = q.options, correct = q.correct, explanation = q.explanation, topic = q.topic, fromSite = false })
-	end
-	return list
-end
 
 -- ---------------------------------------------------------------- the book weapon
 
@@ -141,26 +94,7 @@ local Game: Common.Game = {
 
 		-- 1. questions (fetched for everyone at once)
 		ctx.status("Getting your questions...")
-		local qs: { [Player]: { QuizRound.Question } } = {}
-		for _, p in ctx.players do
-			task.spawn(function()
-				qs[p] = questionsFor(p, Q.Questions)
-			end)
-		end
-		local waited = 0
-		while waited < 10 do
-			local all = true
-			for _, p in ctx.players do
-				if not qs[p] and Common.present(p) then
-					all = false
-				end
-			end
-			if all then
-				break
-			end
-			task.wait(0.25)
-			waited += 0.25
-		end
+		local qs = Questions.forPlayers(ctx.players, Q.Questions)
 
 		local answers: { [Player]: { QuizRound.Answer } } = {}
 		local right: { [number]: number } = {}
@@ -245,6 +179,11 @@ local Game: Common.Game = {
 
 		for _, p in ctx.players do
 			local e = Rules.edge(right[p.UserId])
+			local hc = ctx.handicap[p.UserId] or 1
+			if hc > 1 then -- uneven teams: the smaller side gets more health
+				e.health = math.floor(e.health * hc + 0.5)
+				ctx.toast(p, string.format("Your team has fewer players, so you get %.3gx health.", hc))
+			end
 			edge[p.UserId] = e
 			local h = Common.humanoid(p)
 			if h then

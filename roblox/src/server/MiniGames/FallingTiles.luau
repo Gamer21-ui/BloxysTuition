@@ -4,6 +4,7 @@
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Common = require(script.Parent.Common)
+local Rules = require(game:GetService("ReplicatedStorage").Shared.MiniGameRules)
 local TileFloor = require(ServerScriptService.Server.Builders.Arena.TileFloor)
 local Theme = require(game:GetService("ReplicatedStorage").Shared.Theme)
 
@@ -19,6 +20,7 @@ local Game: Common.Game = {
 		local arena, tiles = TileFloor(ctx.origin, COLS, ROWS, TILE)
 		arena.Parent = workspace
 		local alive: { [Player]: boolean } = {}
+		local lives = Rules.extraLives(ctx.teams) -- uneven teams: the smaller side gets extra lives
 		local outOrder: { { number } } = {} -- groups, first out first
 
 		-- spawn everyone on the middle ring of tiles
@@ -28,6 +30,10 @@ local Game: Common.Game = {
 			Common.freeze(p, true)
 			Common.outline(p, ctx.teams and ctx.teams[p.UserId] or nil)
 			alive[p] = true
+			local extra = lives[p.UserId] or 0
+			if extra > 0 then
+				ctx.toast(p, string.format("Your team has fewer players, so you get %d extra life%s.", extra, if extra == 1 then "" else "s"))
+			end
 		end
 		for n = 3, 1, -1 do
 			ctx.status(tostring(n))
@@ -90,7 +96,16 @@ local Game: Common.Game = {
 			for p in alive do
 				local root = Common.root(p)
 				if not Common.alive(p) or not root or root.Position.Y < ctx.origin.Y - 12 then
-					table.insert(fell, p)
+					local extra = lives[p.UserId] or 0
+					if extra > 0 and Common.alive(p) and #remaining > 0 then
+						-- an extra life: back onto a tile that isn't falling yet
+						lives[p.UserId] = extra - 1
+						local tile = remaining[math.random(1, #remaining)]
+						Common.teleport(p, CFrame.new(tile.Position + Vector3.new(0, 1, 0)))
+						ctx.toast(p, if extra - 1 > 0 then "Extra life used! " .. (extra - 1) .. " left." else "Extra life used!")
+					else
+						table.insert(fell, p)
+					end
 				end
 			end
 			if #fell > 0 then

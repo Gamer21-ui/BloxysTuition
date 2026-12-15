@@ -29,6 +29,7 @@ return function(origin: CFrame): Model
 		for _, sx in { -4, 0, 4 } do
 			Kit.cylinder(m, 2.2, 0.3, cf * CFrame.new(sx, 1.1, -z / math.abs(z) * 2.2), C.Stone)
 			Kit.cylinder(m, 0.3, 1.2, cf * CFrame.new(sx, 2.3, -z / math.abs(z) * 2.2), C.Royal)
+			Kit.seat(m, cf * CFrame.new(sx, 2.45, -z / math.abs(z) * 2.2) * CFrame.Angles(0, if z < 0 then 0 else math.pi, 0), 1.2, 1.2, "Stool")
 		end
 	end
 	return Kit.anchor(m, origin)

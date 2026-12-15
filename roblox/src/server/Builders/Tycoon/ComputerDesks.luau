@@ -27,6 +27,7 @@ return function(origin: CFrame): Model
 			Kit.block(m, Vector3.new(1.4, 0.3, 1.4), Kit.at(origin, x, y + 1.6, z - 2.2), C.Royal)
 			Kit.block(m, Vector3.new(1.4, 1.6, 0.3), Kit.at(origin, x, y + 2.5, z - 2.9), C.Royal)
 			Kit.cylinder(m, 1.5, 0.3, Kit.at(origin, x, y + 0.75, z - 2.2), C.Stone)
+			Kit.seat(m, Kit.at(origin, x, y + 1.75, z - 2.2, 180), 1.4, 1.4, "Chair")
 			screen.Name = "Monitor"
 		end
 	end

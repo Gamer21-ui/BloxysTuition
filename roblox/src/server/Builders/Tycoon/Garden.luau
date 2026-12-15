@@ -26,6 +26,9 @@ return function(origin: CFrame): Model
 		local cf = origin * CFrame.Angles(0, math.rad(deg), 0) * CFrame.new(0, 0, -9)
 		Kit.block(m, Vector3.new(5, 0.4, 1.6), cf * CFrame.new(0, 1.6, 0), C.WoodLight)
 		Kit.block(m, Vector3.new(5, 1.4, 0.3), cf * CFrame.new(0, 2.4, -0.8), C.WoodLight)
+		for _, sx in { -1.2, 1.2 } do -- two places, facing the fountain
+			Kit.seat(m, cf * CFrame.new(sx, 1.8, 0) * CFrame.Angles(0, math.pi, 0), 1.6, 1.4, "Bench")
+		end
 		for _, x in { -2, 2 } do
 			Kit.block(m, Vector3.new(0.4, 1.4, 1.4), cf * CFrame.new(x, 0.7, 0), C.Navy)
 		end

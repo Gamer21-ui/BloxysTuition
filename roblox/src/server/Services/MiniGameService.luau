@@ -202,6 +202,7 @@ local function runMatch(mode: string, players: { Player })
 		origin = arenaOrigin(slot :: number),
 		players = players,
 		teams = teams,
+		handicap = Rules.handicap(teams),
 		status = function(text)
 			for _, p in players do
 				if Common.present(p) then
@@ -219,6 +220,11 @@ local function runMatch(mode: string, players: { Player })
 		sendTo = function(p, kind, data)
 			if Common.present(p) then
 				Remotes.fire(p, "Match", kind, data)
+			end
+		end,
+		toast = function(p, text)
+			if Common.present(p) then
+				Remotes.toast(p, text, "info")
 			end
 		end,
 		out = function(p)
@@ -350,9 +356,6 @@ local function startCountdown(mode: string)
 			return
 		end
 		local count = math.min(#queues[mode], cfg.MaxPlayers)
-		if cfg.Teams and count % 2 == 1 then
-			count -= 1 -- even teams
-		end
 		local players: { Player } = {}
 		for _ = 1, count do
 			table.insert(players, table.remove(queues[mode], 1) :: Player)

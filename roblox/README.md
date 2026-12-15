@@ -18,7 +18,7 @@ What's in it:
 - **Phase 9**: level tracks (AS one-year milestone, A Level fast track hidden from the boards), all-time and weekly
   leaderboards in the hub, a monthly vote for a title or trail, tycoon completion rewards with the permanent
   Headmaster title, the Quiz Battle mini-game, and sprinting. Walk-in buildings each have an interaction spot for
-  later (see `docs/FUTURE-IDEAS.md`).
+  later (see `docs/FUTURE-IDEAS.md`). Then: sit on chairs, ride your pet (R), 2v1 in Team mode.
 
 ![Full campus](docs/preview-campus.jpg)
 ![Courtyard close-up](docs/preview-courtyard.jpg)
@@ -135,6 +135,11 @@ who played and who won. `src/shared/MiniGameRules.luau` mirrors the rules for th
   code doesn't call Boosts at all).
 - A crashed game or a server shutting down mid-match cancels the match (every entry back); a match that is never
   finished is refunded by the website after 2 hours. If the website can't be reached at the start, it's for fun.
+- **Team mode starts with 3 players (2v1)**; 5 and 7 players give 3v2 and 4v3. The smaller side is evened out in the
+  game (`MiniGameRules.handicap` / `extraLives`, tested): Falling Tiles gives it as many extra lives as it is short of
+  players (2v1: the solo player 1), Orb Rush counts its orbs for more (2v1: 2x), Quiz Battle gives it more health
+  (2v1: 2x). Quiz Battle's team result compares the share of each team still standing. The website already accepts
+  uneven teams (it only needs two sides); the winners share the pot as before.
 
 ### Boosts (Phase 6)
 
@@ -233,11 +238,24 @@ Picked at random with Falling Tiles and Orb Rush; 1v1, Team and Free-for-all; th
 3. Fight on a round stage with a book (click or tap to swing, knockback). Knocked off or out of health = out; last
    one (or team) standing wins; at 75 seconds the most health left (as a share of their maximum) wins.
 Answers go to the website afterwards (proposed `quiz_answers`: XP for right ones, wrong ones to the mistakes tab).
+Questions always show: every player gets general ones at once (`MiniGames/Questions.luau`), and their own from the
+website replace them if it answers within 5 seconds (one quick try, no retries). Before, a slow or failing website
+call could take more than the 10 seconds the round waited, and then the round was skipped without a word. The
+Output window now says, for each player, how many questions came from the website.
 Numbers: `Config.QuizBattle`. Rules: `src/shared/QuizBattleRules.luau` (tested).
 
-### Sprinting
+### Sprinting and riding
 Hold Shift (L3 on a gamepad; a Sprint button on touch screens switches it on and off): 28 instead of 16.
-Off during mini-games. `Config.Sprint`.
+Press **R** (Y on a gamepad, the Ride button on touch screens, or "Ride your pet" in the Pets menu) to ride the pet
+that's out: it grows to about 2.6 studs tall, is welded under you and you sit on its back. **Walk 16, sprint 28,
+ride 30, ride + sprint 38** (`Config.Ride`, `Config.moveSpeed`). Both are off during mini-games: joining a match
+takes you off your pet. Sitting down, dying or changing pet also ends the ride; press R again to get off.
+
+### Sitting
+Chairs, stools and benches in the buildings have a **Sit** prompt (E). Sitting is always a choice: the seats never
+grab someone who walks into them. Jump to get up. The prompt hides while a seat is taken; no sitting in a match.
+Builders mark the spots with `Kit.seat` (an invisible Seat on the seat's top); `Services/SeatService.luau` adds the
+prompts. 37 spots in a full school: study desk, classroom, computer room, lab stools, library benches, garden.
 
 ---
 
@@ -298,23 +316,25 @@ src/shared/                 ReplicatedStorage.Shared (server + client)
   Tracks.luau, Boards.luau  level tracks and milestones; leaderboard week maths (tested)
   Titles.luau, VoteCatalog.luau  titles and trails; the monthly vote (tested)
   QuizBattleRules.luau      Quiz Battle edge and ranking (tested)
+  QuestionPick.luau         choosing a player's questions: their own first, then general (tested)
   Places.luau               the walk-in buildings and their interaction spots
 src/server/                 ServerScriptService.Server (never visible to players)
   Main.server.luau          starts everything
   Services/Api.luau         the only door to the website
   Services/MockBackend.luau fake website for Studio tests
   Services/...              Link, Economy, Tycoon, MiniGame, Profiles, State, Remotes, Store, Boosts, PetService,
-                            Leaderboard, Awards (milestones, votes, titles), Place (walk-in interactions)
+                            Leaderboard, Awards (milestones, votes, titles), Place (walk-in interactions),
+                            Seat (sit prompts); PetService also does riding
   Places/<id>.luau          one interaction handler per walk-in building ("coming soon" for now)
   Builders/Tycoon/*.luau    one module per tycoon model (26), swap any for a custom mesh later
   Builders/Kit.luau         part helpers (blocks, wedges, cylinders, unions), Shell.luau walls, Scaffold.luau
   Builders/Pets/*.luau      one module per pet model (5)
   Builders/Arena/           mini-game arenas
-  MiniGames/                FallingTiles, OrbRush, QuizBattle (+ QuizRound, QuizFallback), Common
+  MiniGames/                FallingTiles, OrbRush, QuizBattle (+ QuizRound, QuizFallback), Questions, Common
   World/                    Hub (plaza, kiosks, pads, lighting) and Plots
 src/client/                 StarterPlayerScripts.Client: HUD, link screen, build menu, converter, mini-games, pets,
-                            awards, the Quiz Battle card, sprinting, confetti
-tests/run.luau              451 checks of the rules and the campus layout (run with Lune)
+                            awards, the Quiz Battle card, sprinting and riding (Sprint.luau), confetti
+tests/run.luau              494 checks of the rules and the campus layout (run with Lune)
 docs/FUTURE-IDEAS.md        later ideas: interactables in each room, base customisation (not built)
 tools/preview/              renders builder output to images outside Roblox
 ```

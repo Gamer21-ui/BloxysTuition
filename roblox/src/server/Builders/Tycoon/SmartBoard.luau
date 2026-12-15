@@ -18,6 +18,7 @@ return function(origin: CFrame): Model
 			Kit.block(m, Vector3.new(3.6, 0.3, 1.8), cf * CFrame.new(0, 2.6, 0), C.WoodLight)
 			Kit.block(m, Vector3.new(3.2, 2.5, 0.3), cf * CFrame.new(0, 1.25, 0.6), C.Wood)
 			Kit.block(m, Vector3.new(1.4, 1.6, 1.4), cf * CFrame.new(0, 0.8, -1.6), C.Royal)
+			Kit.seat(m, cf * CFrame.new(0, 1.6, -1.6) * CFrame.Angles(0, math.pi, 0), 1.4, 1.4, "Chair")
 		end
 	end
 	return Kit.anchor(m, origin)

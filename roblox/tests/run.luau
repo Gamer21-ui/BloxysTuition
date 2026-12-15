@@ -18,6 +18,7 @@ local Titles = load("Titles")
 local VoteCatalog = load("VoteCatalog")
 local Boards = load("Boards")
 local QuizRules = load("QuizBattleRules")
+local QuestionPick = load("QuestionPick")
 local fs = require("@lune/fs")
 
 local passed, failed = 0, 0
@@ -428,6 +429,81 @@ end
 eq(DayCycle.level(0, 0), 0, "lamps are off by day")
 eq(DayCycle.level(1, 0), 1, "lamps are full at night")
 eq(DayCycle.level(0, 0.45), 0.45, "the book's light still glows by day")
+
+
+-- ---------------------------------------------------------------- round A: uneven teams, riding, questions
+do
+	local t21 = Mini.splitTeams({ 11, 22, 33 })
+	local sizes = Mini.teamSizes(t21)
+	eq(sizes[1] + sizes[2], 3, "3 players are all on a team")
+	check(math.abs(sizes[1] - sizes[2]) == 1, "3 players split 2v1")
+	local hc = Mini.handicap(t21)
+	local solo = if sizes[1] == 1 then 1 else 2
+	for id, team in t21 do
+		eq(hc[id], if team == solo then 2 else 1, "2v1 handicap for " .. id)
+	end
+	local lives = Mini.extraLives(t21)
+	local total = 0
+	for id, n in lives do
+		total += n
+		eq(t21[id], solo, "only the solo player gets extra lives")
+	end
+	eq(total, 1, "2v1: one extra life")
+	local t43 = Mini.splitTeams({ 1, 2, 3, 4, 5, 6, 7 })
+	local l43 = Mini.extraLives(t43)
+	local n43 = 0
+	for _, n in l43 do
+		n43 += n
+	end
+	eq(n43, 1, "4v3: one extra life for the three")
+	local hc43 = Mini.handicap(t43)
+	eq(hc43[2], 4 / 3, "4v3: the three get 4/3")
+	eq(hc43[1], 1, "4v3: the four get 1")
+	local even = Mini.handicap(Mini.splitTeams({ 1, 2, 3, 4 }))
+	for _, v in even do
+		eq(v, 1, "even teams: no handicap")
+	end
+	eq(next(Mini.extraLives(Mini.splitTeams({ 1, 2, 3, 4 }))), nil, "even teams: no extra lives")
+	eq(next(Mini.handicap(nil)), nil, "no teams: no handicap")
+	eq(Config.MiniGames.Modes.team.MinPlayers, 3, "Team mode starts with 3 (2v1)")
+	-- Quiz Battle 2v1: the solo player still standing beats a team with one of two standing
+	local r = QuizRules.rank({
+		{ id = 1, healthShare = 0.2, team = 1 },
+		{ id = 2, outAt = 5, healthShare = 0, team = 2 },
+		{ id = 3, healthShare = 1, team = 2 },
+	}, true)
+	eq(r[1][1], 1, "2v1: the solo survivor's team wins")
+	local r2 = QuizRules.rank({
+		{ id = 1, outAt = 4, healthShare = 0, team = 1 },
+		{ id = 2, healthShare = 0.5, team = 2 },
+		{ id = 3, healthShare = 0.5, team = 2 },
+	}, true)
+	eq(#r2[1], 2, "2v1: the pair wins when the solo player is out")
+	-- moving about
+	eq(Config.moveSpeed(false, false), 16, "walk 16")
+	eq(Config.moveSpeed(false, true), 28, "sprint 28")
+	check(Config.moveSpeed(true, false) > Config.moveSpeed(false, true), "riding beats sprinting")
+	check(Config.moveSpeed(true, true) > Config.moveSpeed(true, false), "sprinting on a pet adds more")
+	-- picking questions
+	local good = { id = "a", prompt = "?", options = { "x", "y" }, correct = 1, fromSite = true }
+	local bad = { id = "b", prompt = "?", options = { "x", "y" }, correct = 2, fromSite = true }
+	local dup = { id = "a", prompt = "again", options = { "x", "y" }, correct = 0, fromSite = false }
+	local gen = { id = "g", prompt = "?", options = { "x", "y", "z" }, correct = 0, fromSite = false }
+	local picked = QuestionPick.pick({ { good, bad }, { dup, gen } }, 3)
+	eq(#picked, 2, "bad and repeated questions are skipped")
+	eq(picked[1].id, "a", "own questions come first")
+	eq(picked[2].id, "g", "then general ones")
+	eq(#QuestionPick.pick({ {}, { gen, good } }, 1), 1, "stops at the count")
+	local bank = QuestionPick.fromBank({ { id = "q1", prompt = "p", options = { "1", "2" }, correct = "1", chapter = "Ch 1" }, { id = "q2", prompt = "p", options = { "1" }, correct = 0 } })
+	eq(#bank, 1, "the bank's answer keeps usable questions")
+	eq(bank[1].correct, 1, "string answers become numbers")
+	eq(bank[1].topic, "Ch 1", "chapter is the topic")
+	eq(#QuestionPick.fromBank({ linked = false }), 0, "a not-linked answer gives no questions")
+	local fallback = require("../src/server/MiniGames/QuizFallback")
+	for _, q in fallback do
+		check(QuestionPick.usable({ id = q.id, prompt = q.prompt, options = q.options, correct = q.correct }), "general question usable: " .. q.id)
+	end
+end
 
 print(string.format("%s %d passed, %d failed", if failed == 0 then "[OK]" else "[!]", passed, failed))
 if failed > 0 then

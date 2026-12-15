@@ -324,6 +324,24 @@ function Kit.place(parent: Instance, id: string, cf: CFrame): Part
 	return p
 end
 
+-- A place to sit on a chair, stool or bench: an invisible Seat lying on the seat's top surface. cf = the centre of
+-- that surface, facing the way the sitter looks. It never seats anyone by walking into it (CanTouch is off);
+-- SeatService puts a "Sit" prompt on it once the model is placed. label names it on the prompt (Chair, Stool...).
+function Kit.seat(parent: Instance, cf: CFrame, width: number, depth: number, label: string): Seat
+	local s = Instance.new("Seat")
+	s.Name = "SitSpot"
+	s.Size = Vector3.new(width, 0.2, depth)
+	s.CFrame = cf * CFrame.new(0, 0.1, 0)
+	s.Transparency = 1
+	s.CanCollide = false
+	s.CanTouch = false
+	s.CanQuery = false
+	s.Anchored = true
+	s:SetAttribute("Sit", label)
+	s.Parent = parent
+	return s
+end
+
 function Kit.anchor(m: Model, origin: CFrame): Model
 	local root = Instance.new("Part")
 	root.Name = "Root"

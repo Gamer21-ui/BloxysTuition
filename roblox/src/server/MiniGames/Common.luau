@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local SeatService = require(script.Parent.Parent.Services.SeatService)
 
 local Common = {}
 
@@ -14,10 +15,12 @@ export type Context = {
 	origin: CFrame, -- centre of this match's arena slot
 	players: { Player },
 	teams: { [number]: number }?, -- userId -> 1 or 2 (team mode only)
+	handicap: { [number]: number }, -- userId -> 1, or more for the smaller side of uneven teams (2v1: the solo player 2)
 	status: (text: string) -> (), -- message on everyone's match bar
 	send: (kind: string, data: any) -> (), -- raw match event to everyone in the match
 	sendTo: (player: Player, kind: string, data: any) -> (), -- raw match event to one player
 	out: (player: Player) -> (), -- tell a player they're out and send them back to the hub
+	toast: (player: Player, text: string) -> (), -- a short message on one player's screen
 }
 
 -- A game module returns { name, label, modes = { [mode] = true }, run = function(ctx) -> ranking }
@@ -56,6 +59,7 @@ end
 function Common.teleport(player: Player, cf: CFrame)
 	local c = player.Character
 	if c then
+		SeatService.standUp(player) -- a seated character is welded to its chair
 		c:PivotTo(cf + Vector3.new(0, 3, 0))
 	end
 end

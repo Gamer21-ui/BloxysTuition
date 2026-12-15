@@ -56,3 +56,15 @@ that says "coming soon", so each idea below can be built on its own without touc
 - **Visit other schools**: a "visit" button on the hub plot list, with a like button for the best-looking school.
 - Rules to keep: decorations are only looks, nothing is sold for Robux, and anything earned comes from studying or
   playing.
+
+## From the Phase 9 plan (ideas only)
+
+The plan file isn't in the repo, so these are short notes on the five titles Fun sent; the plan has the details.
+
+- **Mistakes come back**: questions a student got wrong (the website's mistakes tab) come back in the game later,
+  in the question rounds and the revision speed-ups, until they're answered right.
+- **Exam countdown**: around February, a free tycoon build that counts down to the exams, so the school itself
+  shows how close they are.
+- **Study squads**: small groups of students who play and revise together, with shared goals.
+- **Tutor events**: the tutor starts a special event for everyone (a quiz night, a double-XP hour) from the website.
+- **Weekly parent report**: a short weekly summary for parents of what the student studied and achieved.

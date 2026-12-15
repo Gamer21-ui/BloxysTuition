@@ -23,13 +23,14 @@ Net.Functions = {
 	"ClaimVoted", -- () -> { ok, message } claim last month's winning item
 	"Equip", -- (kind "title" | "trail", id or "none") -> { ok, message }
 	"QuizAnswer", -- (questionId, choice 0-based) -> { ok } Quiz Battle: the answer is checked when the round ends
+	"Ride", -- (on: boolean?) -> { ok, message } get on / off your pet (nil = switch)
 }
 
 -- Refused while the player is in a mini-game (the menus are locked until it ends).
 Net.LockedInMatch = {
 	Link = true, Build = true, Convert = true, GoToPlot = true, BuyPet = true, EquipPet = true,
 	SetTheme = true, SpeedupQuestions = true, SpeedupAnswer = true, TestBuildAll = true,
-	Vote = true, ClaimVoted = true, Equip = true,
+	Vote = true, ClaimVoted = true, Equip = true, Ride = true,
 } :: { [string]: boolean }
 
 Net.Events = {

@@ -1,9 +1,11 @@
 --!strict
 -- Quiz Battle's question rounds: which question each player is on and what they answered.
 -- The right answers never leave the server; a player can answer each question once, while it is open.
+local QuestionPick = require(game:GetService("ReplicatedStorage").Shared.QuestionPick)
+
 local QuizRound = {}
 
-export type Question = { id: string, prompt: string, options: { string }, correct: number, explanation: string?, topic: string?, fromSite: boolean }
+export type Question = QuestionPick.Question
 export type Answer = { question: Question, choice: number?, ms: number? }
 
 type Open = { question: Question, openedAt: number, answer: number?, ms: number? }

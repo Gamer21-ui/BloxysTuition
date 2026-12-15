@@ -8,11 +8,13 @@ local Pets = require(ReplicatedStorage.Shared.PetCatalog)
 local UI = require(script.Parent.Kit)
 local Confirm = require(script.Parent.Confirm)
 local ClientState = require(script.Parent.Parent.ClientState)
+local Sprint = require(script.Parent.Parent.Sprint)
 
 local PetsPanel = {}
 
 local panel: Frame
 local boostLabel: TextLabel
+local rideButton: TextButton
 local rows: { [string]: { status: TextLabel, button: TextButton } } = {}
 local state: { [string]: any } = {}
 local busy = false
@@ -35,6 +37,8 @@ local function redraw()
 		if boost.pet and Pets.ById[boost.pet] then ", " .. Pets.ById[boost.pet].name else "",
 		mult(Config.Boosts.MaxXp)
 	)
+	rideButton.Visible = pets.equipped ~= nil and Config.Ride.Enabled
+	rideButton.Text = if pets.riding then "Get off (R)" else "Ride your pet (R)"
 	for id, row in rows do
 		local pet = Pets.ById[id]
 		if owned[id] then
@@ -52,8 +56,16 @@ end
 
 function PetsPanel.mount(gui: ScreenGui, close: () -> (), toast: (string, string?) -> ())
 	local body
-	panel, body = UI.panel(gui, "Pets", UDim2.fromOffset(520, 120 + #Pets.List * 58), close)
+	panel, body = UI.panel(gui, "Pets", UDim2.fromOffset(520, 170 + #Pets.List * 58), close)
 	boostLabel = UI.text({ Parent = body, Text = "", TextColor3 = UI.C.Glow, Size = UDim2.new(1, 0, 0, 44) })
+	rideButton = UI.button("Ride your pet (R)", UI.C.Sky, function()
+		close()
+		Sprint.ride()
+	end, {
+		Parent = body,
+		Position = UDim2.fromOffset(0, 52 + #Pets.List * 56),
+		Size = UDim2.new(1, 0, 0, 40),
+	})
 	for i, pet in Pets.List do
 		local row = UI.new("Frame", {
 			Parent = body,

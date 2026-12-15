@@ -149,7 +149,7 @@ end)
 Float.start() -- the hub's floating book and its light
 BookPages.start() -- its turning pages and the message page
 DayNight.start() -- day and night, lamps on at night
-Sprint.start() -- hold Shift to run (the campus is big)
+Sprint.start(Toasts.show) -- hold Shift to run, R to ride your pet (the campus is big)
 
 ClientState.set(ClientState.invoke("GetState"))
 
