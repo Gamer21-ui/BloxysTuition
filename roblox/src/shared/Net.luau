@@ -25,6 +25,8 @@ Net.Functions = {
 	"QuizAnswer", -- (questionId, choice 0-based) -> { ok } Quiz Battle: the answer is checked when the round ends
 	"Ride", -- (on: boolean?) -> { ok, message } get on / off your pet (nil = switch)
 	"SetVolume", -- (kind "music" | "effects", 0..1) -> { ok }
+	"PadJoin", -- (scope: Scope, see Shared/Scope) -> { ok, message } wait on the 1v1 pad for an overlapping opponent
+	"PadLeave", -- () -> { ok }
 }
 
 -- Refused while the player is in a mini-game (the menus are locked until it ends).

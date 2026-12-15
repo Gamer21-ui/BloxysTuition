@@ -117,7 +117,7 @@ local Game: Common.Game = {
 		end
 		redraw()
 
-		local qs = Questions.forPlayers(ctx.players, D.Rounds)
+		local qs = Questions.forPlayers(ctx.players, D.Rounds, ctx.scope :: any)
 		for n = 3, 1, -1 do
 			ctx.status(tostring(n))
 			task.wait(1)

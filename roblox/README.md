@@ -354,6 +354,21 @@ website's duel results (`duel_result`): a counted win pays 20 XP, a draw 10, a l
 **Heist Round** (Guards vs Robbers) isn't built: there's no Guards vs Robbers code in the repo or on any branch.
 Add it under `roblox/` and it can become a sixth game with the same question round.
 
+### The 1v1 pad (Rivals-style) and question scopes
+- In the plaza, between two plot roads: a round stage with two circles under a "1v1 DUEL" arch. Step on it and the
+  Duel menu opens. Choose **all my subjects** (nothing ticked), **some subjects** (e.g. Computer Science + Business),
+  **one subject**, or **chapters** (e.g. CS ch 12, or ch 1, 2, 5, 9; "All" = every CS chapter). Then
+  **Find an opponent** and stay on the pad; the board over it shows who is waiting and for what.
+- Matching (server, `DuelPadService`): the longest-waiting player whose choice **overlaps** yours (`Scope.overlap`:
+  "all my subjects" means the subjects the website says you take). You play a Duel Arena 1v1 asked only about the
+  overlap (CS + Business vs CS = CS; CS ch 1, 2, 5, 9 vs CS ch 2, 9, 12 = ch 2 and 9). No overlap, no match.
+  Stepping off the pad stops waiting. Entry and winnings are the normal Duel Arena ones (the website decides).
+- **Every question round** uses each student's own subjects and level from the website, general questions as the
+  fallback. With a scope, only questions inside it count: the game checks each question's `course` and chapter
+  `number` itself (asking for 20, twice if needed), so it works with the website as it is now. The website can do
+  the filtering (and put chapters the student has already done a quiz on first) once API v7 is installed:
+  `docs/website-requests/` (SQL + the route change). The game turns that on by itself when the ping says api 7.
+
 ### Quiz Battle
 A fight with books on a floating round stage (click or tap to swing, knockback). Knocked off or out of health = out;
 last one (or team) standing wins; at 75 seconds the most health left (as a share of their maximum) wins.
@@ -424,6 +439,7 @@ src/shared/                 ReplicatedStorage.Shared (server + client)
   LinkCode.luau, Theme.luau, Net.luau, Format.luau
   Tracks.luau, Boards.luau  level tracks and milestones; leaderboard week maths, Mauritius time (tested)
   IsoTime.luau              reads the website's dates (tested)
+  Scope.luau                1v1 pad choices: clean, overlap, does a question fit (tested)
   Owner.luau                who is the owner (server only) and the owner colours (tested)
   SoundKit.luau             plays Config.Sounds; day/night music, hit tone, clicks (tested)
   Titles.luau, VoteCatalog.luau  titles and trails; the monthly vote (tested)

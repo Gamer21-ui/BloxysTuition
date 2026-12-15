@@ -11,6 +11,8 @@ export type Question = {
 	correct: number, -- 0-based; never sent to a client
 	explanation: string?,
 	topic: string?,
+	course: string?, -- "O Level Computer Science" (website questions), for Scope.matches
+	number: string?, -- the chapter number ("12")
 	fromSite: boolean, -- from the website (its answers can go back to it)
 }
 
@@ -66,6 +68,8 @@ function QuestionPick.fromBank(data: any): { Question }
 				correct = if c then c else -1,
 				explanation = if type(q.explanation) == "string" then q.explanation else nil,
 				topic = if type(q.chapter) == "string" then q.chapter elseif type(q.topic) == "string" then q.topic else nil,
+				course = if type(q.course) == "string" then q.course else nil,
+				number = if q.number ~= nil then tostring(q.number) else nil,
 				fromSite = true,
 			}
 			if QuestionPick.usable(item) then

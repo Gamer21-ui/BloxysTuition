@@ -22,6 +22,7 @@ local Profiles = require(script.Parent.Profiles)
 local Remotes = require(script.Parent.Remotes)
 local State = require(script.Parent.State)
 local Common = require(script.Parent.Parent.MiniGames.Common)
+local Scope = require(ReplicatedStorage.Shared.Scope)
 
 local Catalog = require(ReplicatedStorage.Shared.MiniGameCatalog)
 local GAMES: { [string]: Common.Game } = {
@@ -139,8 +140,8 @@ local function questionRound(ctx: Common.Context, entry: Catalog.Game): { [numbe
 	for _, p in players do
 		Common.freeze(p, true)
 	end
-	ctx.status("Question round! Fastest right answer gets the best gear.")
-	local qs = Questions.forPlayers(players, entry.questions)
+	ctx.status(if ctx.scope then "Question round: " .. Scope.label(ctx.scope :: any) .. "!" else "Question round! Fastest right answer gets the best gear.")
+	local qs = Questions.forPlayers(players, entry.questions, ctx.scope :: any)
 	local right: { [number]: number } = {}
 	local ms: { [number]: number } = {}
 	local answers: { [Player]: { QuizRound.Answer } } = {}
@@ -210,7 +211,8 @@ end
 
 -- ---------------------------------------------------------------- one match
 
-local function runMatch(gameId: string, mode: string, players: { Player })
+-- scope (optional): the questions' subjects / chapters, from the 1v1 pad (DuelPadService)
+local function runMatch(gameId: string, mode: string, players: { Player }, scope: Scope.Scope?)
 	local cfg = Config.MiniGames.Modes[mode]
 	local entry = Catalog.ById[gameId]
 	local matchId = string.lower(string.sub(string.gsub(HttpService:GenerateGUID(false), "-", ""), 1, 16))
@@ -289,6 +291,7 @@ local function runMatch(gameId: string, mode: string, players: { Player })
 			entry = Config.MiniGames.EntryTokens,
 			pot = pot,
 			team = teams and teams[p.UserId] or nil,
+			scope = if scope then Scope.label(scope) else nil,
 		})
 	end
 	task.wait(2.5)
@@ -302,6 +305,7 @@ local function runMatch(gameId: string, mode: string, players: { Player })
 		teams = teams,
 		handicap = Rules.handicap(teams),
 		tiers = {},
+		scope = scope :: any,
 		status = function(text)
 			for _, p in players do
 				if Common.present(p) then
@@ -466,7 +470,7 @@ local function startCountdown(key: string)
 		for _ = 1, count do
 			table.insert(players, table.remove(queues[key], 1) :: Player)
 		end
-		task.spawn(runMatch, gameId :: string, mode :: string, players)
+		task.spawn(runMatch, gameId :: string, mode :: string, players, nil)
 		sendQueueStatus(key)
 		if #queues[key] >= cfg.MinPlayers then
 			startCountdown(key)
@@ -474,9 +478,29 @@ local function startCountdown(key: string)
 	end)
 end
 
+-- set by DuelPadService: is this player waiting on the 1v1 pad?
+MiniGameService.onPad = nil :: ((Player) -> boolean)?
+
+function MiniGameService.inMatch(player: Player): boolean
+	return inMatch[player] ~= nil
+end
+
+-- start a match for players chosen elsewhere (the 1v1 pad), with a scope for its questions
+function MiniGameService.runMatch(gameId: string, mode: string, players: { Player }, scope: Scope.Scope?)
+	for _, p in players do
+		if queueOf(p) then
+			MiniGameService.leave(p)
+		end
+	end
+	runMatch(gameId, mode, players, scope)
+end
+
 function MiniGameService.join(player: Player, gameId: any, mode: any): (boolean, string)
 	if not Catalog.valid(gameId, mode) then
 		return false, "Pick a game and a mode."
+	end
+	if MiniGameService.onPad and MiniGameService.onPad(player) then
+		return false, "You're waiting on the 1v1 pad. Step off it first."
 	end
 	local key = Catalog.key(gameId, mode)
 	if not queues[key] then

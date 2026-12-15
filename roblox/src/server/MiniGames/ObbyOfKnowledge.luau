@@ -62,7 +62,7 @@ local Game: Common.Game = {
 			end))
 		end
 		-- plenty of questions each (more than the gates: a wrong answer means another one)
-		local qs = Questions.forPlayers(ctx.players, 10)
+		local qs = Questions.forPlayers(ctx.players, 10, ctx.scope :: any)
 
 		for n = 3, 1, -1 do
 			ctx.status(tostring(n))

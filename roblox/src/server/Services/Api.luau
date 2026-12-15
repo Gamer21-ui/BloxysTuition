@@ -58,6 +58,9 @@ Api.Live = {
 	quiz_answers = true,
 	duel_result = true,
 	leaderboard = true,
+	-- v7 (not on the website yet: docs/website-requests/0046_game_question_scope.sql): questions takes an optional
+	-- scope { subjects, chapters = { { subject, number } } }. Turned on by checkVersion once the website says api 7.
+	question_scope = false,
 }
 
 -- may the game call this action now? (always in test mode)
@@ -98,6 +101,7 @@ export type Balance = {
 	theme: { [string]: any }?, -- the GUI theme picked on the website: { name, background, surface, accent, text } ("#RRGGBB")
 	xp: number?, -- XP towards their level (starts again on prestige or a comeback reset)
 	level: number?,
+	subjects: { string }?, -- the website's subject keys they take ("computer-science", "business"); nil = not chosen
 	prestige: number?, -- how many times they have prestiged on the website (0 = never)
 	alltimeXp: number?, -- every XP ever earned, boosts included (the all-time board's score)
 	weekXp: number?, -- XP since Monday 00:00 Mauritius time, before multipliers (the weekly board's score)
@@ -357,6 +361,18 @@ function Api.normalizeBalance(data: { [string]: any }?): Balance
 		xp = num(p.xp),
 		level = num(p.level),
 		prestige = num(p.prestige),
+		subjects = (function(): { string }?
+			if type(p.subjects) ~= "table" then
+				return nil
+			end
+			local out = {}
+			for _, k in p.subjects do
+				if type(k) == "string" and #k <= 40 then
+					table.insert(out, k)
+				end
+			end
+			return out
+		end)(),
 		alltimeXp = num(p.alltime_xp),
 		weekXp = num(p.week_xp),
 		weekResetsAt = isoToUnix(p.week_resets_at),
@@ -390,7 +406,10 @@ function Api.checkVersion()
 		end
 		warn(string.format("[Api] The website says api %s / db %s; the game needs %d. Notes, milestones, quiz answers, duel results and the boards are off until it is updated.", tostring(api), tostring(db), Api.Version))
 	elseif api and db then
-		print(string.format("[Api] Website api %d / db %d: everything is on.", api, db))
+		local live = Api.Live :: { [string]: boolean }
+		live.question_scope = api >= 7 and db >= 7
+		print(string.format("[Api] Website api %d / db %d: everything is on%s.", api, db,
+			if live.question_scope then ", questions filtered by subject and chapter on the website" else " (subject and chapter choices are filtered by the game)"))
 	end
 end
 
@@ -418,8 +437,13 @@ function Api.wallet(userId: number): Result
 end
 
 -- Questions for a match (Phase 8). Each has a `correct` index that must never be sent to a client.
-function Api.questions(userId: number, count: number, quick: boolean?): Result
-	return Api.request("questions", { roblox_id = userId, count = math.clamp(math.floor(count), 1, 20) }, quick)
+-- scope (optional, Scope.toApi): only sent once the website takes it (Api.Live.question_scope, v7)
+function Api.questions(userId: number, count: number, quick: boolean?, scope: any?): Result
+	local body: { [string]: any } = { roblox_id = userId, count = math.clamp(math.floor(count), 1, 20) }
+	if scope and Api.canUse("question_scope") then
+		body.scope = scope
+	end
+	return Api.request("questions", body, quick)
 end
 
 export type Answer = { question_id: string, choice: number?, ms: number? }
@@ -497,7 +521,7 @@ end
 
 -- ---------------------------------------------------------------- revision speed-ups (v4, Phase 8)
 
-export type SpeedupQuestion = { id: string, kind: string, prompt: string, options: { string }, correct: number, explanation: string?, topic: string? }
+export type SpeedupQuestion = { id: string, kind: string, prompt: string, options: { string }, correct: number, explanation: string?, topic: string?, course: string? }
 
 -- Revision questions for this student (the tutor's own first, then their subjects' bank; O/AS/A Level only).
 -- `correct` stays on the server: never send it to a client before the player answers.
@@ -521,6 +545,7 @@ function Api.speedupQuestions(userId: number, count: number, quick: boolean?): (
 				correct = num(q.correct) :: number,
 				explanation = if type(q.explanation) == "string" then q.explanation else nil,
 				topic = if type(q.topic) == "string" then q.topic else nil,
+				course = if type(q.course) == "string" then q.course else nil,
 			})
 		end
 	end

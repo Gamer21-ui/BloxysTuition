@@ -23,6 +23,7 @@ export type Context = {
 	out: (player: Player) -> (), -- tell a player they're out and send them back to the hub
 	toast: (player: Player, text: string) -> (), -- a short message on one player's screen
 	tiers: { [number]: number }, -- userId -> gear tier from the question round: 1 normal, 2 better, 3 overpowered
+	scope: { [string]: any }?, -- the 1v1 pad's subjects / chapters (Shared/Scope); nil = each student's own subjects
 }
 
 -- A game module returns { name, run = function(ctx) -> ranking }; its label, modes and gear tiers are in

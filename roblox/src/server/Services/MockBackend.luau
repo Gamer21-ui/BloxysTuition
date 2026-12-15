@@ -115,6 +115,7 @@ local function profile(id: number): { [string]: any }
 		xp = a.xp, -- towards the level
 		level = 1 + a.xp // 500,
 		prestige = 0,
+		subjects = { "computer-science", "business" },
 		alltime_xp = a.alltimeXp, -- the all-time board's score
 		week_xp = a.weekXp, -- the weekly board's score
 		week_resets_at = iso(weekResetsAt(os.time())),
@@ -391,10 +392,42 @@ function MockBackend.handle(action: string, body: { [string]: any }): (boolean, 
 			convert = { step = 2, rate = 2.5, max = a.tokens - a.tokens % 2 },
 		}
 	elseif action == "questions" then
+		-- like the website: each question has its course and chapter. A scope (API v7) keeps only those inside it.
+		local scope = if type(body.scope) == "table" then body.scope else nil
+		local function fits(subject: string, number: string): boolean
+			if not scope then
+				return true
+			end
+			for _, k in (scope.subjects or {}) do
+				if k == subject then
+					return true
+				end
+			end
+			for _, c in (scope.chapters or {}) do
+				if c.subject == subject and c.number == number then
+					return true
+				end
+			end
+			return false
+		end
 		local list = {}
-		for i = 1, math.clamp(tonumber(body.count) or 5, 1, 20) do
-			table.insert(list, { id = "mock-" .. i, prompt = "Test question " .. i .. ": what is " .. i .. " + " .. i .. "?", options = { tostring(i * 2), tostring(i * 2 + 1), tostring(i), "0" }, correct = 0 })
-			issued["mock-" .. i] = 0
+		local want = math.clamp(tonumber(body.count) or 5, 1, 20)
+		for _ = 1, 200 do
+			if #list >= want then
+				break
+			end
+			local i = math.random(1, 24)
+			local cs = math.random() < 0.5
+			local subject = if cs then "computer-science" else "business"
+			if fits(subject, tostring(i)) then
+				local id = "mock-" .. subject .. "-" .. i .. "-" .. math.random(1, 1e6)
+				table.insert(list, {
+					id = id, prompt = string.format("Test %s ch %d: what is %d + %d?", if cs then "CS" else "Business", i, i, i),
+					options = { tostring(i * 2), tostring(i * 2 + 1), tostring(i), "0" }, correct = 0,
+					course = if cs then "O Level Computer Science" else "O Level Business", chapter = "Test chapter " .. i, number = tostring(i),
+				})
+				issued[id] = 0
+			end
 		end
 		return true, 200, list
 	elseif action == "result" then

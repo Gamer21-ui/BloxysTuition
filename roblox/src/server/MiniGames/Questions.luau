@@ -3,10 +3,13 @@
 -- and the player's own from the website (their tutor's revision questions, then their subjects' bank) take their
 -- place if the website answers within Questions.WaitSeconds. One quick try each, no retries: players are waiting.
 -- In test mode (no API key, Studio) the fake website answers with sample questions for linked test accounts.
+-- With a scope (the 1v1 pad: some subjects or chapters, Scope.luau) only questions inside it count; the website
+-- filters them once it can (API v7), and the game checks each one itself either way. General questions fill the rest.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local QuestionPick = require(ReplicatedStorage.Shared.QuestionPick)
+local Scope = require(ReplicatedStorage.Shared.Scope)
 local Api = require(ServerScriptService.Server.Services.Api)
 local Fallback = require(script.Parent.QuizFallback)
 local QuizRound = require(script.Parent.QuizRound)
@@ -27,19 +30,44 @@ local function general(): { QuestionPick.Question }
 	return out
 end
 
-local function fromSite(player: Player, count: number): { QuestionPick.Question }
+local function inScope(list: { QuestionPick.Question }, scope: Scope.Scope?): { QuestionPick.Question }
+	if not scope or Scope.isAll(scope) then
+		return list
+	end
+	local out = {}
+	for _, q in list do
+		if Scope.matches(scope, q.course, q.number) then
+			table.insert(out, q)
+		end
+	end
+	return out
+end
+
+local function fromSite(player: Player, count: number, scope: Scope.Scope?): { QuestionPick.Question }
+	local narrow = scope ~= nil and not Scope.isAll(scope)
 	local own: { QuestionPick.Question } = {}
 	local ok, r, list = pcall(Api.speedupQuestions, player.UserId, count, true)
 	if ok and r.ok and list then
 		for _, q in list do
-			table.insert(own, { id = q.id, prompt = q.prompt, options = q.options, correct = q.correct, explanation = q.explanation, topic = q.topic, fromSite = true })
+			table.insert(own, { id = q.id, prompt = q.prompt, options = q.options, correct = q.correct, explanation = q.explanation, topic = q.topic, course = q.course, fromSite = true })
 		end
 	end
+	own = inScope(own, scope) -- revision questions have no chapter number: they only fit a whole subject
 	local bank: { QuestionPick.Question } = {}
 	if #own < count then
-		local okBank, rBank = pcall(Api.questions, player.UserId, count, true)
-		if okBank and rBank.ok then
-			bank = QuestionPick.fromBank(rBank.data)
+		-- with a scope and a website that can't filter yet, ask for more and keep the ones inside it
+		local ask = if narrow and not Api.canUse("question_scope") then 20 else count
+		local tries = if narrow and not Api.canUse("question_scope") then 2 else 1
+		for _ = 1, tries do
+			local okBank, rBank = pcall(Api.questions, player.UserId, ask, true, if narrow then Scope.toApi(scope :: Scope.Scope) else nil)
+			if okBank and rBank.ok then
+				for _, q in inScope(QuestionPick.fromBank(rBank.data), scope) do
+					table.insert(bank, q)
+				end
+			end
+			if #own + #bank >= count then
+				break
+			end
 		end
 	end
 	return QuestionPick.pick({ own, bank }, count)
@@ -81,11 +109,12 @@ function Questions.report(matchId: string, answers: { [Player]: { QuizRound.Answ
 end
 
 -- count questions for each player (always count of them, unless a player left)
-function Questions.forPlayers(players: { Player }, count: number): { [Player]: { QuestionPick.Question } }
+-- scope (optional): the match's subjects / chapters (the 1v1 pad); nil = each student's own subjects
+function Questions.forPlayers(players: { Player }, count: number, scope: Scope.Scope?): { [Player]: { QuestionPick.Question } }
 	local site: { [Player]: { QuestionPick.Question } } = {}
 	for _, p in players do
 		task.spawn(function()
-			local ok, list = pcall(fromSite, p, count)
+			local ok, list = pcall(fromSite, p, count, scope)
 			site[p] = if ok then list else {}
 		end)
 	end

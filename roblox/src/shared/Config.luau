@@ -159,6 +159,17 @@ Config.Owner = {
 	SpinSeconds = 3, -- like fb-spin
 }
 
+-- The 1v1 pad in the hub (Rivals-style): stand on it, choose what you want to be asked (all your subjects, some,
+-- one, or chapters), and you're matched with someone whose choice overlaps. The match is a Duel Arena 1v1.
+Config.DuelPad = {
+	Angle = 112.5, -- where it stands in the plaza (degrees, between two plot roads)
+	Distance = 25, -- studs from the centre
+	Radius = 7, -- standing within this many studs of its centre counts as on the pad
+	Chapters = 24, -- chapter buttons per subject (1..Chapters)
+	-- shown when the website hasn't said which subjects a player takes (not linked, or none chosen)
+	DefaultSubjects = { "accounting", "biology", "business", "computer-science", "economics" },
+}
+
 Config.Sprint = {
 	Enabled = true,
 	WalkSpeed = 16, -- Roblox's normal speed

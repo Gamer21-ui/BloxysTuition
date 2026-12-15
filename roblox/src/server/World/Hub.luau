@@ -8,6 +8,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Catalog = require(ReplicatedStorage.Shared.TycoonCatalog)
 local Motivation = require(ReplicatedStorage.Shared.Motivation)
 local Kit = require(script.Parent.Parent.Builders.Kit)
+local DuelPad = require(script.Parent.Parent.Builders.DuelPad)
 local C = Kit.C
 
 local Hub = {}
@@ -29,6 +30,8 @@ export type Built = {
 	bookClick: ClickDetector,
 	queuePads: { [string]: { pad: BasePart, prompt: ProximityPrompt, label: TextLabel } },
 	boards: { [string]: Board }, -- "all" and "week" (LeaderboardService fills them in)
+	duelPad: BasePart, -- the 1v1 pad's stage (DuelPadService)
+	duelBoard: TextLabel, -- who is waiting on it
 }
 
 local function dir(deg: number): Vector3
@@ -382,6 +385,28 @@ function Hub.build(): Built
 		week = board(folder, CFrame.lookAt(dir(292.5) * 33, Vector3.zero), "THIS WEEK", C.Sky),
 	}
 
+	-- the 1v1 pad, between two plot roads, its arch away from the spawn; a board over it says who is waiting
+	local padModel = DuelPad(CFrame.lookAt(dir(Config.DuelPad.Angle) * Config.DuelPad.Distance, Vector3.zero) * CFrame.new(0, 0, 0))
+	padModel.Parent = folder
+	local duelPad = padModel:FindFirstChild("Pad") :: BasePart
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "Waiting"
+	bb.Size = UDim2.fromOffset(260, 110)
+	bb.StudsOffset = Vector3.new(0, 7, 0)
+	bb.MaxDistance = 70
+	local duelBoard = Instance.new("TextLabel")
+	duelBoard.BackgroundTransparency = 1
+	duelBoard.Size = UDim2.fromScale(1, 1)
+	duelBoard.Font = Enum.Font.GothamBold
+	duelBoard.TextSize = 16
+	duelBoard.TextColor3 = C.White
+	duelBoard.TextStrokeTransparency = 0.4
+	duelBoard.TextYAlignment = Enum.TextYAlignment.Bottom
+	duelBoard.TextWrapped = true
+	duelBoard.Text = ""
+	duelBoard.Parent = bb
+	bb.Parent = duelPad
+
 	Kit.unfight(folder)
 	return {
 		folder = folder,
@@ -393,6 +418,8 @@ function Hub.build(): Built
 		bookClick = bookClick,
 		queuePads = pads,
 		boards = boards,
+		duelPad = duelPad,
+		duelBoard = duelBoard,
 	}
 end
 

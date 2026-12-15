@@ -14,6 +14,7 @@ local PetsPanel = require(script.Parent.UI.PetsPanel)
 local SpeedupPanel = require(script.Parent.UI.SpeedupPanel)
 local ThemePanel = require(script.Parent.UI.ThemePanel)
 local AwardsPanel = require(script.Parent.UI.AwardsPanel)
+local DuelPanel = require(script.Parent.UI.DuelPanel)
 local QuizPanel = require(script.Parent.UI.QuizPanel)
 local Celebrate = require(script.Parent.UI.Celebrate)
 local Sprint = require(script.Parent.Sprint)
@@ -44,6 +45,7 @@ local panels: { [string]: Panel } = {
 	Speedup = SpeedupPanel :: any,
 	Theme = ThemePanel :: any,
 	Awards = AwardsPanel :: any,
+	Duel = DuelPanel :: any,
 	Confirm = Confirm :: any,
 }
 
@@ -80,6 +82,7 @@ PetsPanel.mount(gui, closeAll, Toasts.show)
 SpeedupPanel.mount(gui, closeAll, Toasts.show)
 ThemePanel.mount(gui, closeAll, Toasts.show)
 AwardsPanel.mount(gui, closeAll, Toasts.show)
+DuelPanel.mount(gui, closeAll, Toasts.show)
 QuizPanel.mount(gui, Toasts.show)
 Celebrate.mount(gui)
 Confirm.mount(gui)
@@ -146,6 +149,10 @@ ClientState.event("Toast").OnClientEvent:Connect(function(text: string, kind: st
 	Toasts.show(text, kind)
 end)
 ClientState.event("Open").OnClientEvent:Connect(function(name: string)
+	if name == "DuelClose" then
+		DuelPanel.close() -- stepped off the 1v1 pad
+		return
+	end
 	open(name)
 end)
 ClientState.event("Celebrate").OnClientEvent:Connect(function()
