@@ -1,12 +1,17 @@
 --!strict
 -- Phase 9 awards: milestones (tycoon completion, the AS one-year mark), the monthly vote, and the titles and trails
 -- they unlock. Only looks in the game; any XP or coins for a milestone are decided and paid by the WEBSITE
--- (Api.milestone, proposed), once per student.
+-- (API v6 "milestone"), once per student, for good.
+--   * tycoon_complete: the game says so when the last stage is built (the website trusts it).
+--   * as_one_year: AS students at 365 days enrolled (profile.track.as_year_at). The website checks the date itself:
+--     not_yet = ask again on a later visit, not_eligible = never ask again. Its daily job may give it first; then
+--     profile.milestones lists it and the game's title follows without asking.
 --
 -- Saved per player in the "Awards" DataStore ("AwardsTest" in test mode) and kept for good, even if the school
 -- itself were ever reset:
 --   owned      { [itemId] = true }               titles and trails they have
---   milestones { [id] = { at, paid } }            paid = the website confirmed its reward (retried each visit)
+--   milestones { [id] = { at, paid, refused } }   paid = the website confirmed it (retried each visit until then);
+--                                                 refused = it answered not_eligible (never asked again)
 --   votes      { ["YYYY-MM"] = itemId }           one vote a month
 --   claimed    { ["YYYY-MM"] = true }             claimed that month's winner
 --   equipped   { title = id | "site" | "none" | nil (nil = the website title, if any), trail = id? }
@@ -26,7 +31,7 @@ local TycoonService = require(script.Parent.TycoonService)
 
 type Data = {
 	owned: { [string]: boolean },
-	milestones: { [string]: { at: number, paid: boolean } },
+	milestones: { [string]: { at: number, paid: boolean, refused: boolean? } },
 	votes: { [string]: string },
 	claimed: { [string]: boolean },
 	equipped: { title: string?, trail: string? },
@@ -61,7 +66,7 @@ local function sanitize(raw: any): Data
 	end
 	for id, m in (if type(raw.milestones) == "table" then raw.milestones else {}) do
 		if type(id) == "string" and type(m) == "table" then
-			d.milestones[id] = { at = tonumber(m.at) or 0, paid = m.paid == true }
+			d.milestones[id] = { at = tonumber(m.at) or 0, paid = m.paid == true, refused = if m.refused == true then true else nil }
 		end
 	end
 	for k, v in (if type(raw.votes) == "table" then raw.votes else {}) do
@@ -88,7 +93,8 @@ local function merge(old: Data, mine: Data): Data
 	end
 	for id, m in mine.milestones do
 		local o = out.milestones[id]
-		out.milestones[id] = { at = if o then math.min(o.at, m.at) else m.at, paid = m.paid or (o ~= nil and o.paid) }
+		local refused = m.refused == true or (o ~= nil and o.refused == true)
+		out.milestones[id] = { at = if o then math.min(o.at, m.at) else m.at, paid = m.paid or (o ~= nil and o.paid), refused = if refused then true else nil }
 	end
 	for k, v in mine.votes do
 		out.votes[k] = out.votes[k] or v
@@ -225,7 +231,8 @@ local function grantItem(player: Player, id: string): boolean
 	return true
 end
 
--- the website's one-off reward for each milestone not yet paid (proposed action; skipped until it is live)
+-- the website's one-off reward for each milestone not yet paid. A reward is toasted only the first time
+-- (duplicate = false): a retry, or one the website's daily job already gave, says nothing more.
 local function payMilestones(player: Player)
 	local s = sessions[player]
 	if not s or s.paying or not Api.canUse("milestone") or not Profiles.get(player).balance.linked then
@@ -233,27 +240,40 @@ local function payMilestones(player: Player)
 	end
 	s.paying = true
 	for id, m in s.data.milestones do
-		if not m.paid then
+		if not m.paid and not m.refused then
 			local r, reward = Api.milestone(player.UserId, id)
 			if r.ok and reward then
 				m.paid = true
 				changed(player)
-				if not reward.already and (reward.xp > 0 or reward.coins > 0) then
+				if not reward.duplicate and (reward.xp > 0 or reward.coins > 0) then
 					Remotes.toast(player, string.format("Milestone reward: +%d XP, +%d coins on your study site.", reward.xp, reward.coins), "good")
 					Profiles.refresh(player, 0)
 				end
+			elseif r.code == "not_eligible" then
+				m.refused = true -- not on AS, or a tutor: never ask again
+				changed(player)
 			end
+			-- not_yet (before the website's date), not_linked or a network error: ask again on a later visit
 		end
 	end
 	s.paying = false
 end
 
-function AwardsService.milestone(player: Player, m: Tracks.Milestone)
+-- paid = the website already has it (profile.milestones), so there is nothing to ask for
+function AwardsService.milestone(player: Player, m: Tracks.Milestone, paid: boolean?)
 	local s = sessions[player]
-	if not s or not s.loaded or s.data.milestones[m.id] then
+	if not s or not s.loaded then
 		return
 	end
-	s.data.milestones[m.id] = { at = os.time(), paid = false }
+	local had = s.data.milestones[m.id]
+	if had then
+		if paid and not had.paid then
+			had.paid = true
+			changed(player)
+		end
+		return
+	end
+	s.data.milestones[m.id] = { at = os.time(), paid = paid == true }
 	grantItem(player, m.title)
 	if m.id == Tracks.Complete.id then
 		grantItem(player, "headmaster_trail")
@@ -271,7 +291,14 @@ local function checkTrack(player: Player)
 	if not b.linked then
 		return
 	end
-	for _, m in Tracks.reached(b.tier, b.daysEnrolled) do
+	-- milestones the website has given for good (its daily job, or another server): the game's titles follow
+	for key in b.milestones or {} do
+		local m = Tracks.byId(key)
+		if m then
+			AwardsService.milestone(player, m, true)
+		end
+	end
+	for _, m in Tracks.reached(b.tier, b.daysEnrolled, b.track and b.track.asYearAt, os.time()) do
 		AwardsService.milestone(player, m)
 	end
 end
@@ -426,7 +453,10 @@ local function snapshot(player: Player): { [string]: any }?
 		equipped = { title = s.data.equipped.title, trail = s.data.equipped.trail },
 		siteTitle = b.siteTitle,
 		track = Tracks.of(b.tier).label,
-		ranked = Tracks.ranked(b.linked, b.tier),
+		ranked = Tracks.ranked(b.linked, b.tier, b.track and b.track.onLeaderboards),
+		level = b.level,
+		alltimeXp = b.alltimeXp, -- every XP ever earned (the all-time board's score)
+		weekXp = b.weekXp, -- since Monday 00:00 Mauritius time (the weekly board's score)
 	}
 end
 

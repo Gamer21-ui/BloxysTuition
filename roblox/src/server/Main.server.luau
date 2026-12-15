@@ -19,6 +19,11 @@ local BookService = require(script.Parent.Services.BookService)
 local LeaderboardService = require(script.Parent.Services.LeaderboardService)
 local AwardsService = require(script.Parent.Services.AwardsService)
 
+local Api = require(script.Parent.Services.Api)
+
+-- is the website new enough for the v6 actions? (switches them off with a warning if not)
+task.spawn(Api.checkVersion)
+
 local hub = Hub.build()
 Plots.build(workspace)
 

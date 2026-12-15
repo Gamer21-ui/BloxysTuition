@@ -20,6 +20,7 @@ local Boards = load("Boards")
 local QuizRules = load("QuizBattleRules")
 local QuestionPick = load("QuestionPick")
 local GameCatalog = load("MiniGameCatalog")
+local IsoTime = load("IsoTime")
 local fs = require("@lune/fs")
 
 local passed, failed = 0, 0
@@ -38,13 +39,23 @@ end
 -- ---------------------------------------------------------------- tycoon catalog
 eq(Catalog.totalCost(), 8690, "normal track costs 8,690 coins in total")
 eq(Tycoon.totalCost(nil), 8690, "rules agree on the normal total")
-eq(Tycoon.totalCost("O"), 8690, "O Level pays full price")
-eq(Tycoon.totalCost("AS"), 8690, "AS pays full price")
-local fast = Tycoon.totalCost("A")
+eq(Tycoon.totalCost(Tycoon.pricing("O")), 8690, "O Level pays full price")
+eq(Tycoon.totalCost(Tycoon.pricing("AS")), 8690, "AS pays full price")
+-- v6: the website's profile.track decides the fast track's numbers
+local siteFast = Tycoon.pricing("A", { name = "a_fast", costPercent = 40, gateDivisor = 3.5 })
+local siteStd = Tycoon.pricing("O", { name = "standard", costPercent = 100, gateDivisor = 1 })
+check(siteFast.fast and not siteStd.fast, "the website's track says who is on the fast track")
+eq(Tycoon.totalCost(siteStd), 8690, "standard track from the website: full price")
+local fast = Tycoon.totalCost(siteFast)
 check(fast >= 3400 and fast <= 3600, "fast track is about 3,500 coins (got " .. fast .. ")")
+eq(Tycoon.totalCost(Tycoon.pricing("A")), fast, "without a track the fallback (Config) gives the same fast price")
+local cheaper = Tycoon.pricing("A", { name = "a_fast", costPercent = 30, gateDivisor = 5 })
+check(Tycoon.totalCost(cheaper) < fast, "a lower cost_percent from the website lowers the prices (not hard-coded)")
+eq(Tycoon.gateDays(#Catalog.Stages, cheaper), Catalog.Stages[#Catalog.Stages].weekGate * 7 / 5, "gate_divisor from the website shortens the gates")
+eq(Tycoon.pricing("O", { costPercent = 250, gateDivisor = 0 }).costPercent, 100, "a bad cost_percent never raises prices")
 for id, u in Catalog.ById do
-	check(Tycoon.cost(id, "A") % Config.Tycoon.PriceStep == 0, id .. ": fast price is a multiple of 5")
-	check(Tycoon.cost(id, "A") < u.cost, id .. ": fast price is lower")
+	check(Tycoon.cost(id, siteFast) % Config.Tycoon.PriceStep == 0, id .. ": fast price is a multiple of 5")
+	check(Tycoon.cost(id, siteFast) < u.cost, id .. ": fast price is lower")
 	check(u.buildSeconds > 0 and u.buildSeconds <= 3 * 86400, id .. ": timer between 0 and 3 days")
 	if u.cost >= 400 then
 		check(u.buildSeconds >= 86400, id .. ": big upgrades take at least a day")
@@ -54,7 +65,7 @@ local week0 = 0
 for i, s in Catalog.Stages do
 	check(s.weekGate >= week0, "stage gates go up: " .. s.id)
 	week0 = s.weekGate
-	eq(Tycoon.gateDays(i, "A"), s.weekGate * 7 / 3.5, "fast gate is 3.5x shorter: " .. s.id)
+	eq(Tycoon.gateDays(i, siteFast), s.weekGate * 7 / 3.5, "fast gate is 3.5x shorter: " .. s.id)
 end
 eq(Catalog.Stages[1].weekGate, 0, "stage 1 is open from day one")
 
@@ -70,7 +81,7 @@ ok, why = Tycoon.canBuild(state, "front_path", { linked = false, tier = "O", day
 check(not ok and why == "Link your account first", "must be linked")
 ok, why = Tycoon.canBuild(state, "notice_board", { linked = true, tier = "O", daysEnrolled = 0, coins = 50 })
 check(not ok and why == "Needs 120 coins", "needs the coins: " .. tostring(why))
-check(Tycoon.canBuild(state, "notice_board", { linked = true, tier = "A", daysEnrolled = 0, coins = 50 }), "fast track price 50 is enough")
+check(Tycoon.canBuild(state, "notice_board", { linked = true, tier = "A", daysEnrolled = 0, coins = 50, pricing = siteFast }), "fast track price 50 is enough")
 
 -- stage 2 needs stage 1 finished even after the weeks have passed
 local later = { linked = true, tier = "O", daysEnrolled = 30, coins = 5000 }
@@ -81,8 +92,8 @@ for _, u in Catalog.Stages[1].upgrades do
 end
 check(Tycoon.canBuild(state, "classroom_floor", later), "stage 2 opens after 2 weeks + stage 1")
 -- fast track: 2 weeks / 3.5 = 4 days
-check(not Tycoon.canBuild(state, "classroom_floor", { linked = true, tier = "A", daysEnrolled = 3.9, coins = 5000 }), "fast: not at 3.9 days")
-check(Tycoon.canBuild(state, "classroom_floor", { linked = true, tier = "A", daysEnrolled = 4, coins = 5000 }), "fast: open at 4 days")
+check(not Tycoon.canBuild(state, "classroom_floor", { linked = true, tier = "A", daysEnrolled = 3.9, coins = 5000, pricing = siteFast }), "fast: not at 3.9 days")
+check(Tycoon.canBuild(state, "classroom_floor", { linked = true, tier = "A", daysEnrolled = 4, coins = 5000, pricing = siteFast }), "fast: open at 4 days")
 
 -- builders busy
 table.insert(state.building, { id = "classroom_floor", startedAt = 0, finishAt = 7200, duration = 7200, cut = 0 })
@@ -349,20 +360,47 @@ do
 	check(not Tracks.ranked(true, "A"), "the fast track is hidden from the boards")
 	check(Tracks.ranked(true, "O") and Tracks.ranked(true, "AS"), "O and AS Level are on the boards")
 	check(not Tracks.ranked(false, "O"), "unlinked players are not on the boards")
-	eq(#Tracks.reached("AS", 51 * 7), 0, "AS milestone not before one year")
-	eq(#Tracks.reached("AS", 52 * 7), 1, "AS milestone at one year")
+	check(not Tracks.ranked(true, "O", false) and Tracks.ranked(true, "AS", true), "the website's on_leaderboards decides when it is sent")
+	eq(#Tracks.reached("AS", 364), 0, "AS milestone not before 365 days")
+	eq(#Tracks.reached("AS", 365), 1, "AS milestone at 365 days")
 	eq(#Tracks.reached("O", 400), 0, "O Level has no time milestone")
+	local due = 1800000000
+	eq(#Tracks.reached("AS", 400, due, due - 1), 0, "as_year_at in the future: not yet, whatever the day count")
+	eq(#Tracks.reached("AS", 10, due, due), 1, "as_year_at reached: the milestone is due")
+	eq(Tracks.byId("as_one_year") and Tracks.byId("as_one_year").title, "as_year", "milestones are found by the website's key")
+	eq(Tracks.byId("tycoon_complete"), Tracks.Complete, "tycoon_complete is the tycoon's milestone")
+	eq(Titles.ById.as_year.name, "AS Graduate", "AS milestone title is AS Graduate")
+	eq(Titles.ById.headmaster.text, "Academy Architect", "completion title is Academy Architect")
+	check(string.find(Titles.ById.headmaster_trail.name, "Academy Architect", 1, true) ~= nil, "completion trail is named Academy Architect")
 	for _, t in Tracks.List do
 		for _, m in t.milestones do
 			check(Titles.ById[m.title] ~= nil, "milestone " .. m.id .. " unlocks a real title")
 		end
 	end
-	check(Titles.ById[Tracks.Complete.title] ~= nil and Titles.ById.headmaster_trail ~= nil, "completion unlocks the Headmaster title and trail")
-	-- weekly board key
-	local monday = 1797206400 -- Monday 2026-12-14 00:00 UTC
+	check(Titles.ById[Tracks.Complete.title] ~= nil and Titles.ById.headmaster_trail ~= nil, "completion unlocks the Academy Architect title and trail")
+	-- weekly board: Monday 00:00 Mauritius time = Sunday 20:00 UTC
+	local monday = 1797206400 - 4 * 3600 -- Monday 2026-12-14 00:00 Mauritius (Sunday 13 Dec 20:00 UTC)
 	eq(Boards.weekKey(monday), Boards.weekKey(monday + 6 * 86400 + 86399), "one week, Monday to Sunday, one board")
-	check(Boards.weekKey(monday - 1) ~= Boards.weekKey(monday), "the weekly board starts again on Monday")
-	eq(Boards.weekEndsIn(monday), 7 * 86400, "a week from Monday morning to the next")
+	check(Boards.weekKey(monday - 1) ~= Boards.weekKey(monday), "the weekly board starts again on Monday, Mauritius time")
+	eq(Boards.weekEndsIn(monday), 7 * 86400, "a week from Monday midnight to the next")
+	eq(Boards.weekEndsIn(1797206400), 7 * 86400 - 4 * 3600, "Monday 00:00 UTC is already 4 hours into the Mauritius week")
+	eq(IsoTime.parse("2026-12-20T20:00:00+00:00"), monday + 7 * 86400, "resets_at (Sunday 20:00 UTC) is next Monday in Mauritius")
+	eq(Boards.rowText(1, "Student", 820, Format.number), "1.  Student   820 XP", "a board row: rank, Roblox name, XP")
+	-- website dates
+	eq(IsoTime.parse("1970-01-01T00:00:00Z"), 0, "ISO time: the epoch")
+	eq(IsoTime.parse("2026-12-15T05:30:00.000Z"), 1797312600, "ISO time with milliseconds")
+	eq(IsoTime.parse("2026-12-15T09:30:00+04:00"), 1797312600, "ISO time with an offset")
+	eq(IsoTime.parse("2027-03-02"), IsoTime.parse("2027-03-01T20:00:00Z"), "a bare date is midnight Mauritius time")
+	eq(IsoTime.parse("soon"), nil, "not a date")
+	eq(IsoTime.parse(nil), nil, "no date")
+	-- website names for the mini-games
+	eq(GameCatalog.siteGame("duel"), "duel_arena", "Duel Arena answers are labelled duel_arena")
+	for _, g in GameCatalog.List do
+		local name = GameCatalog.siteGame(g.id)
+		check(string.match(name, "^[a-z0-9_]+$") ~= nil and #name <= 30, g.id .. " has a valid website game name")
+	end
+	eq(GameCatalog.siteGame("quiz_battle"), "quiz_battle", "Quiz Battle keeps its name")
+	eq(GameCatalog.siteGame("obby"), "obby", "the obby keeps its name")
 	-- votes
 	eq(VoteCatalog.monthKey(monday), "2026-12", "month key")
 	eq(VoteCatalog.prevMonth("2027-01"), "2026-12", "previous month across the new year")

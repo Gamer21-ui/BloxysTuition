@@ -156,7 +156,7 @@ local Game: Common.Game = {
 		for _, p in ctx.players do
 			QuizRound.close(p)
 		end
-		Questions.report(ctx.matchId, answers)
+		Questions.report(ctx.matchId, answers, "obby")
 		local racers: { Rules.Racer } = {}
 		for _, p in ctx.players do
 			table.insert(racers, { id = p.UserId, reached = reached[p], finishedAt = finishedAt[p], lastAt = lastAt[p], team = ctx.teams and ctx.teams[p.UserId] or nil })

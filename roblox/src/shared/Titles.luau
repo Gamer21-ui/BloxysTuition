@@ -2,7 +2,9 @@
 -- Titles shown over a player's head, and trails behind them. Only looks: nothing here changes any number.
 -- Where they come from:
 --   * "site"        the title the student picked on the website (its text comes from the profile)
---   * milestones    tycoon completion (headmaster, permanent) and the AS one-year milestone (Tracks.luau)
+--   * milestones    tycoon completion ("Academy Architect" title and trail) and the AS one-year milestone ("AS Graduate"),
+--                   permanent (Tracks.luau). Their ids (headmaster, headmaster_trail, as_year) stay as they were so
+--                   saved awards keep working; only the names shown changed (website API v6 names).
 --   * monthly votes the winning item of each month's vote (VoteCatalog.luau)
 local Theme = require(script.Parent.Theme)
 
@@ -22,9 +24,9 @@ local Titles = {}
 
 Titles.Items = {
 	-- milestones (permanent once earned)
-	{ id = "headmaster", kind = "title", name = "Headmaster", text = "Headmaster", color = C.Gold, blurb = "Finish your whole school." },
-	{ id = "headmaster_trail", kind = "trail", name = "Headmaster's trail", color = C.Gold, color2 = C.Token, blurb = "Finish your whole school." },
-	{ id = "as_year", kind = "title", name = "AS Achiever", text = "AS Achiever", color = C.Sky, blurb = "A full year of AS study." },
+	{ id = "headmaster", kind = "title", name = "Academy Architect", text = "Academy Architect", color = C.Gold, blurb = "Finish your whole school." },
+	{ id = "headmaster_trail", kind = "trail", name = "Academy Architect trail", color = C.Gold, color2 = C.Token, blurb = "Finish your whole school." },
+	{ id = "as_year", kind = "title", name = "AS Graduate", text = "AS Graduate", color = C.Sky, blurb = "A full year (365 days) of AS study." },
 	-- monthly vote items (see VoteCatalog)
 	{ id = "night_owl", kind = "title", name = "Night Owl", text = "Night Owl", color = C.Glow, blurb = "For the late-night revisers." },
 	{ id = "bookworm", kind = "title", name = "Bookworm", text = "Bookworm", color = C.Good, blurb = "Never without a book." },

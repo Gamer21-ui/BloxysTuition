@@ -184,7 +184,8 @@ local Game: Common.Game = {
 			else
 				ranking = { { a.UserId, b.UserId } }
 			end
-			-- the website's duel results (proposed)
+			-- the website's duel results: it pays the result only (a counted win 20 XP, a draw 10, a loss 0); the right
+			-- answers earn their XP through quiz_answers below (same match_id), so nothing is paid twice
 			if Api.canUse("duel_result") then
 				local list: { { [string]: any } } = {}
 				for _, p in { a, b } do
@@ -194,7 +195,7 @@ local Game: Common.Game = {
 				task.spawn(Api.duelResult, ctx.matchId, list)
 			end
 		end
-		Questions.report(ctx.matchId, answers)
+		Questions.report(ctx.matchId, answers, "duel_arena")
 		for _, g in guis do
 			if g then
 				g:Destroy()

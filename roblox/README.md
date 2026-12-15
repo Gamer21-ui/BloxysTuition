@@ -17,10 +17,11 @@ What's in it:
   revision questions (the tutor's own first). Each right answer takes 10% off that build, at most half.
 - **Phase 9**: level tracks (AS one-year milestone, A Level fast track hidden from the boards), all-time and weekly
   leaderboards in the hub, a monthly vote for a title or trail, tycoon completion rewards with the permanent
-  Headmaster title, the Quiz Battle mini-game, and sprinting. Walk-in buildings each have an interaction spot for
+  Academy Architect title, the Quiz Battle mini-game, and sprinting. Walk-in buildings each have an interaction spot for
   later (see `docs/FUTURE-IDEAS.md`). Then: sit on chairs, ride your pet (R), 2v1 in Team mode, choose your
   mini-game, a question round before every game that hands out gear tiers, and two new games: Obby of Knowledge
-  and Duel Arena.
+  and Duel Arena. Since website API v6 the boards, notes, milestones, quiz answers and duel results all talk to the
+  real website.
 
 ![Full campus](docs/preview-campus.jpg)
 ![Courtyard close-up](docs/preview-courtyard.jpg)
@@ -61,8 +62,10 @@ but then the API settings below have to be added again each time, so `rojo serve
 With no API key set, **Play in Studio** uses a fake website (`src/server/Services/MockBackend.luau`) and the screen
 shows a yellow **TEST MODE** badge. It never runs in the published game.
 
-- Link codes: `ABC234` = O Level student, `FAST22` = A Level student (fast track).
-- Test students start with 9,000 coins, 60 tokens and 57 weeks enrolled, so every stage is open
+- Link codes: `ABC234` = O Level student, `ASYEAR` = AS student past the 365-day milestone, `ASSOON` = AS student
+  200 days in (the milestone answers `not_yet`), `FAST22` = A Level student (fast track: 40% prices, gates / 3.5, off
+  the boards). Each has one of the website's themes (Bloxy, Retro, Bloxy dark, Dark Gamer).
+- Test students start with 9,000 coins, 60 tokens and 400 days enrolled, so every stage is open
   (change `START` at the top of MockBackend to try the week-gates).
 - **Build all** on the TEST MODE badge finishes every stage at once, to see the whole school. The server refuses it
   outside test mode, and a school built this way is never saved.
@@ -168,8 +171,10 @@ Each player's screen bobs and turns it (`src/client/Float.luau`) and flips its p
 slowly while you stand within 30 studs, quickly when you touch the light (prompt or click), stopping on a page with
 a random motivational message. Edit the messages, the doodles shown on flipping pages, the page count and the cooldown
 in `src/shared/Motivation.luau`. One message per player every 8 seconds; it gives no coins or tokens.
-- Notes on the flipping pages: test mode uses fake notes. The website doesn't send notes yet; `Api.notes` asks the
-  proposed `notes` action once `Api.NotesLive` is set to true. Until then the pages show the doodles.
+- Notes on the flipping pages: the student's own and their tutor's notes from the website (`notes`, API v6; test
+  mode uses fake ones). Notes are typed by people, so each topic and text goes through Roblox's text filter
+  (`TextService:FilterStringAsync`, `GetNonChatStringForUserAsync`) for that player first; a note the filter can't
+  check is left out, and a note without a topic shows just its text. No notes: the pages show the doodles.
 - If the page writing shows upside down, set `PAGE_TEXT_ROTATION` to -90 in `Hub.luau`.
 
 ### Day and night
@@ -207,21 +212,31 @@ book's light stays on by day at 45% and is brightest at night.
 ### Level tracks (Phase 9)
 `src/shared/Tracks.luau`, from the website's `tier`:
 - **O Level**: the normal track, on the leaderboards.
-- **AS Level**: the normal track, on the leaderboards, plus the **one-year milestone** at 52 weeks enrolled: the
-  permanent title "AS Achiever" and a one-off reward the website decides (proposed `milestone` action).
-- **A Level (A2)**: the fast track (stages about 40% of the price, week-gates 3.5x shorter, `Config.Tycoon.FastTrack`)
-  and **hidden from the leaderboards**, so the boards stay fair. A student who moves onto it is taken off them.
+- **AS Level**: the normal track, on the leaderboards, plus the **one-year milestone** at 365 days enrolled
+  (`profile.track.as_year_at` is the date): the permanent title "AS Graduate" and the website's one-off reward
+  (`milestone` `as_one_year`). Before the date the website answers `not_yet` (asked again on a later visit); a
+  `not_eligible` answer (not on AS, or a tutor) is saved and never asked again. If the website's daily job gives it
+  first, `profile.milestones` lists it and the game's title follows without asking.
+- **A Level (A2)**: the fast track. Prices are `profile.track.cost_percent` % of normal (40) and week-gates are divided
+  by `track.gate_divisor` (3.5), read from the website (`TycoonRules.pricing`; `Config.Tycoon.FastTrack` is only the
+  fallback for an answer without a track). The website leaves them off the leaderboards (`track.on_leaderboards`).
 
 ### Leaderboards
 Two boards in the hub plaza: **All-time XP** and **This week** (top 10, re-read every minute; `src/shared/Boards.luau`,
-`Services/LeaderboardService.luau`). Scores are the website's `xp` and the proposed `week_xp`, saved in
-OrderedDataStores; the weekly store is new each Monday 00:00 UTC, so it starts again by itself. Names shown are Roblox
-usernames, never website names. Test mode shows five made-up rows and writes to separate test stores.
+`Services/LeaderboardService.luau`), read from the website's `leaderboard` action (`alltime` / `weekly`), the one
+board the game and the website share. All-time is every XP ever earned (`profile.alltime_xp`; `profile.xp` is only
+the XP towards the level); weekly is XP since Monday 00:00 Mauritius time (Sunday 20:00 UTC, `resets_at`), before
+multipliers. The game keeps no boards of its own (the old OrderedDataStores are no longer used). Rows carry no names:
+each shows its Roblox name (`Players:GetNameFromUserIdAsync`, cached an hour), or "Student" for someone who hasn't
+linked the game. A student's website name (`profile.name`) is only ever shown to that student (their HUD and the
+welcome line), never on a board or over a head. Test mode shows five made-up rows plus the linked test student.
 
 ### Tycoon completion and milestones
-Finishing every stage gives the **Headmaster** title and the **Headmaster's trail** for good (saved in the `Awards`
-DataStore, apart from the school), confetti, and a one-off reward the website decides (proposed `milestone`,
-`tycoon_complete`; paid once, retried each visit until the website confirms). The 2.5x completion boost (Phase 6)
+Finishing every stage gives the **Academy Architect** title and the **Academy Architect trail** for good (saved in
+the `Awards` DataStore, apart from the school; the saved ids are still `headmaster` / `headmaster_trail`), confetti,
+and the website's one-off reward (`milestone` `tycoon_complete`: 250 XP + 50 coins and its own title and cosmetics on
+the website; retried each visit until the website confirms). The reward toast shows only the first time
+(`duplicate` false). The 2.5x completion boost (Phase 6)
 still applies on top.
 
 ### Monthly vote and titles
@@ -257,7 +272,8 @@ The answers give each player a **gear tier** for that game (`MiniGameRules.tiers
 
 All numbers are in `Config.Edges` (change freely). Gear is only an edge inside the game: the same 5-token entry,
 payouts and caps, never extra tokens, coins or XP. Answers to the website's questions go to the website afterwards
-(proposed `quiz_answers`: XP for right ones, wrong ones to the mistakes tab). The Output window says, for each
+(`quiz_answers` with `game` = `falling_tiles`, `orb_rush`, `quiz_battle`, `obby` or `duel_arena`, at most 60 answers
+a call: 5 XP a right one, wrong ones to the Mistakes page). The Output window says, for each
 player, how many questions came from the website.
 
 ### Obby of Knowledge
@@ -275,7 +291,8 @@ own subjects at the same time. The first right answer strikes the other (a book 
 hit power; a slower right answer strikes for half; wrong = no strike. A duel health bar shows over each head (nobody
 really dies). Out of health = beaten; after round 7 the most health left (share of their maximum) wins, equal = a
 draw. Gear is the fight gear: Notebook / Textbook / Golden Encyclopedia (health and hit power). The result goes to the
-website's duel results (proposed `duel_result`). `Config.Duel`, strikes `MiniGameRules.duelStrikes` (tested).
+website's duel results (`duel_result`): a counted win pays 20 XP, a draw 10, a loss 0 (at most 5 counted duels a day,
+3 against one opponent; the website decides). The right answers pay through `quiz_answers`, so nothing is paid twice. `Config.Duel`, strikes `MiniGameRules.duelStrikes` (tested).
 
 **Heist Round** (Guards vs Robbers) isn't built: there's no Guards vs Robbers code in the repo or on any branch.
 Add it under `roblox/` and it can become a sixth game with the same question round.
@@ -302,16 +319,16 @@ prompts. 37 spots in a full school: study desk, classroom, computer room, lab st
 
 ## Website API the game expects
 
-API version 4 (the contract is `docs/ROBLOX-API.md` on the website branch). Every call is
+API version 6 (the contract is `docs/ROBLOX-API.md` on the website branch). Every call is
 `POST <ApiUrl>/api/game` from Roblox **servers** only, JSON body with an `action`, header `x-game-key: <ROBLOX_GAME_KEY>`.
 `roblox_id` is always `Player.UserId` read on the server. Everything is in `src/server/Services/Api.luau`
 (`Api.Path`, `Api.Actions`, and `Api.normalizeBalance` / `Api.normalizeMatch` for the answers).
 
 | Action | Used for | Game function |
 |---|---|---|
-| `ping` | is the website set up | `Api.ping` |
+| `ping` | is the website set up; on start, `Api.checkVersion` switches the v6 actions off if api or db < 6 | `Api.ping` |
 | `link` | typing the 6-character code | `Api.link` |
-| `profile` | name, tier, coins, tokens, `weeks_enrolled`, `theme` (GUI colours) | `Api.profile` |
+| `profile` | tier, coins, tokens, `days_enrolled`, `alltime_xp`, `week_xp`, `track`, `milestones`, `theme`, `name` (that player only) | `Api.profile` |
 | `wallet` | tokens, coins, the mini-game rules now | `Api.wallet` |
 | `questions`, `result` | match questions and XP (ready, not used yet) | `Api.questions`, `Api.result` |
 | `minigame_start` / `_finish` / `_cancel` | mini-game entries and prizes | `Api.minigameStart` / `Finish` / `Cancel` |
@@ -319,33 +336,21 @@ API version 4 (the contract is `docs/ROBLOX-API.md` on the website branch). Ever
 | `convert` | tokens into coins, steps of 2, weekly coin cap | `Api.convert` |
 | `boost` | tycoon stages and best pet, on join / stage done / pet bought | `Api.setBoost` |
 | `speedup_questions`, `speedup` | revision questions that cut a build's timer (v4) | `Api.speedupQuestions`, `Api.speedup` |
+| `leaderboard` | the all-time and weekly boards | `Api.leaderboard` |
+| `notes` | the Book of Knowledge pages (v6) | `Api.notes` |
+| `milestone` | `tycoon_complete`, `as_one_year` (v6) | `Api.milestone` |
+| `quiz_answers` | every question round's answers, with `game` (v6) | `Api.quizAnswers` |
+| `duel_result` | a Duel Arena result (v6) | `Api.duelResult` |
 
 `spend`, `convert` and `boost` are API v3 (website SQL `0042_game_spend_convert.sql`). A repeated request id
 charges nothing and still answers ok, so the item is given whenever `ok` is true and never when it is false.
 
-### What the website must add (proposed, test mode fakes all of it)
-Each proposed action is switched on in the game by setting its flag in `Api.Live` (`Api.luau`) to true once the
-website answers it. Until then the game skips it outside test mode (the in-game parts still work).
-
-1. **`profile.week_xp`** (number): XP earned since Monday 00:00 UTC, counted like `xp`. Feeds the weekly board.
-   The profile's existing `xp` (all-time) and `title` (the website title) are used too.
-2. **`notes`** (Phase 8 book): `{ roblox_id, count 1-20 }` -> `{ linked, notes = [ { id, topic, text, from_tutor } ] }`.
-   Flag `Api.Live.notes`.
-3. **`milestone`**: `{ roblox_id, milestone, request_id }` -> `{ ok, duplicate, milestone, xp, coins }`.
-   `milestone` is `tycoon_complete` or `as_one_year`; `request_id` is `ms-<roblox_id>-<milestone>`. The website picks
-   the reward (test mode uses 250 XP + 50 coins and 150 XP + 25 coins), pays it once per student per milestone, and
-   for `as_one_year` should check the tier is AS and 52+ weeks enrolled itself. Unknown milestone: 400. Not linked:
-   `{ ok = false, error = "not_linked" }`. Flag `Api.Live.milestone`.
-4. **`quiz_answers`**: `{ roblox_id, match_id, answers = [ { question_id, choice, ms } ] }` ->
-   `{ linked, right, wrong, xp }`. Question ids are ones the website gave out (`speedup_questions` / `questions`);
-   it checks each answer itself, gives XP for right ones under the daily cap (no coins: the match prize is tokens),
-   puts wrong ones on the mistakes tab, and counts each `match_id` once. Every mini-game's question round, Obby gates
-   and Duel rounds send it (one call per player per match). Flag `Api.Live.quiz_answers`.
-5. **`duel_result`** (Duel Arena): `{ match_id, players = [ { roblox_id, right, health_left, won } ] }` (always 2) ->
-   `{ ok, duplicate, players = [ { roblox_id, linked, xp } ] }`. Records the in-game duel in the website's duel
-   results (wins/losses, like a website duel); the same `match_id` twice records it once; `won` is false for both on
-   a draw. XP is the website's choice (test mode: 5 a right answer + 20 for the win); no coins or tokens (the match
-   prize is the usual mini-game pot). Flag `Api.Live.duel_result`.
+### Switches
+`Api.Live` (`Api.luau`) has one flag per v6 action, all on. When the server starts, `Api.checkVersion` pings the
+website: if it answers api or db below 6 (or `sql_update_needed`), the flags go off for that server with a warning
+in the Output, and the game carries on without those calls. The v5 `track` and `tycoon_complete` actions are gone
+(now `profile.track` and `milestone`); the game uses neither. Nothing more is needed from the website for the game
+as built.
 
 ---
 
@@ -360,7 +365,8 @@ src/shared/                 ReplicatedStorage.Shared (server + client)
   BoostRules.luau, PetCatalog.luau  boost maths (tested) and the pets
   MiniGameRules.luau        pure token rules (tested)
   LinkCode.luau, Theme.luau, Net.luau, Format.luau
-  Tracks.luau, Boards.luau  level tracks and milestones; leaderboard week maths (tested)
+  Tracks.luau, Boards.luau  level tracks and milestones; leaderboard week maths, Mauritius time (tested)
+  IsoTime.luau              reads the website's dates (tested)
   Titles.luau, VoteCatalog.luau  titles and trails; the monthly vote (tested)
   QuizBattleRules.luau      Quiz Battle edge and ranking (tested)
   QuestionPick.luau         choosing a player's questions: their own first, then general (tested)
@@ -383,7 +389,7 @@ src/server/                 ServerScriptService.Server (never visible to players
   World/                    Hub (plaza, kiosks, pads, lighting) and Plots
 src/client/                 StarterPlayerScripts.Client: HUD, link screen, build menu, converter, mini-games, pets,
                             awards, the Quiz Battle card, sprinting and riding (Sprint.luau), confetti
-tests/run.luau              571 checks of the rules and the campus layout (run with Lune)
+tests/run.luau              602 checks of the rules and the campus layout (run with Lune)
 docs/FUTURE-IDEAS.md        later ideas: interactables in each room, base customisation (not built)
 tools/preview/              renders builder output to images outside Roblox
 ```

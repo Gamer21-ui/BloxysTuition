@@ -73,7 +73,7 @@ end
 
 local function student(player: Player): Rules.Student
 	local b = Profiles.get(player).balance
-	return { linked = b.linked, tier = b.tier, daysEnrolled = b.daysEnrolled, coins = b.coins }
+	return { linked = b.linked, tier = b.tier, daysEnrolled = b.daysEnrolled, coins = b.coins, pricing = Rules.pricing(b.tier, b.track) }
 end
 
 -- ---------------------------------------------------------------- moving parts (globe spin, blinking lights)
@@ -235,7 +235,7 @@ local function startBuild(player: Player, upgradeId: string): (boolean, string)
 	if not ok then
 		return false, why or "You can't build that yet."
 	end
-	local price = Rules.cost(upgradeId, who.tier)
+	local price = Rules.cost(upgradeId, who.pricing)
 	local requestId = "ty-" .. player.UserId .. "-" .. upgradeId
 	local r, balance = Api.spend(player.UserId, "coins", price, "tycoon:" .. upgradeId, requestId)
 	if not r.ok then
@@ -249,7 +249,7 @@ local function startBuild(player: Player, upgradeId: string): (boolean, string)
 		return true, "Already on its way."
 	end
 	local now = os.time()
-	local duration = Rules.buildSeconds(upgradeId, who.tier)
+	local duration = Rules.buildSeconds(upgradeId, who.pricing)
 	local b: Rules.Building = { id = upgradeId, startedAt = now, finishAt = now + duration, duration = duration, cut = 0 }
 	table.insert(sess.state.building, b)
 	sess.dirty = true

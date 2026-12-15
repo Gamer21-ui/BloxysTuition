@@ -28,7 +28,13 @@ local function rules(): (Rules.State, Rules.Student)
 	local t = lastState.tycoon or {}
 	local a = lastState.account or {}
 	local state: Rules.State = { built = t.built or {}, building = t.building or {} }
-	local student: Rules.Student = { linked = a.linked == true, tier = a.tier, daysEnrolled = a.daysEnrolled or 0, coins = a.coins or 0 }
+	local student: Rules.Student = {
+		linked = a.linked == true,
+		tier = a.tier,
+		daysEnrolled = a.daysEnrolled or 0,
+		coins = a.coins or 0,
+		pricing = Rules.pricing(a.tier, a.track), -- the website's track numbers (the server decides; this is the menu)
+	}
 	return state, student
 end
 
@@ -41,8 +47,8 @@ local function row(parent: Instance, order: number, u: Catalog.Upgrade, state: R
 	}, { UI.corner(10) })
 	UI.text({ Parent = f, Text = u.name, Font = UI.F.Bold, TextColor3 = UI.C.White, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -190, 0, 20) })
 	UI.text({ Parent = f, Text = u.blurb, TextSize = 13, TextColor3 = UI.C.Ice, Position = UDim2.fromOffset(12, 30), Size = UDim2.new(1, -190, 0, 24) })
-	local price = Rules.cost(u.id, student.tier)
-	local secs = Rules.buildSeconds(u.id, student.tier)
+	local price = Rules.cost(u.id, student.pricing)
+	local secs = Rules.buildSeconds(u.id, student.pricing)
 	UI.text({
 		Parent = f,
 		Text = Format.number(price) .. " coins\n" .. Format.duration(secs),
@@ -68,7 +74,7 @@ local function row(parent: Instance, order: number, u: Catalog.Upgrade, state: R
 			if busy then
 				return
 			end
-			Confirm.ask(u.name, Format.number(Rules.cost(u.id, student.tier)) .. " coins", function()
+			Confirm.ask(u.name, Format.number(Rules.cost(u.id, student.pricing)) .. " coins", function()
 				busy = true
 				local r = ClientState.invoke("Build", u.id)
 				busy = false
@@ -90,13 +96,14 @@ local function rebuild()
 		end
 	end
 	local state, student = rules()
-	local fast = Rules.isFastTrack(student.tier)
+	local fast = Rules.isFastTrack(student.pricing)
+	local pricing = student.pricing or Rules.Normal
 	if not student.linked then
 		header.Text = "Link your account to build. Coins come from studying."
 	elseif fast then
-		header.Text = string.format("A Level fast track: prices about %d%%, stages open %.1fx sooner.", Config.Tycoon.FastTrack.CostScale * 100, Config.Tycoon.FastTrack.GateDivisor)
+		header.Text = string.format("A Level fast track: prices about %d%%, stages open %sx sooner.", math.floor(pricing.costPercent + 0.5), tostring(pricing.gateDivisor))
 	else
-		header.Text = string.format("Whole campus: %s coins. New stages open as your weeks of study go by.", Format.number(Rules.totalCost(student.tier)))
+		header.Text = string.format("Whole campus: %s coins. New stages open as your weeks of study go by.", Format.number(Rules.totalCost(student.pricing)))
 	end
 	local order = 0
 	for i, stage in Catalog.Stages do

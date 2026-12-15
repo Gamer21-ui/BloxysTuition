@@ -34,7 +34,7 @@ that says "coming soon", so each idea below can be built on its own without touc
 ### Great Hall (`great_hall`)
 - Step on stage for an "assembly": the weekly leaderboard read out, with confetti for the top three.
 - A shout-out board where the tutor's messages to the class appear.
-- A trophy cabinet showing the student's milestones (Headmaster, AS Achiever, monthly items).
+- A trophy cabinet showing the student's milestones (Academy Architect, AS Graduate, monthly items).
 
 ### Clock Tower (`clock_tower`)
 - Wind the clock once a day: a daily check-in that shows the study streak.

@@ -61,8 +61,9 @@ function Questions.ask(send: (Player, string, any) -> (), player: Player, q: Que
 	return a
 end
 
--- the website's questions in these answers go back to it (proposed quiz_answers: XP, the mistakes tab)
-function Questions.report(matchId: string, answers: { [Player]: { QuizRound.Answer } })
+-- the website's questions in these answers go back to it (quiz_answers: 5 XP a right one, the Mistakes page
+-- labelled with `game`: quiz_battle, obby, duel_arena, ...). At most 60 a call (Api.quizAnswers splits them).
+function Questions.report(matchId: string, answers: { [Player]: { QuizRound.Answer } }, game: string?)
 	if not Api.canUse("quiz_answers") then
 		return
 	end
@@ -74,7 +75,7 @@ function Questions.report(matchId: string, answers: { [Player]: { QuizRound.Answ
 			end
 		end
 		if #out > 0 then
-			task.spawn(Api.quizAnswers, p.UserId, matchId, out)
+			task.spawn(Api.quizAnswers, p.UserId, matchId, out, game)
 		end
 	end
 end

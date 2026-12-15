@@ -20,57 +20,74 @@ export type State = {
 	building: { Building },
 }
 
+-- How a student's track changes the tycoon: prices are costPercent % of normal, week-gates are divided by
+-- gateDivisor. The website sends both in profile.track (economy rules), so they are read, never hard-coded.
+export type Pricing = { fast: boolean, costPercent: number, gateDivisor: number }
+
 export type Student = {
 	linked: boolean,
 	tier: string?,
 	daysEnrolled: number,
 	coins: number,
+	pricing: Pricing?, -- nil = normal prices and gates
 }
 
 function Rules.newState(): State
 	return { built = {}, building = {} }
 end
 
-function Rules.isFastTrack(tier: string?): boolean
-	return tier ~= nil and Config.Tycoon.FastTrackTiers[tier] == true
+Rules.Normal = { fast = false, costPercent = 100, gateDivisor = 1 } :: Pricing
+
+-- Pricing from the website's profile.track ({ name, costPercent, gateDivisor }, see Api.Track). Without one (an
+-- answer that doesn't carry it, or nobody linked) the tier decides, with Config.Tycoon.FastTrack as the fallback.
+function Rules.pricing(tier: string?, track: any?): Pricing
+	if type(track) == "table" and (type(track.costPercent) == "number" or type(track.gateDivisor) == "number") then
+		local pct = math.clamp(if type(track.costPercent) == "number" then track.costPercent else 100, 1, 100)
+		local div = math.max(1, if type(track.gateDivisor) == "number" then track.gateDivisor else 1)
+		return { fast = track.name == "a_fast" or pct < 100 or div > 1, costPercent = pct, gateDivisor = div }
+	end
+	if tier ~= nil and Config.Tycoon.FastTrackTiers[tier] == true then
+		return { fast = true, costPercent = Config.Tycoon.FastTrack.CostScale * 100, gateDivisor = Config.Tycoon.FastTrack.GateDivisor }
+	end
+	return Rules.Normal
+end
+
+function Rules.isFastTrack(pricing: Pricing?): boolean
+	return pricing ~= nil and pricing.fast
 end
 
 local function roundTo(n: number, step: number): number
 	return math.max(step, math.floor(n / step + 0.5) * step)
 end
 
-function Rules.cost(upgradeId: string, tier: string?): number
+function Rules.cost(upgradeId: string, pricing: Pricing?): number
 	local u = Catalog.ById[upgradeId]
 	assert(u, "unknown upgrade " .. upgradeId)
-	if Rules.isFastTrack(tier) then
-		return roundTo(u.cost * Config.Tycoon.FastTrack.CostScale, Config.Tycoon.PriceStep)
+	if pricing and pricing.costPercent < 100 then
+		return roundTo(u.cost * pricing.costPercent / 100, Config.Tycoon.PriceStep)
 	end
 	return u.cost
 end
 
-function Rules.buildSeconds(upgradeId: string, tier: string?): number
+function Rules.buildSeconds(upgradeId: string, pricing: Pricing?): number
 	local u = Catalog.ById[upgradeId]
 	assert(u, "unknown upgrade " .. upgradeId)
-	if Rules.isFastTrack(tier) then
+	if Rules.isFastTrack(pricing) then
 		return math.max(1, math.floor(u.buildSeconds * Config.Tycoon.FastTrack.TimerScale))
 	end
 	return u.buildSeconds
 end
 
 -- days enrolled on the website that a stage needs
-function Rules.gateDays(stageIndex: number, tier: string?): number
+function Rules.gateDays(stageIndex: number, pricing: Pricing?): number
 	local weeks = Catalog.Stages[stageIndex].weekGate
-	local days = weeks * 7
-	if Rules.isFastTrack(tier) then
-		days = days / Config.Tycoon.FastTrack.GateDivisor
-	end
-	return days
+	return weeks * 7 / (if pricing then pricing.gateDivisor else 1)
 end
 
-function Rules.totalCost(tier: string?): number
+function Rules.totalCost(pricing: Pricing?): number
 	local total = 0
 	for id in Catalog.ById do
-		total += Rules.cost(id, tier)
+		total += Rules.cost(id, pricing)
 	end
 	return total
 end
@@ -107,8 +124,8 @@ function Rules.stagesComplete(state: State): number
 end
 
 function Rules.stageOpen(state: State, stageIndex: number, student: Student): (boolean, string?)
-	if student.daysEnrolled < Rules.gateDays(stageIndex, student.tier) then
-		local daysLeft = math.ceil(Rules.gateDays(stageIndex, student.tier) - student.daysEnrolled)
+	if student.daysEnrolled < Rules.gateDays(stageIndex, student.pricing) then
+		local daysLeft = math.ceil(Rules.gateDays(stageIndex, student.pricing) - student.daysEnrolled)
 		return false, string.format("Opens in %d day%s", daysLeft, if daysLeft == 1 then "" else "s")
 	end
 	if stageIndex > 1 and not Rules.stageComplete(state, stageIndex - 1) then
@@ -161,7 +178,7 @@ function Rules.canBuild(state: State, upgradeId: string, student: Student): (boo
 	if #state.building >= Config.Tycoon.MaxConcurrentBuilds then
 		return false, "Your builders are busy"
 	end
-	local price = Rules.cost(upgradeId, student.tier)
+	local price = Rules.cost(upgradeId, student.pricing)
 	if student.coins < price then
 		return false, string.format("Needs %d coins", price)
 	end

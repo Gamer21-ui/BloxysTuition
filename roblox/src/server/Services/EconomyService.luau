@@ -23,11 +23,12 @@ function EconomyService.start()
 		return {
 			loaded = s.loaded,
 			linked = b.linked,
-			name = b.name,
+			name = b.name, -- the website name: this state goes to this player only (never to others, a board or overhead)
 			coins = b.coins,
 			tokens = b.tokens,
 			tier = b.tier,
 			daysEnrolled = b.daysEnrolled,
+			track = if b.track then { name = b.track.name, costPercent = b.track.costPercent, gateDivisor = b.track.gateDivisor } else nil,
 			convertStep = b.convertStep or Config.Convert.StepTokens,
 			convertRate = b.convertRate or Config.Convert.CoinsPerToken,
 			convertMax = b.convertMax,

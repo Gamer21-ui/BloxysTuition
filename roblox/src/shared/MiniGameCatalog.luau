@@ -80,6 +80,12 @@ for _, g in Catalog.List do
 	Catalog.ById[g.id] = g
 end
 
+-- the game's name for the website (minigame_start `game`, quiz_answers `game`: a-z 0-9 _, shown on the
+-- student's Mistakes page as "Roblox: <name>")
+function Catalog.siteGame(gameId: string): string
+	return if gameId == "duel" then "duel_arena" else gameId
+end
+
 -- one queue per game and mode
 function Catalog.key(gameId: string, mode: string): string
 	return gameId .. "/" .. mode

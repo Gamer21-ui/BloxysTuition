@@ -2,7 +2,7 @@
 -- The game's only door to the website: HTTPS calls to the Vercel API (never to the database).
 -- Runs on the server only; players' computers can't see this script or the key.
 --
--- Website API version 4 (docs/ROBLOX-API.md on the website branch): one route, POST <url>/api/game, with the
+-- Website API version 6 (docs/ROBLOX-API.md on the website branch): one route, POST <url>/api/game, with the
 -- shared secret in the x-game-key header and the JSON body's "action" saying what to do.
 --   * Api.Path, Api.KeyHeader   the route and the header name
 --   * Api.Actions               every action the game uses
@@ -19,6 +19,7 @@ local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
+local IsoTime = require(game:GetService("ReplicatedStorage").Shared.IsoTime)
 local MockBackend = require(script.Parent.MockBackend)
 
 local Api = {}
@@ -40,22 +41,26 @@ Api.Actions = {
 	boost = true, -- v3: { roblox_id, stages 0-7, pet } -> { linked, xp_mult, coin_mult }
 	speedup_questions = true, -- v4: { roblox_id, count 1-10 } -> { linked, questions = { { id, kind, prompt, options, correct, explanation } } }
 	speedup = true, -- v4: { roblox_id, build_id, build_seconds, answers } -> { ok, right, wrong, ignored, cut_seconds, ... }
-	-- PROPOSED, not on the website yet (only the test-mode fake website answers them; see Api.Live):
-	notes = true, -- { roblox_id, count 1-20 } -> { linked, notes = { { id, topic, text, from_tutor } } }
-	milestone = true, -- Phase 9: { roblox_id, milestone, request_id } -> { ok, duplicate, xp, coins } (the website picks the reward)
-	duel_result = true, -- Phase 9: { match_id, players = { { roblox_id, right, health_left, won } } } -> { ok, duplicate, players = { { roblox_id, linked, xp } } }
-	quiz_answers = true, -- Phase 9: { roblox_id, match_id, answers } -> { linked, right, wrong, xp } (XP + mistakes tab, no coins)
+	leaderboard = true, -- v5/v6: { board = "alltime"|"weekly", limit 1-50, roblox_id? } -> { board, resets_at, rows, me }
+	-- v6 (the website's v6 SQL is installed; see Api.Live and Api.checkVersion):
+	notes = true, -- { roblox_id, count 1-20 } -> { linked, notes = { { id, topic (or null), text, from_tutor } } }
+	milestone = true, -- { roblox_id, milestone, request_id } -> { ok, duplicate, xp, coins, title, items } or not_yet / not_eligible
+	duel_result = true, -- { match_id, players = { { roblox_id, right, health_left, won } } } -> { ok, duplicate, players = { { roblox_id, linked, result, counted, xp } } }
+	quiz_answers = true, -- { roblox_id, match_id, game?, answers (max 60) } -> { linked, right, wrong, ignored, duplicate, xp }
+	-- gone in v6: "track" (now profile.track) and "tycoon_complete" (now milestone "tycoon_complete")
 }
--- Set each to true once the website answers that action. Until then only test mode calls it.
+Api.Version = 6 -- the API and database version these actions need (ping: { api, db })
+-- The v6 actions. All on: the website answers them since API v6 / db 6. Api.checkVersion switches them off again
+-- (with a warning) if the website's ping says it is older, so an un-updated website is never sent calls it can't take.
 Api.Live = {
-	notes = false,
-	milestone = false,
-	quiz_answers = false,
-	duel_result = false,
+	notes = true,
+	milestone = true,
+	quiz_answers = true,
+	duel_result = true,
+	leaderboard = true,
 }
-Api.NotesLive = Api.Live.notes
 
--- may the game call this proposed action now? (always in test mode)
+-- may the game call this action now? (always in test mode)
 function Api.canUse(action: string): boolean
 	local live = (Api.Live :: { [string]: boolean })[action]
 	return live ~= false or Api.isMock()
@@ -71,9 +76,18 @@ export type Result = {
 	error: string?, -- a message safe to show the student
 }
 
+export type Track = {
+	name: string, -- "standard" (O Level), "as" or "a_fast" (A Level, A2: the fast track)
+	costPercent: number, -- tycoon prices are this % of the normal price (40 on the fast track)
+	gateDivisor: number, -- week-gates are divided by this (3.5 on the fast track)
+	onLeaderboards: boolean, -- false for A Level students and tutors
+	asYearAt: number?, -- AS only: unix time of the one-year milestone (365 days enrolled)
+}
+
 export type Balance = {
 	linked: boolean,
-	name: string?,
+	name: string?, -- the student's website name: shown ONLY to that player (a welcome line), never overhead or on a board
+	role: string?, -- "student" or "tutor"
 	coins: number,
 	tokens: number,
 	tier: string?, -- "O", "AS" or "A" (A Level, A2 = fast track)
@@ -82,8 +96,13 @@ export type Balance = {
 	convertRate: number?, -- coins per token
 	convertMax: number?, -- most tokens they can convert right now (weekly coin cap)
 	theme: { [string]: any }?, -- the GUI theme picked on the website: { name, background, surface, accent, text } ("#RRGGBB")
-	xp: number?, -- all-time website XP (the all-time leaderboard)
-	weekXp: number?, -- XP earned this week, from Monday 00:00 UTC (PROPOSED profile field `week_xp`: the weekly board)
+	xp: number?, -- XP towards their level (starts again on prestige or a comeback reset)
+	level: number?,
+	alltimeXp: number?, -- every XP ever earned, boosts included (the all-time board's score)
+	weekXp: number?, -- XP since Monday 00:00 Mauritius time, before multipliers (the weekly board's score)
+	weekResetsAt: number?, -- unix time the week starts again (Sunday 20:00 UTC)
+	track: Track?, -- v6 profile.track (nil from answers that don't carry it, e.g. spend)
+	milestones: { [string]: boolean }?, -- v6: milestones the website has given for good (tycoon_complete, as_one_year)
 	siteTitle: string?, -- the title picked on the website, shown over their head if they choose it
 }
 
@@ -267,18 +286,7 @@ local function num(...: any): number?
 	return nil
 end
 
-local function isoToUnix(s: any): number?
-	if type(s) ~= "string" then
-		return nil
-	end
-	local ok, dt = pcall(function()
-		return DateTime.fromIsoDate(s)
-	end)
-	if ok and dt then
-		return dt.UnixTimestamp
-	end
-	return nil
-end
+local isoToUnix = IsoTime.parse -- "2026-12-20T20:00:00+00:00", or a date ("2027-03-02", midnight Mauritius)
 
 function Api.normalizeBalance(data: { [string]: any }?): Balance
 	local d: { [string]: any } = data or {}
@@ -311,10 +319,32 @@ function Api.normalizeBalance(data: { [string]: any }?): Balance
 		tokens = num(p.tokens.balance)
 	end
 	local convert = type(p.convert) == "table" and p.convert or p
+	local milestones: { [string]: boolean }? = nil
+	if type(p.milestones) == "table" then
+		local got: { [string]: boolean } = {}
+		for _, m in p.milestones do
+			if type(m) == "table" and type(m.key) == "string" then
+				got[m.key] = true
+			end
+		end
+		milestones = got
+	end
+	local track: Track? = nil
+	if type(p.track) == "table" then
+		local t = p.track
+		track = {
+			name = if type(t.name) == "string" then t.name else "standard",
+			costPercent = math.clamp(num(t.cost_percent) or 100, 1, 100),
+			gateDivisor = math.max(1, num(t.gate_divisor) or 1),
+			onLeaderboards = t.on_leaderboards ~= false,
+			asYearAt = isoToUnix(t.as_year_at),
+		}
+	end
 
 	return {
 		linked = linked == true,
 		name = if type(p.name) == "string" then p.name elseif type(p.display_name) == "string" then p.display_name else nil,
+		role = if type(p.role) == "string" then p.role else nil,
 		coins = num(p.coins) or 0,
 		tokens = tokens or 0,
 		tier = if type(p.tier) == "string" then p.tier else nil,
@@ -323,8 +353,13 @@ function Api.normalizeBalance(data: { [string]: any }?): Balance
 		convertRate = num(convert.convert_rate, convert.rate, convert.convert_coins_per_token),
 		convertMax = num(convert.convert_max, convert.max),
 		theme = if type(p.theme) == "table" then p.theme :: any else nil,
-		xp = num(p.xp, p.total_xp),
-		weekXp = num(p.week_xp, p.xp_week, p.weekly_xp),
+		xp = num(p.xp),
+		level = num(p.level),
+		alltimeXp = num(p.alltime_xp),
+		weekXp = num(p.week_xp),
+		weekResetsAt = isoToUnix(p.week_resets_at),
+		track = track,
+		milestones = milestones,
 		siteTitle = if type(p.title) == "string" and p.title ~= "" then p.title else nil,
 	}
 end
@@ -334,6 +369,27 @@ end
 -- is everything set up? { ok, api, db, time }; a 503 means the website's SQL update isn't installed
 function Api.ping(): Result
 	return Api.request("ping", {})
+end
+
+-- Called once when the server starts: if the website says it is older than Api.Version (api or db), the v6
+-- actions are switched off for this server and the owner gets a warning in the server log. If the ping itself
+-- fails (network trouble), they stay on: each call then fails on its own and the game carries on without it.
+function Api.checkVersion()
+	if Api.isMock() or not Api.isConfigured() then
+		return
+	end
+	local r = Api.ping()
+	local api = if r.ok and type(r.data) == "table" then num(r.data.api) else nil
+	local db = if r.ok and type(r.data) == "table" then num(r.data.db) else nil
+	if r.code == "sql_update_needed" or (api and api < Api.Version) or (db and db < Api.Version) then
+		local live = Api.Live :: { [string]: boolean }
+		for k in live do
+			live[k] = false
+		end
+		warn(string.format("[Api] The website says api %s / db %s; the game needs %d. Notes, milestones, quiz answers, duel results and the boards are off until it is updated.", tostring(api), tostring(db), Api.Version))
+	elseif api and db then
+		print(string.format("[Api] Website api %d / db %d: everything is on.", api, db))
+	end
 end
 
 function Api.link(userId: number, code: string): (Result, Balance?)
@@ -416,12 +472,12 @@ function Api.normalizeMatch(data: any): Match
 end
 
 -- players: { { userId, team? } }; matchId: 4-80 characters, new for every match (same id again = a retry)
-function Api.minigameStart(matchId: string, mode: string, players: { { userId: number, team: number? } }): (Result, Match?)
+function Api.minigameStart(matchId: string, mode: string, players: { { userId: number, team: number? } }, game: string?): (Result, Match?)
 	local list = {}
 	for _, p in players do
 		table.insert(list, { roblox_id = p.userId, team = if mode == "team" then p.team else nil })
 	end
-	local r = Api.request("minigame_start", { match_id = matchId, mode = mode, players = list })
+	local r = Api.request("minigame_start", { match_id = matchId, mode = mode, players = list, game = game })
 	return r, if r.ok then Api.normalizeMatch(r.data) else nil
 end
 
@@ -469,9 +525,10 @@ function Api.speedupQuestions(userId: number, count: number, quick: boolean?): (
 	return r, list
 end
 
-export type Note = { topic: string?, text: string }
+export type Note = { topic: string?, text: string, fromTutor: boolean }
 
--- Study notes for the book's flipping pages: the student's own notes and their tutor's shared notes (proposed).
+-- Study notes for the book's flipping pages: the student's own notes and their tutor's (v6). Typed by people:
+-- run topic and text through Roblox's text filter before showing them (BookService does).
 function Api.notes(userId: number, count: number): (Result, { Note }?)
 	local r = Api.request("notes", { roblox_id = userId, count = math.clamp(math.floor(count), 1, 20) })
 	if not r.ok or type(r.data) ~= "table" or r.data.linked == false then
@@ -480,7 +537,7 @@ function Api.notes(userId: number, count: number): (Result, { Note }?)
 	local list: { Note } = {}
 	for _, n in (if type(r.data.notes) == "table" then r.data.notes else {}) do
 		if type(n) == "table" and type(n.text) == "string" and n.text ~= "" then
-			table.insert(list, { topic = if type(n.topic) == "string" then n.topic else nil, text = n.text })
+			table.insert(list, { topic = if type(n.topic) == "string" and n.topic ~= "" then n.topic else nil, text = n.text, fromTutor = n.from_tutor == true })
 		end
 	end
 	return r, list
@@ -533,29 +590,75 @@ end
 
 -- Phase 6: tycoon stages complete and the best pet owned; the website works the multipliers out itself
 -- (game_set_boost in 0041_game_boosts.sql) and applies them before its caps.
--- ---------------------------------------------------------------- Phase 9 (PROPOSED actions)
+-- ---------------------------------------------------------------- v6: milestones, answers, duels, boards
 
-export type MilestoneReward = { already: boolean, xp: number, coins: number }
+export type MilestoneReward = { duplicate: boolean, xp: number, coins: number, title: string? }
 
--- A one-off milestone (tycoon_complete, as_one_year): the WEBSITE decides the reward and pays it once per student
--- (request_id "ms-<userId>-<milestone>" makes a repeat harmless).
+-- A one-off milestone (tycoon_complete, as_one_year): the WEBSITE decides the reward and pays it once per student,
+-- for good; asking again answers duplicate = true. Refusals come back in r.code: "not_yet" (as_one_year before
+-- the date: ask again on a later visit), "not_eligible" (not on AS, or a tutor: don't ask again), "not_linked".
 function Api.milestone(userId: number, milestone: string): (Result, MilestoneReward?)
 	local r = Api.request("milestone", { roblox_id = userId, milestone = milestone, request_id = "ms-" .. userId .. "-" .. milestone })
 	if not r.ok or type(r.data) ~= "table" then
 		return r, nil
 	end
-	return r, { already = r.data.duplicate == true or r.data.already == true, xp = num(r.data.xp) or 0, coins = num(r.data.coins) or 0 }
+	return r, {
+		duplicate = r.data.duplicate == true,
+		xp = num(r.data.xp) or 0,
+		coins = num(r.data.coins) or 0,
+		title = if type(r.data.title) == "string" then r.data.title else nil,
+	}
 end
 
--- Quiz Battle answers: the website checks them, gives XP for right ones (daily cap, no coins) and adds wrong ones to
--- the mistakes tab. The same match_id twice counts once.
-function Api.quizAnswers(userId: number, matchId: string, answers: { Answer }): Result
-	return Api.request("quiz_answers", { roblox_id = userId, match_id = matchId, answers = answers })
+Api.MaxAnswersPerCall = 60
+
+-- Answers from any question round: the website checks them, pays 5 XP a right one (daily cap, no coins) and puts
+-- wrong ones on the student's Mistakes page labelled with `game` (quiz_battle, obby, duel_arena, ...). Each question
+-- counts once per player per match_id, so retries and split calls are safe. Sent in calls of at most 60 answers.
+function Api.quizAnswers(userId: number, matchId: string, answers: { Answer }, game: string?): Result
+	local last: Result = { ok = true, status = 200, data = nil }
+	for first = 1, math.max(1, #answers), Api.MaxAnswersPerCall do
+		local part = table.move(answers, first, math.min(#answers, first + Api.MaxAnswersPerCall - 1), 1, {})
+		last = Api.request("quiz_answers", { roblox_id = userId, match_id = matchId, game = game, answers = part })
+		if not last.ok then
+			break
+		end
+	end
+	return last
 end
 
--- A Duel Arena result for the website's duel results (proposed): the same match_id twice records it once.
+-- A Duel Arena result: exactly 2 players, at most one won = true (both false = a draw). The website pays the
+-- result only (a counted win 20 XP, a draw 10, a loss 0; at most 5 counted duels a day, 3 against one opponent);
+-- right answers earn their XP through quiz_answers. The same match_id twice records it once.
 function Api.duelResult(matchId: string, players: { { [string]: any } }): Result
 	return Api.request("duel_result", { match_id = matchId, players = players })
+end
+
+export type BoardRow = { rank: number, userId: number?, title: string?, level: number?, prestige: number?, xp: number, testName: string? }
+export type BoardPage = { board: string, resetsAt: number?, rows: { BoardRow } }
+
+-- The website's leaderboard ("alltime" or "weekly"), the one board the game and the website share. Rows carry no
+-- names: show each row's Roblox name from its userId (nil = a student who hasn't linked the game).
+function Api.leaderboard(board: "alltime" | "weekly", limit: number): (Result, BoardPage?)
+	local r = Api.request("leaderboard", { board = board, limit = math.clamp(math.floor(limit), 1, 50) })
+	if not r.ok or type(r.data) ~= "table" then
+		return r, nil
+	end
+	local rows: { BoardRow } = {}
+	for i, row in (if type(r.data.rows) == "table" then r.data.rows else {}) do
+		if type(row) == "table" then
+			table.insert(rows, {
+				rank = num(row.rank) or i,
+				userId = num(row.roblox_id),
+				title = if type(row.title) == "string" then row.title else nil,
+				level = num(row.level),
+				prestige = num(row.prestige),
+				xp = num(row.xp) or 0,
+				testName = if Api.isMock() and type(row.test_name) == "string" then row.test_name else nil, -- test mode's made-up rows
+			})
+		end
+	end
+	return r, { board = board, resetsAt = isoToUnix(r.data.resets_at), rows = rows }
 end
 
 function Api.setBoost(userId: number, stages: number, pet: string?): (Result, number?, number?)

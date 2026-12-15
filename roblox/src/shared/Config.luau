@@ -19,11 +19,13 @@ Config.Tycoon = {
 	MaxConcurrentBuilds = 1,
 	-- revision questions (Phase 8) can cut a build timer, but never by more than this share of it
 	MaxTimerCut = 0.5,
-	-- A Level (A2, final year) students get the fast track
+	-- A Level (A2, final year) students get the fast track. Its prices and gates come from the website
+	-- (profile.track.cost_percent / gate_divisor, economy rules); CostScale and GateDivisor are only the fallback
+	-- for an answer without a track. Keep them equal to the website's (40% and 3.5).
 	FastTrackTiers = { A = true } :: { [string]: boolean },
 	FastTrack = {
-		CostScale = 0.4, -- stages cost about 40% (8,690 -> about 3,500 coins)
-		GateDivisor = 3.5, -- week-gates are 3.5x shorter
+		CostScale = 0.4, -- fallback: stages cost about 40% (8,690 -> about 3,500 coins)
+		GateDivisor = 3.5, -- fallback: week-gates are 3.5x shorter
 		TimerScale = 1, -- build timers stay the same (set e.g. 0.5 to halve them too)
 	},
 	-- prices are rounded to this step after scaling, so the fast track shows tidy numbers

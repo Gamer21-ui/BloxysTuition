@@ -1,5 +1,6 @@
 --!strict
 -- Awards: this month's vote, last month's winner to claim, and the titles and trails you have (only looks).
+local Format = require(game:GetService("ReplicatedStorage").Shared.Format)
 local UI = require(script.Parent.Kit)
 local ClientState = require(script.Parent.Parent.ClientState)
 
@@ -88,9 +89,10 @@ local function redraw(a: { [string]: any })
 		end
 	end
 	if #(a.owned or {}) == 0 then
-		UI.text({ Parent = list, LayoutOrder = 999, Text = "Earn more: finish your school (Headmaster), reach milestones, and claim the monthly winners.", TextSize = 13, Size = UDim2.new(1, -8, 0, 36) })
+		UI.text({ Parent = list, LayoutOrder = 999, Text = "Earn more: finish your school (Academy Architect), reach milestones, and claim the monthly winners.", TextSize = 13, Size = UDim2.new(1, -8, 0, 36) })
 	end
-	trackLabel.Text = string.format("Your track: %s.%s", a.track or "-", if a.ranked then " You're on the leaderboards." else " Not shown on the leaderboards.")
+	local scores = if a.ranked and a.alltimeXp then string.format(" All-time %s XP, this week %s XP.", Format.number(tonumber(a.alltimeXp) or 0), Format.number(tonumber(a.weekXp) or 0)) else ""
+	trackLabel.Text = string.format("Your track: %s.%s%s", a.track or "-", if a.ranked then " On the leaderboards." else " Not shown on the leaderboards.", scores)
 end
 
 function AwardsPanel.mount(gui: ScreenGui, close: () -> (), toast: (string, string?) -> ())

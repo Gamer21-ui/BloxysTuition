@@ -187,7 +187,7 @@ local function questionRound(ctx: Common.Context, entry: Catalog.Game): { [numbe
 	end
 
 	-- the answers go to the website in the background (XP for right ones, the mistakes tab); general ones don't
-	Questions.report(ctx.matchId, answers)
+	Questions.report(ctx.matchId, answers, Catalog.siteGame(entry.id))
 
 	local results: { Rules.RoundResult } = {}
 	for _, p in players do
@@ -252,7 +252,7 @@ local function runMatch(gameId: string, mode: string, players: { Player })
 	local paid: { [number]: boolean } = {}
 	local reasons: { [number]: string } = {}
 	local pot = 0
-	local rStart, started = Api.minigameStart(matchId, mode, list)
+	local rStart, started = Api.minigameStart(matchId, mode, list, Catalog.siteGame(gameId))
 	if rStart.ok and started then
 		openMatches[matchId] = true
 		pot = started.pot
