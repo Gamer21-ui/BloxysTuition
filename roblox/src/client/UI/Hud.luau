@@ -1,6 +1,8 @@
 --!strict
--- Always-on HUD: who you are, coins and tokens, and the menu buttons.
+-- Always-on HUD: the stats card (who you are, coins, tokens, boost; opens and closes with the small button
+-- beside it) and the menu buttons. Token changes show on the counter as "-5" / "+3" that floats off the count.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Format = require(ReplicatedStorage.Shared.Format)
 local UI = require(script.Parent.Kit)
@@ -15,6 +17,10 @@ local tokensLabel: TextLabel
 local boostLabel: TextLabel
 local linkButton: TextButton
 local testBadge: TextLabel
+local stats: Frame
+local toggle: TextButton
+local lastTokens: number? = nil
+local lastLinked: boolean? = nil
 
 local function pill(parent: Instance, color: Color3, order: number): TextLabel
 	local f = UI.new("Frame", {
@@ -27,10 +33,62 @@ local function pill(parent: Instance, color: Color3, order: number): TextLabel
 	return UI.text({ Parent = f, Text = "0", Font = UI.F.Bold, TextSize = 18, TextColor3 = UI.C.White, Position = UDim2.fromOffset(32, 0), Size = UDim2.new(1, -38, 1, 0) })
 end
 
+-- "-5" (or "+3") that floats up off the token counter and fades
+local function tokenDelta(delta: number)
+	local pillFrame = tokensLabel.Parent :: Frame
+	local up = delta > 0
+	local pop = UI.text({
+		Parent = pillFrame,
+		Text = (if up then "+" else "-") .. Format.number(math.abs(delta)),
+		Font = UI.F.Bold,
+		TextSize = 20,
+		TextColor3 = if up then UI.C.Good else UI.C.Danger,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -8, 0.5, 0),
+		Size = UDim2.fromOffset(60, 22),
+		ZIndex = 5,
+	})
+	pop:SetAttribute("NoTheme", true)
+	UI.stroke(UI.C.Night, 2).Parent = pop
+	local s = pillFrame:FindFirstChildOfClass("UIScale") or UI.new("UIScale", { Parent = pillFrame })
+	s.Scale = 1.12
+	TweenService:Create(s, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	local info = TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.2)
+	TweenService:Create(pop, info, { Position = UDim2.new(1, -8, 0.5, if up then -26 else 26), TextTransparency = 1 }):Play()
+	local stroke = pop:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		TweenService:Create(stroke, info, { Transparency = 1 }):Play()
+	end
+	task.delay(1.4, function()
+		pop:Destroy()
+	end)
+end
+
+local function setOpen(open: boolean)
+	toggle.Text = if open then "<" else ">"
+	if open then
+		UI.pop(stats)
+	else
+		UI.hide(stats)
+	end
+end
+
 function Hud.mount(gui: ScreenGui, actions: Actions)
-	local top = UI.new("Frame", {
+	-- the stats card opens and closes like the panels (UIScale + fading "Card" group)
+	toggle = UI.button("<", UI.C.Royal, function()
+		setOpen(not stats.Visible or stats:GetAttribute("Closing") == true)
+	end, { Parent = gui, Position = UDim2.fromOffset(16, 16), Size = UDim2.fromOffset(32, 32) })
+	stats = UI.new("Frame", {
+		Name = "Stats",
 		Parent = gui,
-		Position = UDim2.fromOffset(16, 16),
+		Position = UDim2.fromOffset(56, 16),
+		Size = UDim2.fromOffset(280, 146),
+		BackgroundTransparency = 1,
+	}, { UI.new("UIScale", {}) })
+	local group = UI.new("CanvasGroup", { Name = "Card", Parent = stats, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
+	local top = UI.new("Frame", {
+		Parent = group,
 		Size = UDim2.fromOffset(280, 108),
 		BackgroundColor3 = UI.C.Night,
 		BackgroundTransparency = 0.1,
@@ -42,7 +100,7 @@ function Hud.mount(gui: ScreenGui, actions: Actions)
 	boostLabel = UI.text({ Parent = top, Text = "", TextSize = 14, TextColor3 = UI.C.Glow, Position = UDim2.fromOffset(0, 68), Size = UDim2.new(1, 0, 0, 18) })
 
 	testBadge = UI.text({
-		Parent = gui,
+		Parent = group,
 		Text = "TEST MODE: fake website (Studio only)",
 		Font = UI.F.Bold,
 		TextSize = 14,
@@ -50,7 +108,7 @@ function Hud.mount(gui: ScreenGui, actions: Actions)
 		BackgroundColor3 = UI.C.Gold,
 		BackgroundTransparency = 0,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Position = UDim2.fromOffset(16, 130),
+		Position = UDim2.fromOffset(0, 114),
 		Size = UDim2.fromOffset(280, 24),
 		Visible = false,
 	})
@@ -102,6 +160,14 @@ function Hud.update(state: { [string]: any })
 	end
 	coinsLabel.Text = Format.number(a.coins or 0)
 	tokensLabel.Text = Format.number(a.tokens or 0)
+	-- token transactions (mini-game entry, winnings, conversions) show on the counter
+	if a.loaded then
+		local now = a.tokens or 0
+		if lastTokens and now ~= lastTokens and lastLinked == (a.linked == true) then
+			tokenDelta(now - lastTokens)
+		end
+		lastTokens, lastLinked = now, a.linked == true
+	end
 	linkButton.Visible = not a.linked
 	testBadge.Visible = a.mock == true
 	local b = state.boost

@@ -168,12 +168,45 @@ end
 -- A centred panel in the "study notebook" look: a binder spine with rings on the left, faint ruled lines, the
 -- title underlined with a highlighter stroke, and a round close button. Returns the panel and its body frame.
 -- Open with UI.pop(panel), close with UI.hide(panel): they fade and scale it.
+-- Panels sit in this area: the screen minus the menu buttons on the right (140 wide + margins).
+UI.MenuWidth = 140
+local function panelArea(parent: Instance): Instance
+	if not parent:IsA("LayerCollector") then
+		return parent
+	end
+	local area = parent:FindFirstChild("PanelArea")
+	if not area then
+		area = UI.new("Frame", {
+			Name = "PanelArea",
+			Parent = parent,
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(16, 16),
+			Size = UDim2.new(1, -(16 + UI.MenuWidth + 32), 1, -32),
+		})
+	end
+	return area :: Instance
+end
+
+-- the scale that fits a panel (offset-sized) inside its area; 1 when there's room
+local function fitScale(frame: GuiObject): number
+	local area = frame.Parent
+	if not frame:GetAttribute("Fit") or not area or not area:IsA("GuiObject") then
+		return 1
+	end
+	local w, h = frame.Size.X.Offset, frame.Size.Y.Offset
+	if w <= 0 or h <= 0 then
+		return 1
+	end
+	return math.clamp(math.min(area.AbsoluteSize.X / w, area.AbsoluteSize.Y / h), 0.5, 1)
+end
+
 function UI.panel(parent: Instance, title: string, size: UDim2, onClose: () -> ()): (Frame, Frame)
+	parent = panelArea(parent)
 	local panel = UI.new("Frame", {
 		Name = title,
 		Parent = parent,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.52),
+		Position = UDim2.fromScale(0.5, 0.5),
 		Size = size,
 		BackgroundTransparency = 1,
 		Visible = false,
@@ -239,6 +272,15 @@ function UI.panel(parent: Instance, title: string, size: UDim2, onClose: () -> (
 		Size = UDim2.new(1, -46, 1, -66),
 		ZIndex = 2,
 	})
+	-- shrink to fit the area (small screens), and keep fitting when the window changes size
+	panel:SetAttribute("Fit", true)
+	if parent:IsA("GuiObject") then
+		parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			if panel.Visible and not panel:GetAttribute("Closing") then
+				(panel:FindFirstChildOfClass("UIScale") :: UIScale).Scale = fitScale(panel)
+			end
+		end)
+	end
 	return panel, body
 end
 
@@ -251,8 +293,9 @@ function UI.pop(frame: GuiObject)
 	frame:SetAttribute("Closing", nil)
 	frame.Visible = true
 	local scale = frame:FindFirstChildOfClass("UIScale") or UI.new("UIScale", { Parent = frame })
-	scale.Scale = 0.9
-	TweenService:Create(scale, OPEN, { Scale = 1 }):Play()
+	local fit = fitScale(frame)
+	scale.Scale = 0.9 * fit
+	TweenService:Create(scale, OPEN, { Scale = fit }):Play()
 	local card = frame:FindFirstChild("Card")
 	if card and card:IsA("CanvasGroup") then
 		card.GroupTransparency = 1
@@ -267,7 +310,7 @@ function UI.hide(frame: GuiObject)
 	end
 	frame:SetAttribute("Closing", true)
 	local scale = frame:FindFirstChildOfClass("UIScale") or UI.new("UIScale", { Parent = frame })
-	TweenService:Create(scale, CLOSE, { Scale = 0.94 }):Play()
+	TweenService:Create(scale, CLOSE, { Scale = 0.94 * fitScale(frame) }):Play()
 	local card = frame:FindFirstChild("Card")
 	if card and card:IsA("CanvasGroup") then
 		TweenService:Create(card, CLOSE, { GroupTransparency = 1 }):Play()
