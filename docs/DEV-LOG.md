@@ -4,6 +4,24 @@ Every push to the site, newest first. Written automatically by `scripts/dev/ship
 Lines starting "run in Supabase" are SQL updates to paste in the Supabase SQL Editor.
 
 <!-- entries -->
+## 2026-12-15 23:03 · Roblox game, website side (phases 1-9 and game API v6): tokens and Scholar, shop rules, bounty rules, mini-game API, spend/convert/boosts, revision speed-ups, level tracks, all-time and weekly boards, monthly shop vote, Duel Arena results, quiz answers, milestones, notes for the game's book
+- 73 files changed, 11048 insertions(+), 129 deletions(-)
+  - run in Supabase: `supabase/updates/2026-12-15-tokens-scholar/part-1-of-3.sql`
+  - run in Supabase: `supabase/updates/2026-12-15-tokens-scholar/part-2-of-3.sql`
+  - run in Supabase: `supabase/updates/2026-12-15-tokens-scholar/part-3-of-3.sql`
+  - run in Supabase: `supabase/updates/2026-12-15-shop-rules.sql`
+  - run in Supabase: `supabase/updates/2026-12-15-game-api/part-1-of-2.sql`
+  - run in Supabase: `supabase/updates/2026-12-15-game-api/part-2-of-2.sql`
+  - run in Supabase: `supabase/updates/2026-12-15-bounty-rules.sql`
+  - run in Supabase: `supabase/updates/2026-12-15-game-boosts.sql`
+  - run in Supabase: `supabase/updates/2026-12-15-game-spend-convert.sql`
+  - run in Supabase: `supabase/updates/2026-12-15-revision-speedups.sql`
+  - run in Supabase: `supabase/updates/2026-12-15-phase9/part-1-of-2.sql`
+  - run in Supabase: `supabase/updates/2026-12-15-phase9/part-2-of-2.sql`
+  - run in Supabase: `supabase/updates/2026-12-15-game-v6/part-1-of-3.sql`
+  - run in Supabase: `supabase/updates/2026-12-15-game-v6/part-2-of-3.sql`
+  - run in Supabase: `supabase/updates/2026-12-15-game-v6/part-3-of-3.sql`
+
 ## 2026-12-15 00:06 · Roblox game step 1: My mistakes page (all battles, by chapter), verified game link codes, game API with daily caps; battle mistakes join the Fix my mistakes deck
 - 22 files changed, 1491 insertions(+), 9 deletions(-)
   - run in Supabase: `supabase/updates/2026-12-14-roblox-game-link/part-1-of-2.sql`
