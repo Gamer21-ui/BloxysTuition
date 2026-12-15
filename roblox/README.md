@@ -11,7 +11,7 @@ What's in it:
   A Level (A2) students get the fast track: 3,475 coins in total, gates 3.5x shorter.
 - **Phase 7, mini-games**: Falling Tiles and Orb Rush, each playable as 1v1, Team or Free-for-all, with a 5-token entry
   and the daily token caps.
-- **Phase 6, boosts**: finished tycoon stages and pets raise the XP and coins earned on the website (up to 3x XP,
+- **Phase 6, boosts**: finished tycoon stages and pets raise the XP and coins earned on the website (up to 2.75x XP,
   1.5x coins). Five pets, bought with coins, follow you around. The website applies the boost, then its caps.
 - Hook for later: one build-timer cut function (Phase 8).
 
@@ -138,7 +138,7 @@ Numbers in `Config.Boosts` and `src/shared/PetCatalog.luau`; maths in `src/share
 | Coins (a quarter of the XP bonus) | 1.00x | 1.01x | 1.06x | 1.13x | 1.19x | 1.25x | 1.31x | 1.38x |
 
 Pets (best one owned counts, they don't stack): Bookworm 100 coins +0.05, Study Owl 250 +0.10, Robo-Cat 500 +0.20,
-Phoenix 900 +0.35, Scholar Dragon 1,500 +0.50. Ceiling: 3.0x XP, 1.5x coins in total.
+Phoenix 900 +0.35, Scholar Dragon 1,500 +0.50. Ceiling: 2.75x XP (pets included), 1.5x coins in total.
 
 How it works: the game server sends the website the number of stages built and the best pet (`Api.setBoost`, on join,
 when a stage finishes and when a pet is bought). The website works the multipliers out again itself and applies them in

@@ -75,7 +75,7 @@ Config.Boosts = {
 	-- XP boost by tycoon stages fully built: 0 .. 7 (week marks are for the normal track)
 	StageXp = { 1.0, 1.05, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5 }, -- stage 1 / ~wk2 / ~wk6 / ~wk12 / ~wk20 / ~wk30 / complete
 	CoinShare = 0.25, -- coins get a quarter of the XP bonus (2.5x XP -> 1.375x coins)
-	MaxXp = 3.0, -- ceiling for stage + pet together
+	MaxXp = 2.75, -- ceiling for stage + pet together
 	MaxCoins = 1.5,
 }
 
