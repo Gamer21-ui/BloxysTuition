@@ -20,7 +20,7 @@ Config.Tycoon = {
 	-- revision questions (Phase 8) can cut a build timer, but never by more than this share of it
 	MaxTimerCut = 0.5,
 	-- A Level (A2, final year) students get the fast track
-	FastTrackTiers = { A = true },
+	FastTrackTiers = { A = true } :: { [string]: boolean },
 	FastTrack = {
 		CostScale = 0.4, -- stages cost about 40% (8,690 -> about 3,500 coins)
 		GateDivisor = 3.5, -- week-gates are 3.5x shorter

@@ -1,0 +1,122 @@
+--!strict
+-- Helpers the mini-games share: finding a player's character, freezing during the countdown,
+-- teleporting, team outlines, and the context type every game receives.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Theme = require(ReplicatedStorage.Shared.Theme)
+
+local Common = {}
+
+export type Context = {
+	matchId: string,
+	mode: string,
+	origin: CFrame, -- centre of this match's arena slot
+	players: { Player },
+	teams: { [number]: number }?, -- userId -> 1 or 2 (team mode only)
+	status: (text: string) -> (), -- message on everyone's match bar
+	send: (kind: string, data: any) -> (), -- raw match event to everyone in the match
+	out: (player: Player) -> (), -- tell a player they're out and send them back to the hub
+}
+
+-- A game module returns { name, label, modes = { [mode] = true }, run = function(ctx) -> ranking }
+-- ranking: groups of user ids from best to worst (ties in one group).
+export type Game = {
+	name: string,
+	label: string,
+	blurb: string,
+	modes: { [string]: boolean },
+	run: (Context) -> { { number } },
+}
+
+function Common.root(player: Player): BasePart?
+	local c = player.Character
+	if not c then
+		return nil
+	end
+	return c:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+function Common.humanoid(player: Player): Humanoid?
+	local c = player.Character
+	return c and c:FindFirstChildOfClass("Humanoid")
+end
+
+function Common.present(player: Player): boolean
+	return player.Parent == Players
+end
+
+-- still in the game: in the server, has a living character
+function Common.alive(player: Player): boolean
+	local h = Common.humanoid(player)
+	return Common.present(player) and h ~= nil and h.Health > 0 and Common.root(player) ~= nil
+end
+
+function Common.teleport(player: Player, cf: CFrame)
+	local c = player.Character
+	if c then
+		c:PivotTo(cf + Vector3.new(0, 3, 0))
+	end
+end
+
+function Common.freeze(player: Player, frozen: boolean)
+	local h = Common.humanoid(player)
+	if not h then
+		return
+	end
+	if frozen then
+		h.WalkSpeed = 0
+		h.JumpHeight = 0
+		h.UseJumpPower = false
+	else
+		h.WalkSpeed = 16
+		h.JumpHeight = 7.2
+	end
+end
+
+function Common.outline(player: Player, team: number?)
+	local c = player.Character
+	if not c then
+		return
+	end
+	local old = c:FindFirstChild("TeamOutline")
+	if old then
+		old:Destroy()
+	end
+	if team then
+		local hl = Instance.new("Highlight")
+		hl.Name = "TeamOutline"
+		hl.FillColor = if team == 1 then Theme.Color.TeamA else Theme.Color.TeamB
+		hl.OutlineColor = hl.FillColor
+		hl.FillTransparency = 0.65
+		hl.Parent = c
+	end
+end
+
+-- Spread n spawn points in a circle of radius r round the centre, facing in.
+function Common.ring(center: CFrame, n: number, r: number): { CFrame }
+	local list = {}
+	for i = 1, n do
+		local a = (i - 1) / n * math.pi * 2
+		local pos = (center * CFrame.new(math.sin(a) * r, 0, math.cos(a) * r)).Position
+		table.insert(list, CFrame.lookAt(pos, center.Position))
+	end
+	return list
+end
+
+-- Team spawns: team 1 on the -z side, team 2 on the +z side.
+function Common.teamSpawns(center: CFrame, players: { Player }, teams: { [number]: number }, depth: number): { [Player]: CFrame }
+	local out: { [Player]: CFrame } = {}
+	local count = { 0, 0 }
+	for _, p in players do
+		local t = teams[p.UserId] or 1
+		count[t] += 1
+		local x = (count[t] - 1) * 5 - 7.5
+		local z = if t == 1 then -depth else depth
+		local pos = (center * CFrame.new(x, 0, z)).Position
+		out[p] = CFrame.lookAt(pos, center.Position)
+	end
+	return out
+end
+
+return Common

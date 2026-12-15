@@ -84,7 +84,7 @@ function Profiles.withLock(player: Player, name: string, fn: () -> ()): boolean
 		return false
 	end
 	s.busy[name] = true
-	local ok, err = pcall(fn)
+	local ok, err: any = pcall(fn)
 	s.busy[name] = nil
 	if not ok then
 		error(err, 0)

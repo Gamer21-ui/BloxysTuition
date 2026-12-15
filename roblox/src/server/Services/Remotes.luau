@@ -36,7 +36,7 @@ local function allowed(player: Player, name: string, perMinute: number): boolean
 		byName = {}
 		calls[player] = byName
 	end
-	local list = byName[name] or {}
+	local list: { number } = byName[name] or {}
 	local kept = {}
 	for _, t in list do
 		if now - t < 60 then
@@ -70,7 +70,7 @@ function Remotes.handle(name: string, perMinute: number, handler: (Player, ...an
 			return { ok = false, message = "Something went wrong. Try again." }
 		end
 		if type(result) ~= "table" then
-			return { ok = false }
+			return { ok = false, message = "Something went wrong." }
 		end
 		return result
 	end

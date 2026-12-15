@@ -1,0 +1,83 @@
+--!strict
+-- Client start-up: builds the screens and keeps them in step with what the server sends.
+local Players = game:GetService("Players")
+
+local ClientState = require(script.Parent.ClientState)
+local Hud = require(script.Parent.UI.Hud)
+local Toasts = require(script.Parent.UI.Toasts)
+local LinkPanel = require(script.Parent.UI.LinkPanel)
+local BuildPanel = require(script.Parent.UI.BuildPanel)
+local ConvertPanel = require(script.Parent.UI.ConvertPanel)
+local GamesPanel = require(script.Parent.UI.GamesPanel)
+
+local player = Players.LocalPlayer
+local gui = Instance.new("ScreenGui")
+gui.Name = "Academy"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = player:WaitForChild("PlayerGui")
+
+type Panel = { open: () -> (), close: () -> (), update: ({ [string]: any }) -> () }
+local panels: { [string]: Panel } = {
+	Link = LinkPanel :: any,
+	Build = BuildPanel :: any,
+	Convert = ConvertPanel :: any,
+	Games = GamesPanel :: any,
+}
+
+local function closeAll()
+	for _, p in panels do
+		p.close()
+	end
+end
+
+local function open(name: string)
+	local p = panels[name]
+	if not p then
+		return
+	end
+	closeAll()
+	p.open()
+end
+
+Toasts.mount(gui)
+LinkPanel.mount(gui, closeAll, Toasts.show)
+BuildPanel.mount(gui, closeAll, Toasts.show)
+ConvertPanel.mount(gui, closeAll, Toasts.show)
+GamesPanel.mount(gui, closeAll, Toasts.show)
+Hud.mount(gui, {
+	open = open,
+	goToPlot = function()
+		closeAll()
+		local r = ClientState.invoke("GoToPlot")
+		if not r.ok and r.message then
+			Toasts.show(tostring(r.message), "warn")
+		end
+	end,
+})
+
+ClientState.onChange(function(state)
+	Hud.update(state)
+	for _, p in panels do
+		p.update(state)
+	end
+end)
+
+ClientState.event("State").OnClientEvent:Connect(ClientState.set)
+ClientState.event("Toast").OnClientEvent:Connect(function(text: string, kind: string?)
+	Toasts.show(text, kind)
+end)
+ClientState.event("Open").OnClientEvent:Connect(function(name: string)
+	open(name)
+end)
+
+ClientState.set(ClientState.invoke("GetState"))
+
+-- first visit and not linked: show the link screen once the account check is back
+task.delay(3, function()
+	local a = ClientState.data.account
+	if a and a.loaded and not a.linked and a.configured then
+		open("Link")
+	end
+end)

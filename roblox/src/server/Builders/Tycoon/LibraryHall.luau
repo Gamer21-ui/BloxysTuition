@@ -24,7 +24,7 @@ return function(origin: CFrame): Model
 	for _, side in { -1, 1 } do
 		local x = side * (W / 2 - 0.5)
 		local wall = Kit.block(m, Vector3.new(1, H, D), Kit.at(origin, x, 1 + H / 2, 0), C.Deep)
-		local cutters = {}
+		local cutters: { BasePart } = {}
 		for _, z in { -5, 0, 5 } do
 			local wcf = Kit.at(origin, x, 1 + H * 0.5, z, 90)
 			local a, b = archWindow(wcf)

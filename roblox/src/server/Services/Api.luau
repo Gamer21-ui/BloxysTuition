@@ -178,7 +178,7 @@ function Api.request(route: string, body: { [string]: any }): Result
 		if okCall and response then
 			status = response.StatusCode
 			local okJson, decoded = pcall(function()
-				return HttpService:JSONDecode(response.Body)
+				return HttpService:JSONDecode(response.Body :: string)
 			end)
 			if okJson and type(decoded) == "table" then
 				data = decoded
@@ -192,7 +192,7 @@ function Api.request(route: string, body: { [string]: any }): Result
 			task.wait(0.5 * 2 ^ attempt)
 		else
 			-- 2xx with { ok = false } is the website saying no (wrong code, not enough tokens, ...)
-			local ok = status >= 200 and status < 300 and not (data and data.ok == false)
+			local ok = status >= 200 and status < 300 and not (data ~= nil and (data :: any).ok == false)
 			return {
 				ok = ok,
 				status = status,

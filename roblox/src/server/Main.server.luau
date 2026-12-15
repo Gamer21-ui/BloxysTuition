@@ -1,0 +1,61 @@
+--!strict
+-- Starts the game: builds the world in code, then starts each service.
+-- Nothing in the game needs placing by hand in Studio (see roblox/README.md).
+local Players = game:GetService("Players")
+
+local Hub = require(script.Parent.World.Hub)
+local Plots = require(script.Parent.World.Plots)
+local Remotes = require(script.Parent.Services.Remotes)
+local Profiles = require(script.Parent.Services.Profiles)
+local LinkService = require(script.Parent.Services.LinkService)
+local EconomyService = require(script.Parent.Services.EconomyService)
+local TycoonService = require(script.Parent.Services.TycoonService)
+local MiniGameService = require(script.Parent.Services.MiniGameService)
+
+local hub = Hub.build()
+Plots.build(workspace)
+
+LinkService.start()
+EconomyService.start()
+MiniGameService.start(hub.spawn.CFrame)
+TycoonService.start()
+
+-- world prompts open the matching panel on that player's screen
+hub.linkPrompt.Triggered:Connect(function(player)
+	Remotes.fire(player, "Open", "Link")
+end)
+hub.convertPrompt.Triggered:Connect(function(player)
+	Remotes.fire(player, "Open", "Convert")
+end)
+hub.buildPrompt.Triggered:Connect(function(player)
+	Remotes.fire(player, "Open", "Build")
+end)
+for mode, pad in hub.queuePads do
+	pad.prompt.Triggered:Connect(function(player)
+		local ok, message = MiniGameService.join(player, mode)
+		Remotes.toast(player, message, if ok then "info" else "warn")
+		Remotes.fire(player, "Open", "Games")
+	end)
+end
+
+local function onJoin(player: Player)
+	Profiles.refresh(player, 0)
+end
+Players.PlayerAdded:Connect(onJoin)
+for _, p in Players:GetPlayers() do
+	task.spawn(onJoin, p)
+end
+Players.PlayerRemoving:Connect(function(player)
+	Profiles.remove(player)
+	Remotes.forget(player)
+end)
+
+-- keep balances fresh while people play (coins/tokens can change on the website meanwhile)
+task.spawn(function()
+	while true do
+		task.wait(90)
+		for _, p in Players:GetPlayers() do
+			task.spawn(Profiles.refresh, p, 60)
+		end
+	end
+end)

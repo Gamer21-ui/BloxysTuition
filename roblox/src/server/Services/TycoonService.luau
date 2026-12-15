@@ -71,6 +71,43 @@ local function student(player: Player): Rules.Student
 	return { linked = b.linked, tier = b.tier, daysEnrolled = b.daysEnrolled, coins = b.coins }
 end
 
+-- ---------------------------------------------------------------- moving parts (globe spin, blinking lights)
+
+local spinning: { [Model]: number } = {}
+local blinking: { BasePart } = {}
+
+local function collectMovers(model: Instance)
+	for _, d in model:GetDescendants() do
+		if d:IsA("Model") and type(d:GetAttribute("Spin")) == "number" then
+			spinning[d] = d:GetAttribute("Spin") :: number
+		elseif d:IsA("BasePart") and d:GetAttribute("Blink") then
+			table.insert(blinking, d)
+		end
+	end
+end
+
+local function animate(dt: number)
+	for model, speed in spinning do
+		if model.Parent then
+			model:PivotTo(model:GetPivot() * CFrame.Angles(0, math.rad(speed * dt), 0))
+		else
+			spinning[model] = nil
+		end
+	end
+end
+
+local function blink(tick: number)
+	local keep = {}
+	for _, part in blinking do
+		if part.Parent then
+			local every = part:GetAttribute("Blink") :: number
+			part.Transparency = if (tick // every) % 2 == 0 then 0 else 0.7
+			table.insert(keep, part)
+		end
+	end
+	blinking = keep
+end
+
 -- ---------------------------------------------------------------- models on the plot
 
 local function originFor(plot: Plots.Plot, u: Catalog.Upgrade): CFrame
@@ -97,6 +134,7 @@ local function placeBuilt(player: Player, id: string)
 	end
 	model.Name = id
 	model.Parent = plot.built
+	collectMovers(model)
 end
 
 local function placeSite(player: Player, b: Rules.Building)
@@ -293,28 +331,6 @@ local function onLeave(player: Player)
 	sessions[player] = nil
 end
 
--- ---------------------------------------------------------------- moving parts (globe, clock, blinking lights)
-
-local function animate(dt: number)
-	local now = os.time()
-	for player in sessions do
-		local plot = Plots.of(player)
-		if plot then
-			for _, model in plot.built:GetChildren() do
-				local globe = model:FindFirstChild("Globe", true)
-				if globe and globe:IsA("Model") then
-					local speed = globe:GetAttribute("Spin") :: number?
-					if speed then
-						local pivot = globe:GetPivot()
-						globe:PivotTo(pivot * CFrame.Angles(0, math.rad(speed * dt), 0))
-					end
-				end
-			end
-		end
-	end
-	return now
-end
-
 function TycoonService.start()
 	State.provide("tycoon", function(player)
 		local sess = sessions[player]
@@ -340,6 +356,9 @@ function TycoonService.start()
 	end)
 
 	Remotes.handle("GoToPlot", 10, function(player)
+		if player:GetAttribute("InMatch") then
+			return { ok = false, message = "Finish your match first." }
+		end
 		local plot = Plots.of(player)
 		local character = player.Character
 		if plot and character then
@@ -360,6 +379,7 @@ function TycoonService.start()
 		while true do
 			task.wait(1)
 			local now = os.time()
+			blink(now)
 			for player, sess in sessions do
 				finishBuilds(player, now)
 				for _, b in sess.state.building do

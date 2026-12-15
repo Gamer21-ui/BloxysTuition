@@ -208,7 +208,7 @@ function Rules.merge(a: State, b: State): State
 	for _, entry in seen do
 		table.insert(out.building, entry)
 	end
-	table.sort(out.building, function(x, y)
+	table.sort(out.building, function(x: Building, y: Building)
 		return x.startedAt < y.startedAt
 	end)
 	return out

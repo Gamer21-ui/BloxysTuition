@@ -1,0 +1,155 @@
+--!strict
+-- Orb Rush: grab glowing orbs in a walled arena for 60 seconds. Gold orbs are worth 3.
+-- Most points wins (team mode: team total). Works for 1v1, team and ffa.
+local ServerScriptService = game:GetService("ServerScriptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Common = require(script.Parent.Common)
+local OrbField = require(ServerScriptService.Server.Builders.Arena.OrbField)
+local Kit = require(ServerScriptService.Server.Builders.Kit)
+local Theme = require(ReplicatedStorage.Shared.Theme)
+
+local SIZE = 90
+local SECONDS = 60
+local MAX_ORBS = 18
+
+local Game: Common.Game = {
+	name = "OrbRush",
+	label = "Orb Rush",
+	blurb = "Grab as many orbs as you can in 60 seconds. Gold ones are worth 3.",
+	modes = { ["1v1"] = true, team = true, ffa = true },
+	run = function(ctx: Common.Context): { { number } }
+		local arena = OrbField(ctx.origin, SIZE)
+		arena.Parent = workspace
+		local orbs = Instance.new("Folder")
+		orbs.Name = "Orbs"
+		orbs.Parent = arena
+
+		local score: { [number]: number } = {}
+		local byCharacter: { [Model]: Player } = {}
+		local spawnAt: { [Player]: CFrame } = {}
+		if ctx.teams then
+			spawnAt = Common.teamSpawns(ctx.origin, ctx.players, ctx.teams, SIZE / 2 - 8)
+		else
+			for i, cf in Common.ring(ctx.origin, #ctx.players, SIZE / 2 - 8) do
+				spawnAt[ctx.players[i]] = cf
+			end
+		end
+		for _, p in ctx.players do
+			score[p.UserId] = 0
+			Common.teleport(p, spawnAt[p])
+			Common.freeze(p, true)
+			Common.outline(p, ctx.teams and ctx.teams[p.UserId] or nil)
+			if p.Character then
+				byCharacter[p.Character] = p
+			end
+		end
+		-- someone who resets comes back into the arena
+		local conns = {}
+		for _, p in ctx.players do
+			table.insert(conns, p.CharacterAdded:Connect(function(c)
+				byCharacter[c] = p
+				task.wait(0.2)
+				Common.teleport(p, spawnAt[p])
+				Common.outline(p, ctx.teams and ctx.teams[p.UserId] or nil)
+			end))
+		end
+
+		local teams = ctx.teams
+		local function sendScores()
+			local list = {}
+			for _, p in ctx.players do
+				table.insert(list, { name = p.DisplayName, score = score[p.UserId], team = (teams or {} :: { [number]: number })[p.UserId] })
+			end
+			ctx.send("score", list)
+		end
+
+		local rng = Random.new()
+		local function spawnOrb()
+			local gold = rng:NextNumber() < 0.15
+			local x = rng:NextNumber(-SIZE / 2 + 4, SIZE / 2 - 4)
+			local z = rng:NextNumber(-SIZE / 2 + 4, SIZE / 2 - 4)
+			local orb = Kit.glow(Kit.ball(orbs, if gold then 2.6 else 2, Kit.at(ctx.origin, x, 2.5, z), if gold then Theme.Color.Gold else Theme.Color.Glow), if gold then Theme.Color.Gold else Theme.Color.Glow, 8)
+			orb.CanCollide = false
+			orb:SetAttribute("Points", if gold then 3 else 1)
+			local taken = false
+			orb.Touched:Connect(function(hit)
+				if taken then
+					return
+				end
+				local model = hit:FindFirstAncestorOfClass("Model")
+				local p = model and byCharacter[model]
+				if p and Common.alive(p) then
+					taken = true
+					score[p.UserId] += orb:GetAttribute("Points") :: number
+					orb:Destroy()
+					sendScores()
+				end
+			end)
+		end
+
+		for n = 3, 1, -1 do
+			ctx.status(tostring(n))
+			task.wait(1)
+		end
+		for _, p in ctx.players do
+			Common.freeze(p, false)
+		end
+		sendScores()
+		local started = os.clock()
+		while os.clock() - started < SECONDS do
+			local left = math.ceil(SECONDS - (os.clock() - started))
+			ctx.status(string.format("Grab the orbs! %ds", left))
+			while #orbs:GetChildren() < MAX_ORBS do
+				spawnOrb()
+			end
+			task.wait(0.5)
+		end
+		for _, c in conns do
+			c:Disconnect()
+		end
+
+		-- ranking
+		local ranking: { { number } } = {}
+		if ctx.teams then
+			local total = { 0, 0 }
+			for _, p in ctx.players do
+				local t = ctx.teams[p.UserId] or 1
+				total[t] += score[p.UserId]
+			end
+			local a, b = {}, {}
+			for _, p in ctx.players do
+				table.insert(if ctx.teams[p.UserId] == 1 then a else b, p.UserId)
+			end
+			if total[1] == total[2] then
+				local all = table.move(b, 1, #b, #a + 1, table.clone(a))
+				ranking = { all }
+			elseif total[1] > total[2] then
+				ranking = { a, b }
+			else
+				ranking = { b, a }
+			end
+		else
+			local ids = {}
+			for _, p in ctx.players do
+				table.insert(ids, p.UserId)
+			end
+			table.sort(ids, function(x, y)
+				return score[x] > score[y]
+			end)
+			local last: number? = nil
+			for _, id in ids do
+				if last ~= nil and score[id] == last then
+					table.insert(ranking[#ranking], id)
+				else
+					table.insert(ranking, { id })
+				end
+				last = score[id]
+			end
+		end
+		arena:Destroy()
+		return ranking
+	end,
+}
+
+return Game

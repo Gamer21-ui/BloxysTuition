@@ -3,7 +3,7 @@
 local Kit = require(script.Parent.Parent.Kit)
 local C = Kit.C
 
-local HOUSES = { { "Sky", C.Sky }, { "Gold", C.Gold }, { "Violet", C.Token }, { "Glow", C.Glow } }
+local HOUSES: { { any } } = { { "Sky", C.Sky }, { "Gold", C.Gold }, { "Violet", C.Token }, { "Glow", C.Glow } }
 
 return function(origin: CFrame): Model
 	local m = Kit.model("Banners")

@@ -22,15 +22,11 @@ return function(origin: CFrame): Model
 		local disc = Kit.glow(Kit.rod(m, 0.3, 6.4, face * CFrame.Angles(0, math.rad(90), 0), C.Ice), C.White, 0)
 		disc.Material = Enum.Material.Neon
 		Kit.rod(m, 0.25, 7, face * CFrame.new(0, 0, 0.05) * CFrame.Angles(0, math.rad(90), 0), C.Gold)
-		-- hands (turned by TycoonService's clock script)
-		local hour = Kit.block(clock, Vector3.new(0.35, 2, 0.15), face * CFrame.new(0, 0.8, -0.25), C.Night)
-		local minute = Kit.block(clock, Vector3.new(0.25, 2.8, 0.15), face * CFrame.new(0, 1.2, -0.3), C.Night)
+		-- hands showing ten past ten
+		local hour = Kit.block(clock, Vector3.new(0.35, 2, 0.15), face * CFrame.Angles(0, 0, math.rad(60)) * CFrame.new(0, 0.8, -0.25), C.Night)
+		local minute = Kit.block(clock, Vector3.new(0.25, 2.8, 0.15), face * CFrame.Angles(0, 0, math.rad(-60)) * CFrame.new(0, 1.2, -0.3), C.Night)
 		hour.Name = "Hour"
 		minute.Name = "Minute"
-		hour:SetAttribute("Pivot", face.Position)
-		minute:SetAttribute("Pivot", face.Position)
-		hour:SetAttribute("Face", i)
-		minute:SetAttribute("Face", i)
 	end
 	-- belfry with arches
 	Kit.block(m, Vector3.new(8.6, 0.6, 8.6), Kit.at(origin, 0, 35.3, 0), C.Gold)
