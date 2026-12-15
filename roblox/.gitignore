@@ -3,3 +3,8 @@ sourcemap.json
 *.rbxlx
 *.rbxl.lock
 *.rbxlx.lock
+rojo.exe
+rojo
+globalTypes.d.luau
+tools/preview/node_modules/
+*.json.tmp

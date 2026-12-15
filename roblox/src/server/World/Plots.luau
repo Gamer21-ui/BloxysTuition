@@ -24,9 +24,9 @@ local plots: { Plot } = {}
 local function makePlot(index: number, parent: Instance): Plot
 	local origin = Hub.plotCFrame(index)
 	local m = Kit.model("Plot" .. index, parent)
-	Kit.block(m, Vector3.new(100, 1, 100), origin * CFrame.new(0, -0.5, 0), C.Grass)
+	Kit.block(m, Vector3.new(100, 1, 100), origin * CFrame.new(0, -0.5, 0), C.Navy)
 	-- curb with a gap at the front for the gate
-	local curb = C.Navy
+	local curb = C.Royal
 	Kit.block(m, Vector3.new(100, 1, 1), origin * CFrame.new(0, 0.5, 49.5), curb)
 	Kit.block(m, Vector3.new(1, 1, 100), origin * CFrame.new(-49.5, 0.5, 0), curb)
 	Kit.block(m, Vector3.new(1, 1, 100), origin * CFrame.new(49.5, 0.5, 0), curb)

@@ -24,7 +24,7 @@ return function(origin: CFrame): Model
 	local ring = Kit.model("Ring", m)
 	for i = 0, 11 do
 		local a = math.rad(i * 30)
-		Kit.block(ring, Vector3.new(0.4, 1.95, 0.4), center * CFrame.Angles(0, 0, a) * CFrame.new(0, 4.3, 0) * CFrame.Angles(0, math.rad(90), 0), C.Gold)
+		Kit.block(ring, Vector3.new(2.3, 0.4, 0.5), center * CFrame.Angles(0, 0, a) * CFrame.new(0, 4.3, 0), C.Gold)
 	end
 	globe:SetAttribute("Spin", 8) -- degrees per second
 	return Kit.anchor(m, origin)

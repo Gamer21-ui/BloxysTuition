@@ -24,7 +24,7 @@ function LinkPanel.mount(gui: ScreenGui, close: () -> (), toast: (string, string
 	UI.text({
 		Parent = form,
 		LayoutOrder = 1,
-		Text = "1. Open your Profile on the study site and press \"Link Roblox\".\n2. Type the 6-character code here. It works once and lasts 10 minutes.",
+		Text = "1. On the study site, open your Profile and press \"Get a link code\" in the Roblox game box.\n2. Type the 6-character code here. It works once and lasts 10 minutes.",
 		Size = UDim2.new(1, 0, 0, 64),
 	})
 	box = UI.new("TextBox", {

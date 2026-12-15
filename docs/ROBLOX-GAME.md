@@ -85,9 +85,10 @@ Built in steps, each previewed and pushed only after Fun says so:
 4. **Weapon-draft PvP** (1v1, 2v2, 1v2).
 5. **Quiz duel and the platform minigame.**
 
-Tooling: Fun uses Roblox Studio. The game code will be a [Rojo](https://rojo.space) project in `roblox/`, so all
-scripts sync into Studio in one go instead of pasting each one; a setup guide comes with step 2. Maps, models and
-weapons are built in Studio.
+Tooling: Fun uses Roblox Studio. The game code is a [Rojo](https://rojo.space) project in `roblox/`, so all
+scripts sync into Studio in one go. **Built so far (branch `claude/focused-hawking-69lqex`): linking, the tycoon and the
+mini-games, with every model made from parts in code. Studio steps, economy numbers and the API the game expects
+(`/api/roblox/...`) are in `roblox/README.md`.**
 
 ## 8. Game API (built in step 1)
 
