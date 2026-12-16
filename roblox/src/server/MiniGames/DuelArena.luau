@@ -1,10 +1,11 @@
 --!strict
--- Duel Arena (1v1): a revision duel. Both players stand on podiums facing each other; every round both get a
+-- Duel Arena (1v1): a revision duel. Both players start on podiums facing each other; every round both get a
 -- question from their own subjects at the same time. The first right answer strikes the other for full damage,
 -- a slower right answer for half (Config.Duel); wrong = no strike. Out of duel health = beaten; after the last
 -- round, the most health left (as a share of their maximum) wins, equal = a draw. Health and strike power come
 -- from the fight gear the question round gave (Config.Edges.fight). The result goes to the website's duel results
--- (proposed "duel_result"), the answers to quiz_answers.
+-- (proposed "duel_result"), the answers to quiz_answers. Both also have a push glove (Push.luau, as strong as
+-- their question-round tier): pushed off the ring costs Config.Duel.RingOut of your duel health.
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -15,6 +16,7 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Rules = require(ReplicatedStorage.Shared.MiniGameRules)
 local SoundKit = require(ReplicatedStorage.Shared.SoundKit)
 local Common = require(script.Parent.Common)
+local Push = require(script.Parent.Push)
 local QuizRound = require(script.Parent.QuizRound)
 local Questions = require(script.Parent.Questions)
 local DuelRing = require(ServerScriptService.Server.Builders.Arena.DuelRing)
@@ -122,8 +124,41 @@ local Game: Common.Game = {
 		Common.countdown(ctx)
 
 		local a, b = players[1], players[2]
+		-- the push glove (as strong as the question round's tier): walk the ring and push. Pushed off the ring =
+		-- Config.Duel.RingOut of your duel health, and back onto your podium.
+		local running = true
+		local pushes = Push.arm({
+			players = ctx.players,
+			tiers = ctx.tiers,
+			isIn = function(p: Player): boolean
+				return running and Common.present(p)
+			end,
+		})
+		for _, p in players do
+			if p then
+				Common.freeze(p, false)
+			end
+		end
+		task.spawn(function()
+			while running do
+				for i, p in players do
+					local root = p and Common.root(p)
+					if p and root and Common.present(p) and root.Position.Y < ctx.origin.Y - 8 and hp[p.UserId] then
+						local lost = max[p.UserId] * D.RingOut
+						hp[p.UserId] = math.max(0, hp[p.UserId] - lost)
+						redraw()
+						Common.teleport(p, spots[i])
+						pushes.equip(p)
+						Common.sfx(ctx, "RingOut", p)
+						local by = pushes.lastPusher(p)
+						ctx.status(string.format("%s %s off the ring: -%d!", p.DisplayName, if by then "was pushed" else "fell", math.floor(lost + 0.5)))
+					end
+				end
+				task.wait(0.1)
+			end
+		end)
 		for round = 1, D.Rounds do
-			if not (a and b and Common.present(a) and Common.present(b)) then
+			if not (a and b and Common.present(a) and Common.present(b)) or hp[a.UserId] <= 0 or hp[b.UserId] <= 0 then
 				break
 			end
 			ctx.status(string.format("Round %d of %d: first right answer strikes!", round, D.Rounds))
@@ -179,6 +214,9 @@ local Game: Common.Game = {
 			end
 			task.wait(1.2)
 		end
+
+		running = false
+		pushes.stop()
 
 		-- ranking: more health left (share of their maximum) wins; equal = draw
 		local ranking: { { number } } = {}

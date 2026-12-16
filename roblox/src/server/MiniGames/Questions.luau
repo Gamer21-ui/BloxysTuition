@@ -5,6 +5,7 @@
 -- In test mode (no API key, Studio) the fake website answers with sample questions for linked test accounts.
 -- With a scope (the 1v1 pad: some subjects or chapters, Scope.luau) only questions inside it count; the website
 -- filters them once it can (API v7), and the game checks each one itself either way. General questions fill the rest.
+-- Mistakes come back: questions a player got wrong a few days ago (MistakeService, Config.Mistakes) go first.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -12,6 +13,8 @@ local QuestionPick = require(ReplicatedStorage.Shared.QuestionPick)
 local Scope = require(ReplicatedStorage.Shared.Scope)
 local Api = require(ServerScriptService.Server.Services.Api)
 local Fallback = require(script.Parent.QuizFallback)
+local MistakeService = require(ServerScriptService.Server.Services.MistakeService)
+local MistakeRules = require(ReplicatedStorage.Shared.MistakeRules)
 local QuizRound = require(script.Parent.QuizRound)
 
 local Questions = {}
@@ -73,11 +76,16 @@ local function fromSite(player: Player, count: number, scope: Scope.Scope?): { Q
 	return QuestionPick.pick({ own, bank }, count)
 end
 
+-- what the player's question card shows (never the right answer)
+function Questions.card(q: QuestionPick.Question, index: number, of: number, seconds: number, label: string, hint: string?): { [string]: any }
+	return { id = q.id, index = index, of = of, prompt = q.prompt, options = q.options, topic = q.topic, seconds = seconds, game = label, again = q.again, hint = hint }
+end
+
 -- Ask one player one question and wait for their answer (or the time). Shows it on their question card with
 -- `label` as the title; shows right or wrong after. Returns the answer, nil if they left.
 function Questions.ask(send: (Player, string, any) -> (), player: Player, q: QuestionPick.Question, seconds: number, label: string, index: number, of: number): QuizRound.Answer?
 	QuizRound.ask(player, q)
-	send(player, "quiz", { id = q.id, index = index, of = of, prompt = q.prompt, options = q.options, topic = q.topic, seconds = seconds, game = label })
+	send(player, "quiz", Questions.card(q, index, of, seconds, label))
 	local started = os.clock()
 	while os.clock() - started < seconds and player.Parent ~= nil and not QuizRound.answered(player) do
 		task.wait(0.1)
@@ -112,8 +120,14 @@ end
 -- scope (optional): the match's subjects / chapters (the 1v1 pad); nil = each student's own subjects
 function Questions.forPlayers(players: { Player }, count: number, scope: Scope.Scope?): { [Player]: { QuestionPick.Question } }
 	local site: { [Player]: { QuestionPick.Question } } = {}
+	local back: { [Player]: { QuestionPick.Question } } = {}
 	for _, p in players do
 		task.spawn(function()
+			-- mistakes due first (Config.Mistakes), then their own questions from the website
+			local okBack, due = pcall(MistakeService.due, p, MistakeRules.room(count), function(q: QuestionPick.Question): boolean
+				return #inScope({ q }, scope) == 1
+			end)
+			back[p] = if okBack then due else {}
 			local ok, list = pcall(fromSite, p, count, scope)
 			site[p] = if ok then list else {}
 		end)
@@ -134,9 +148,11 @@ function Questions.forPlayers(players: { Player }, count: number, scope: Scope.S
 	local out: { [Player]: { QuestionPick.Question } } = {}
 	for _, p in players do
 		local mine = site[p] or {}
-		out[p] = QuestionPick.pick({ mine, general() }, count)
-		print(string.format("[MiniGames] %s: %d question(s) from the website, %d general%s", p.Name, #mine, count - math.min(#mine, count),
-			if site[p] == nil then " (the website was too slow)" else ""))
+		local again = back[p] or {}
+		out[p] = QuestionPick.pick({ again, mine, general() }, count)
+		local shown = math.min(#again, count)
+		print(string.format("[MiniGames] %s: %d mistake(s) back, %d question(s) from the website, %d general%s", p.Name, shown,
+			math.min(#mine, count - shown), math.max(0, count - shown - #mine), if site[p] == nil then " (the website was too slow)" else ""))
 	end
 	return out
 end

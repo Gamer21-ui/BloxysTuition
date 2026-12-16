@@ -22,6 +22,9 @@ What's in it:
   mini-game, a question round before every game that hands out gear tiers, and two new games: Obby of Knowledge
   and Duel Arena. Since website API v6 the boards, notes, milestones, quiz answers and duel results all talk to the
   real website.
+- **Round 8**: a night sky with stars and an aurora, the push glove and a new game, Push Off (the glove is in Falling
+  Tiles and Duel Arena too), mistakes that come back a few days later until they're right, and the tutor's events
+  (exam week double XP, a live quiz in the hub).
 
 ![Full campus](docs/preview-campus.jpg)
 ![Courtyard close-up](docs/preview-courtyard.jpg)
@@ -71,6 +74,12 @@ shows a yellow **TEST MODE** badge. It never runs in the published game.
   outside test mode, and a school built this way is never saved.
 - Mini-games need 2+ players: Test tab > Clients and Servers > **2 players** (1v1) or **4 players** (Team), Start.
   Each test window links with its own code.
+- **Tutor events** in test mode: while playing, select **Workspace** (server view) and add attributes in Properties:
+  `TestDoubleXp` (boolean, tick it) turns on exam week double XP; `TestLiveQuizIn` (number, e.g. `90`) starts a live
+  quiz in the hub that many seconds later (warnings at 60, 30 and 10 seconds). The game reads them at its next
+  check, within `Config.Events.PollSeconds` (60).
+- **Mistakes come back** are 3 days later, so to try it set `Config.Mistakes.ReturnAfterDays = 0` for the test
+  (then a wrong answer comes back in the very next question round), and set it back after.
 
 ### Connecting to the website (when the API is deployed)
 
@@ -182,6 +191,11 @@ One day takes `Config.DayNight.CycleMinutes` (20) minutes, the same moment for e
 `src/client/DayNight.luau`). Lamps (`Kit.lamp`) are off by day and glow at night; other lights dim to 30% by day; the
 book's light stays on by day at 45% and is brightest at night.
 
+At night the sky gets stars (the Sky's own, `Config.DayNight.Stars` at full night, fading in from dusk; the hub's
+haze thins so they show) and a slow aurora: three glowing ribbons in the north (green, blue and violet,
+`AuroraColors`), each two Beams, swaying slowly and breathing in brightness, kept round the camera like the sky.
+Light on performance: 6 Beams, moved 10 times a second, switched off by day. `Aurora = false` turns it off.
+
 ### Buying and mini-game locks
 - Every purchase (tycoon stages, pets, token conversions) asks first in a box that names the item and the price.
   Its Confirm button unlocks after 2.5 seconds (a bar fills across it); Cancel works at once.
@@ -229,6 +243,11 @@ calm, normal Roblox feel: soft clicks, quiet gains, no pitch tricks, nothing tha
   each answer (question rounds, duel rounds, obby gates), `Knockout` when you're out.
 - **Mini-games**: Falling Tiles `TileWarn` / `TileDrop` (one per batch of tiles, in the world, soft), Orb Rush `Orb`
   / `GoldOrb` (to the one who grabbed it), Obby `GateOpen` (to you) and `Finish` (to everyone).
+- **Push glove** (new, all `[SILENT]` until you pick them): `Push` when someone pushes, `PushHit` when it lands,
+  `PushChain` when a pushed player bumps another, `PushFloat` for the funny float, `RingDrop` when a Push Off ring
+  falls, `RingOut` (to you) when you're pushed off the Duel Arena ring.
+- **Mistakes and tutor events** (new, `[SILENT]`): `MistakeBack` when a question you got wrong comes back,
+  `LiveQuiz` when the tutor's live quiz starts, `DoubleXp` when exam week double XP switches on.
 - **Building**: `Building` loops quietly at a building site while a stage is under construction, heard only close
   to it (`range` 70), and stops when it's finished; then `BuildDone` plays where it stands, and for the owner
   wherever they are if they're away from it.
@@ -239,7 +258,8 @@ calm, normal Roblox feel: soft clicks, quiet gains, no pitch tricks, nothing tha
 - Tags in Config: `[ROBLOX]` = a sound file inside every Roblox client, works as it is. `[CANDIDATE]` = an id
   picked from the Creator Store, not yet heard in game (test list below). `[SILENT]` = `""`, plays nothing until
   you paste an id. Silent now: `Building` (until a seamless soft workshop loop is found), all pets (off anyway),
-  and Step / SprintStep / PetStep (Roblox's own footsteps play). Built-in: Hit (landing thud), Shot and Swing (jump
+  Step / SprintStep / PetStep (Roblox's own footsteps play), and the nine new slots above (Push, PushHit, PushChain,
+  PushFloat, RingDrop, RingOut, MistakeBack, LiveQuiz, DoubleXp). Built-in: Hit (landing thud), Shot and Swing (jump
   whoosh). Uploaded: Music.Intro.
 - A sound whose id fails to load (deleted, private, moderated, not allowed in this experience) fails quietly:
   Roblox prints one "Failed to load sound" line in Output, that sound stays silent, and everything else carries on.
@@ -428,12 +448,62 @@ The answers give each player a **gear tier** for that game (`MiniGameRules.tiers
 | Obby of Knowledge | Trainers | Spring Shoes: speed 18, jump 9 | Hall Pass + Rocket Boots: speed 20, jump 10, one gate free |
 | Duel Arena | Notebook: 100 health, 1x strikes | Textbook: 125 health, 1.3x strikes | Golden Encyclopedia: 175 health, 2x strikes |
 | Orb Rush | Bare hands | Orb Magnet: pulls orbs from 7 studs | Mega Magnet: pulls from 15 studs, orbs count 1.5x, speed 19 |
+| Push Off (and the glove in Falling Tiles / Duel Arena) | Push Glove: 1x push, every 1.3s, reach 7 | Big Push Glove: 1.35x, every 1.1s, reach 8 | Mega Push Glove (gold, glows): 1.8x, every 0.9s, reach 9.5 |
 
 All numbers are in `Config.Edges` (change freely). Gear is only an edge inside the game: the same 5-token entry,
 payouts and caps, never extra tokens, coins or XP. Answers to the website's questions go to the website afterwards
-(`quiz_answers` with `game` = `falling_tiles`, `orb_rush`, `quiz_battle`, `obby` or `duel_arena`, at most 60 answers
+(`quiz_answers` with `game` = `falling_tiles`, `orb_rush`, `quiz_battle`, `obby`, `push_off`, `duel_arena` or
+`live_quiz`, at most 60 answers
 a call: 5 XP a right one, wrong ones to the Mistakes page). The Output window says, for each
 player, how many questions came from the website.
+
+### Mistakes come back
+A question you answer wrong in any question round (mini-game rounds, Duel Arena, Obby gates, the live quiz) comes back
+in a later question round `Config.Mistakes.ReturnAfterDays` (3) days later, before your other questions, until you
+get it right; wrong again = it comes back 3 days after that. The card says "BACK FROM A PAST MISTAKE" (and plays
+`MistakeBack`). At most 2 come back in one round, and at most half of it (a one-question round can be one); the 1v1
+pad's subjects and chapters still apply. No answer in time isn't counted as a mistake. Kept per student in the
+DataStore `Mistakes_v1` (at most 40, the oldest go first), whole questions included, so they come back even when the
+website is slow; saved a few seconds after the last answer and when you leave. `MistakeService.luau`, rules
+`Shared/MistakeRules.luau` (tested). This is the game's own list, next to the website's "Fix my mistakes" deck: the
+website's questions still report their answers there as before.
+
+### The push glove and Push Off
+Click to push (`MiniGames/Push.luau`, all on the server; rules `Shared/PushRules.luau`, tested; numbers
+`Config.Push`). A lunge, a small ring of air, and the nearest player in front within reach is pushed away. Its
+strength follows the question round's tier (`Config.Edges.push`): the fastest right answer pushes 1.8x, a right one
+1.35x, a wrong one 1x.
+- **Floats**: 15% of pushes make the target sit in the air for 1.2 seconds, then fall (not twice within 8 seconds).
+- **Chains**: a pushed player who bumps into another pushes them too, with 60% of the force, at most 2 bumps deep.
+- **Caps**: nothing ever moves faster than `MaxSpeed` (95); the force lasts 0.2 seconds, then it's just falling; a
+  pushed player can't be pushed again for 0.9 seconds; team mates can't push each other (a chain bump can still hit
+  anyone). The glove goes as soon as you're out, and nobody is left floating.
+- **Push Off** (new game, all modes, `Builders/Arena/PushPlatform.luau`, `Config.PushOff`): a round platform of five
+  rings like a target. After 30 seconds the outer ring flashes and drops, then one every 20 seconds, until only the
+  gold middle is left. Pushed or fallen off = out (uneven teams: extra lives, as in Falling Tiles). Last one or team
+  standing wins; at 140 seconds everyone still on shares it. The website gets `game` = `push_off`.
+- **Falling Tiles**: everyone also has the glove.
+- **Duel Arena**: both duellists can walk the ring and push while the questions run; pushed off the ring =
+  `Config.Duel.RingOut` (15%) of your duel health, and back onto your podium.
+
+### Tutor events: exam week double XP and the live quiz
+The tutor switches them on in the website's Tutor HQ. The game reads the API's `events` field,
+`{ double_xp: bool, live_quiz_at: timestamp or null }`, from `ping` every `Config.Events.PollSeconds` (60), and from
+any other answer that carries it; missing or broken = off (`EventService.luau`, rules `Shared/EventRules.luau`,
+tested).
+- **Exam week double XP**: a gold "EXAM WEEK: DOUBLE XP" pill at the top of every screen and a message when it
+  switches on. The game never pays XP itself: the website doubles what it pays (right answers, duels, and the rest).
+  **With the 2.75x cap**: the boost (tycoon stages + best pet) is capped at 2.75x first, then exam week doubles the
+  result, so a student at the cap earns 5.5x during exam week; the website's daily XP cap still applies after that.
+  The card shows it as "Boost: 2.75x XP x2 = 5.50x". If the website applies it inside the cap instead, set
+  `Config.Events.DoubleXpOverCap = false` and the card shows the capped number. Mini-game token prizes are never
+  boosted or doubled.
+- **Live quiz**: "LIVE QUIZ IN 4:05" on every screen once it's set, messages 5 minutes, 1 minute, 30 and 10 seconds
+  before, then everyone on the server who isn't in a match, a queue or on the 1v1 pad gets 5 questions (15 seconds
+  each), where they stand, each from their own subjects (mistakes due first). Joining a game is closed until it's
+  over. After: the top three on the server (most right, then fastest) and your own score. Answers go to the website
+  as `quiz_answers` with `game` = `live_quiz` (its XP, doubled in exam week). A server that only sees the time more
+  than 2 minutes after the start skips it. `Config.Events.LiveQuiz`, `LiveQuizService.luau`.
 
 ### Obby of Knowledge
 A sky course (`Builders/Arena/ObbyCourse.luau`): stepping stones, beams with hurdles and rising stairs, with 4 gates.
@@ -454,7 +524,7 @@ website's duel results (`duel_result`): a counted win pays 20 XP, a draw 10, a l
 3 against one opponent; the website decides). The right answers pay through `quiz_answers`, so nothing is paid twice. `Config.Duel`, strikes `MiniGameRules.duelStrikes` (tested).
 
 **Heist Round** (Guards vs Robbers) isn't built: there's no Guards vs Robbers code in the repo or on any branch.
-Add it under `roblox/` and it can become a sixth game with the same question round.
+Add it under `roblox/` and it can become another game with the same question round.
 
 ### The 1v1 pad (Rivals-style) and question scopes
 - In the plaza, between two plot roads: a round stage with two circles under a "1v1 DUEL" arch. Step on it and the
@@ -500,7 +570,7 @@ API version 6 (the contract is `docs/ROBLOX-API.md` on the website branch). Ever
 
 | Action | Used for | Game function |
 |---|---|---|
-| `ping` | is the website set up; on start, `Api.checkVersion` switches the v6 actions off if api or db < 6 | `Api.ping` |
+| `ping` | is the website set up; on start, `Api.checkVersion` switches the v6 actions off if api or db < 6. Every minute: the tutor's `events` (`double_xp`, `live_quiz_at`; missing = off) | `Api.ping`, `Api.events` |
 | `link` | typing the 6-character code | `Api.link` |
 | `profile` | tier, coins, tokens, `days_enrolled`, `alltime_xp`, `week_xp`, `track`, `milestones`, `theme`, `name` (that player only) | `Api.profile` |
 | `wallet` | tokens, coins, the mini-game rules now | `Api.wallet` |
@@ -549,6 +619,9 @@ src/shared/                 ReplicatedStorage.Shared (server + client)
   QuizBattleRules.luau      Quiz Battle edge and ranking (tested)
   QuestionPick.luau         choosing a player's questions: their own first, then general (tested)
   MiniGameCatalog.luau      the games players choose from, their modes, questions and gear tiers
+  PushRules.luau            the push glove: strength, chains, floats, caps (tested)
+  MistakeRules.luau         mistakes come back: saving, due dates, clearing (tested)
+  EventRules.luau           tutor events: reading `events`, the live quiz's timing and scoreboard (tested)
   Places.luau               the walk-in buildings and their interaction spots
 src/server/                 ServerScriptService.Server (never visible to players)
   Main.server.luau          starts everything
@@ -556,19 +629,20 @@ src/server/                 ServerScriptService.Server (never visible to players
   Services/MockBackend.luau fake website for Studio tests
   Services/...              Link, Economy, Tycoon, MiniGame, Profiles, State, Remotes, Store, Boosts, PetService,
                             Leaderboard, Awards (milestones, votes, titles), Place (walk-in interactions),
-                            Seat (sit prompts); PetService also does riding
+                            Seat (sit prompts); PetService also does riding; MistakeService (mistakes come
+                            back), EventService (tutor events), LiveQuizService (the hub's live quiz)
   Places/<id>.luau          one interaction handler per walk-in building ("coming soon" for now)
   Builders/Tycoon/*.luau    one module per tycoon model (26), swap any for a custom mesh later
   Builders/Kit.luau         part helpers (blocks, wedges, cylinders, unions), Shell.luau walls, Scaffold.luau
   Builders/Pets/*.luau      one module per pet model (5)
   Builders/Arena/           mini-game arenas
-  MiniGames/                FallingTiles, OrbRush, QuizBattle, ObbyOfKnowledge, DuelArena (+ QuizRound,
-                            QuizFallback), Questions, Common
+  MiniGames/                FallingTiles, OrbRush, QuizBattle, ObbyOfKnowledge, DuelArena, PushOff (+ QuizRound,
+                            QuizFallback), Push (the glove), Questions, Common
   World/                    Hub (plaza, kiosks, pads, lighting) and Plots
 src/client/                 StarterPlayerScripts.Client: HUD, link screen, build menu, converter, mini-games, pets,
                             awards, the Quiz Battle card, sprinting and riding (Sprint.luau), confetti,
                             music and sound (Audio.luau)
-tests/run.luau              716 checks of the rules and the campus layout (run with Lune)
+tests/run.luau              986 checks of the rules and the campus layout (run with Lune)
 docs/FUTURE-IDEAS.md        later ideas: interactables in each room, base customisation (not built)
 tools/preview/              renders builder output to images outside Roblox
 ```

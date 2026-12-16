@@ -929,7 +929,7 @@ end
 
 -- ---------------------------------------------------------------- round C: Obby of Knowledge, Duel Arena
 do
-	eq(#GameCatalog.List, 5, "five games to choose from")
+	eq(#GameCatalog.List, 6, "six games to choose from")
 	eq(GameCatalog.ById.duel.modes.team, nil, "Duel Arena has no team mode")
 	check(GameCatalog.ById.duel.modes["1v1"] == true, "Duel Arena is 1v1")
 	check(GameCatalog.valid("obby", "ffa"), "Obby has free-for-all")
@@ -974,6 +974,147 @@ do
 	check(Config.Obby.Gates >= 1 and Config.Obby.Seconds > 0, "obby numbers")
 	local ob = Config.Edges.obby
 	check(ob[1].Passes == 0 and ob[3].Passes >= 1, "only the top obby tier has a Hall Pass")
+end
+
+-- ---------------------------------------------------------------- round 8: push glove, mistakes, tutor events
+do
+	local PushRules = load("PushRules")
+	local P = Config.Push
+	local g = Config.Edges.push
+	check(g[1].Power == 1 and g[2].Power > g[1].Power and g[3].Power > g[2].Power, "push gloves get stronger by tier")
+	check(g[3].Cooldown <= g[2].Cooldown and g[2].Cooldown <= g[1].Cooldown, "better gloves push more often")
+	eq(PushRules.glove(nil).Name, g[1].Name, "no tier: the normal glove")
+	eq(PushRules.glove(9).Name, g[3].Name, "tiers are clamped")
+	local s1 = PushRules.speed(g[1].Power, 0)
+	local s3 = PushRules.speed(g[3].Power, 0)
+	check(s3 > s1, "a fast right answer pushes harder than a wrong one")
+	local side, up = PushRules.speed(1000, 0)
+	check(math.sqrt(side * side + up * up) <= P.MaxSpeed + 1e-6, "no push goes over MaxSpeed")
+	local c1 = PushRules.speed(g[3].Power, 1)
+	check(c1 < s3 and math.abs(c1 - math.min(s3 * P.ChainShare, P.MaxSpeed)) < 1e-6 or c1 < s3, "a chain bump is weaker")
+	check(PushRules.chains(0, 40) and not PushRules.chains(P.ChainDepth, 40), "chains stop at ChainDepth")
+	check(not PushRules.chains(0, P.ChainMinSpeed - 1), "a slow player bumps nobody")
+	check(PushRules.ready(10, nil, 1) and not PushRules.ready(10, 9.5, 1) and PushRules.ready(10, 9, 1), "push cooldown")
+	check(not PushRules.open(10, 10 - P.Immune / 2) and PushRules.open(10, 10 - P.Immune), "pushed players are briefly immune")
+	check(PushRules.floats(0, 0, 100, nil), "a low roll floats")
+	check(not PushRules.floats(0.99, 0, 100, nil), "a high roll doesn't")
+	check(not PushRules.floats(0, 1, 100, nil), "chain bumps never float")
+	check(not PushRules.floats(0, 0, 100, 100 - P.FloatCooldown / 2), "no second float within FloatCooldown")
+	check(P.FloatSeconds <= 2 and P.Seconds <= 0.5 and P.ChainDepth <= 3, "the caps stay small")
+	local me = { x = 0, z = 0, lx = 0, lz = -1 }
+	eq(PushRules.pick(me, { { id = 1, x = 0, z = -5 }, { id = 2, x = 0, z = -3 } }, 7), 2, "pushes the nearest in front")
+	eq(PushRules.pick(me, { { id = 1, x = 0, z = 5 } }, 7), nil, "nobody behind you")
+	eq(PushRules.pick(me, { { id = 1, x = 0, z = -9 } }, 7), nil, "nobody out of reach")
+	eq(PushRules.pick(me, { { id = 1, x = 0.5, z = 0.5 } }, 7), 1, "right on top of you counts")
+	local dx, dz = PushRules.direction(0, 0, 3, 4, 0, 1)
+	check(math.abs(dx - 0.6) < 1e-6 and math.abs(dz - 0.8) < 1e-6, "pushed away from the pusher")
+	local fx, fz = PushRules.direction(1, 1, 1, 1, 0, -2)
+	check(fx == 0 and fz == -1, "same spot: the way the pusher faces")
+	local vx, vy, vz = PushRules.clamp(300, 0, 400)
+	check(math.abs(math.sqrt(vx * vx + vy * vy + vz * vz) - P.MaxSpeed) < 1e-6, "clamp cuts to MaxSpeed")
+	-- Push Off
+	local push = GameCatalog.ById.push_off
+	check(push ~= nil and push.edges == "push" and push.modes["1v1"] and push.modes.team and push.modes.ffa, "Push Off: all modes, push gear")
+	eq(GameCatalog.siteGame("push_off"), "push_off", "Push Off's name on the website")
+	check(string.match(GameCatalog.siteGame("push_off"), "^[a-z0-9_]+$") ~= nil and #GameCatalog.siteGame("push_off") <= 30, "a name the website takes")
+	local rings = Config.PushOff.Rings
+	for i = 2, #rings do
+		check(rings[i] < rings[i - 1], "Push Off rings get smaller inwards")
+	end
+	check(Config.PushOff.ShrinkFrom + (#rings - 2) * Config.PushOff.ShrinkEvery < Config.PushOff.Seconds, "every ring can drop before the time runs out")
+	check(Config.Duel.RingOut > 0 and Config.Duel.RingOut < 0.5, "a ring-out costs some duel health, not all")
+
+end
+do
+	local MistakeRules = load("MistakeRules")
+	-- mistakes come back
+	local function q(id: string): any
+		return { id = id, prompt = "p" .. id, options = { "a", "b", "c" }, correct = 1, fromSite = true }
+	end
+	local DAY = 86400
+	local back = Config.Mistakes.ReturnAfterDays * DAY
+	local list = MistakeRules.wrong({}, q("1"), 1000)
+	eq(#list, 1, "a wrong answer is saved")
+	eq(list[1].dueAt, 1000 + back, "it comes back ReturnAfterDays later")
+	eq(#MistakeRules.due(list, 1000 + back - 1, 5), 0, "not before")
+	eq(#MistakeRules.due(list, 1000 + back, 5), 1, "then it's due")
+	local again = MistakeRules.wrong(list, q("1"), 5000)
+	eq(#again, 1, "wrong again: still one entry")
+	eq(again[1].misses, 2, "missed twice")
+	eq(again[1].dueAt, 5000 + back, "wrong again: comes back later again")
+	local cleared, was = MistakeRules.right(again, "1")
+	check(was and #cleared == 0, "right: off the list")
+	local _, notOn = MistakeRules.right(again, "nope")
+	check(not notOn, "right on another question: nothing to clear")
+	local many = {}
+	for i = 1, Config.Mistakes.Keep + 5 do
+		many = MistakeRules.wrong(many, q(tostring(i)), i)
+	end
+	eq(#many, Config.Mistakes.Keep, "kept short")
+	local oldest = math.huge
+	for _, e in many do
+		oldest = math.min(oldest, e.wrongAt)
+	end
+	eq(oldest, 6, "the oldest mistakes go first")
+	local due = MistakeRules.due({
+		{ q = q("a"), wrongAt = 0, dueAt = 300, misses = 1 },
+		{ q = q("b"), wrongAt = 0, dueAt = 100, misses = 1 },
+		{ q = q("c"), wrongAt = 0, dueAt = 200, misses = 1 },
+	}, 1000, 2)
+	eq(#due, 2, "at most max")
+	eq(due[1].id, "b", "the longest waiting first")
+	local kept = MistakeRules.due({ { q = q("a"), wrongAt = 0, dueAt = 0, misses = 1 } }, 1, 5, function(x)
+		return x.id ~= "a"
+	end)
+	eq(#kept, 0, "outside the scope: left for later")
+	eq(MistakeRules.room(1), 1, "a one-question round can be a mistake")
+	eq(MistakeRules.room(3), math.min(2, Config.Mistakes.PerRound), "three questions: at most two back")
+	eq(MistakeRules.room(7), Config.Mistakes.PerRound, "never more than PerRound")
+	eq(#MistakeRules.clean("junk"), 0, "junk in the DataStore: nothing")
+	eq(#MistakeRules.clean({ { q = q("x"), wrongAt = 1, dueAt = 2 }, { q = { id = "" }, wrongAt = 1, dueAt = 2 }, 5 }), 1, "broken entries dropped")
+	local long = q("z")
+	long.prompt = string.rep("x", 5000)
+	check(#MistakeRules.slim(long).prompt <= 600, "saved questions are trimmed")
+
+end
+do
+	local EventRules = load("EventRules")
+	-- tutor events
+	local off = EventRules.parse(nil)
+	check(off.doubleXp == false and off.liveQuizAt == nil, "missing events: all off")
+	check(EventRules.parse("junk").doubleXp == false, "junk events: off")
+	check(EventRules.parse({ double_xp = "yes" }).doubleXp == false, "only true switches double XP on")
+	local on = EventRules.parse({ double_xp = true, live_quiz_at = "2026-12-20T16:00:00Z" })
+	check(on.doubleXp, "double XP on")
+	eq(on.liveQuizAt, IsoTime.parse("2026-12-20T16:00:00Z"), "the live quiz time is read")
+	eq(EventRules.parse({ live_quiz_at = 0 }).liveQuizAt, nil, "no time: no quiz")
+	eq(EventRules.parse({ live_quiz_at = "soon" }).liveQuizAt, nil, "a broken time: no quiz")
+	eq(EventRules.phase(100, nil), "none", "no quiz set")
+	eq(EventRules.phase(99, 100), "soon", "before the start")
+	eq(EventRules.phase(100, 100), "now", "at the start")
+	eq(EventRules.phase(100 + Config.Events.LiveQuiz.LateSeconds + 1, 100), "over", "too late: not run")
+	local w = EventRules.warnings(1000, 1000 - 400, 1000 - 30)
+	check(#w >= 2 and w[1] > w[#w], "warnings in order, the earliest first")
+	eq(#EventRules.warnings(1000, 1000 - 30, 1000 - 29), 0, "each warning only once")
+	eq(EventRules.xpShown(1.5, false), 1.5, "no event: the boost as it is")
+	if Config.Events.DoubleXpOverCap then
+		eq(EventRules.xpShown(Config.Boosts.MaxXp, true), Config.Boosts.MaxXp * 2, "double XP on top of the 2.75x cap: 5.5x")
+	else
+		eq(EventRules.xpShown(Config.Boosts.MaxXp, true), Config.Boosts.MaxXp, "double XP inside the cap")
+	end
+	local ranked = EventRules.rank({ { id = 1, right = 3, ms = 9000 }, { id = 2, right = 4, ms = 20000 }, { id = 3, right = 3, ms = 5000 } })
+	check(ranked[1].id == 2 and ranked[2].id == 3 and ranked[3].id == 1, "live quiz: most right, then fastest")
+	eq(EventRules.clock(65), "1:05", "countdown clock")
+	eq(EventRules.clock(3725), "1:02:05", "countdown clock with hours")
+
+	-- the new sound slots exist and are silent until picked
+	for _, name in { "Push", "PushHit", "PushChain", "PushFloat", "RingDrop", "RingOut", "MistakeBack", "LiveQuiz", "DoubleXp" } do
+		local e = Config.Sounds.Effects[name]
+		check(e ~= nil and e.id == "" and e.volume <= 0.4, name .. ": an empty, calm slot")
+	end
+	eq(SoundKit.matchSound("quiz", { again = true }), "MistakeBack", "a returning mistake has its sound")
+	eq(SoundKit.matchSound("quiz", {}), nil, "a normal question doesn't")
+	check(Config.DayNight.Stars > 0 and #Config.DayNight.AuroraColors >= 2, "a night sky with stars and an aurora")
 end
 
 print(string.format("%s %d passed, %d failed", if failed == 0 then "[OK]" else "[!]", passed, failed))

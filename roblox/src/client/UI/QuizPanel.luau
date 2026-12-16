@@ -85,10 +85,13 @@ function QuizPanel.mount(gui: ScreenGui, toast: (string, string?) -> ())
 			hideToken += 1
 			current = data
 			picked = nil
-			header.Text = string.format("%sQUESTION %d OF %d%s", if data.game then string.upper(tostring(data.game)) .. ":  " else "", data.index, data.of, if data.topic then "  -  " .. tostring(data.topic) else "")
-			stroke.Color = UI.C.Gold
+			header.Text = string.format("%sQUESTION %d OF %d%s", if data.game then string.upper(tostring(data.game)) .. ":  " else "", data.index, data.of,
+				if data.again then "  -  BACK FROM A PAST MISTAKE" elseif data.topic then "  -  " .. tostring(data.topic) else "")
+			stroke.Color = if data.again then UI.C.Sky else UI.C.Gold
 			prompt.Text = tostring(data.prompt)
-			feedback.Text = "Fastest right answer gets the best gear!"
+			feedback.Text = if data.again then "You missed this one a few days ago. Get it right and it's done."
+				elseif type(data.hint) == "string" then data.hint
+				else "Fastest right answer gets the best gear!"
 			setButtons(data.options or {})
 			card.Visible = true
 			timerFill.Size = UDim2.fromScale(1, 1)

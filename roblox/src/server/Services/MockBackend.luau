@@ -270,10 +270,28 @@ local function minigame(action: string, body: { [string]: any }): (boolean, numb
 	return true, 200, matchState(id, m, { draw = #winners == 0 })
 end
 
+-- Tutor events in test mode: set attributes on Workspace in Studio (Properties > Attributes) while playing:
+--   TestDoubleXp   (bool)    true = exam week double XP is on
+--   TestLiveQuizIn (number)  a live quiz starts this many seconds after you set it (0 or nothing = none)
+local liveQuiz: { setTo: number, at: number }? = nil
+local function isoUtc(t: number): string
+	return os.date("!%Y-%m-%dT%H:%M:%SZ", t) :: string
+end
+local function mockEvents(): { [string]: any }
+	local double = workspace:GetAttribute("TestDoubleXp") == true
+	local quizIn = tonumber(workspace:GetAttribute("TestLiveQuizIn"))
+	if not quizIn or quizIn <= 0 then
+		liveQuiz = nil
+	elseif not liveQuiz or liveQuiz.setTo ~= quizIn then
+		liveQuiz = { setTo = quizIn, at = os.time() + math.floor(quizIn) }
+	end
+	return { double_xp = double, live_quiz_at = if liveQuiz then isoUtc(liveQuiz.at) else nil }
+end
+
 function MockBackend.handle(action: string, body: { [string]: any }): (boolean, number, any)
 	task.wait(0.2) -- feel like a real network call
 	if action == "ping" then
-		return true, 200, { ok = true, api = 6, db = 6, mock = true }
+		return true, 200, { ok = true, api = 6, db = 6, mock = true, events = mockEvents() }
 	elseif string.sub(action, 1, 9) == "minigame_" then
 		return minigame(action, body)
 	elseif action == "duel_result" then

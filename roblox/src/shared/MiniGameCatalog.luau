@@ -47,6 +47,14 @@ local function orbText(): { string }
 	return out
 end
 
+local function pushText(): { string }
+	local out = {}
+	for _, e in Config.Edges.push do
+		table.insert(out, string.format("%s: %gx push, every %gs", e.Name, e.Power, e.Cooldown))
+	end
+	return out
+end
+
 Catalog.List = {
 	{
 		id = "falling_tiles", label = "Falling Tiles", questions = 1, edges = "falling_tiles", edgeText = tilesText(),
@@ -69,8 +77,13 @@ Catalog.List = {
 		modes = { ["1v1"] = true, team = true, ffa = true },
 	},
 	{
+		id = "push_off", label = "Push Off", questions = 1, edges = "push", edgeText = pushText(),
+		blurb = "Push everyone off a shrinking platform. A fast right answer gives the strongest push. Last one standing wins.",
+		modes = { ["1v1"] = true, team = true, ffa = true },
+	},
+	{
 		id = "duel", label = "Duel Arena", questions = 1, edges = "fight", edgeText = fightText(),
-		blurb = "A revision duel: each round, the first right answer strikes. Last one with health wins. 1v1 only.",
+		blurb = "A revision duel: each round, the first right answer strikes. Push them off the ring too. Last one with health wins. 1v1 only.",
 		modes = { ["1v1"] = true },
 	},
 } :: { Game }

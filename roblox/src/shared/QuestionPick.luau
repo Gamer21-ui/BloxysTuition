@@ -14,6 +14,7 @@ export type Question = {
 	course: string?, -- "O Level Computer Science" (website questions), for Scope.matches
 	number: string?, -- the chapter number ("12")
 	fromSite: boolean, -- from the website (its answers can go back to it)
+	again: boolean?, -- a question they got wrong before, back again (MistakeService)
 }
 
 function QuestionPick.usable(q: any): boolean

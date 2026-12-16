@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Owner = require(ReplicatedStorage.Shared.Owner)
+local EventRules = require(ReplicatedStorage.Shared.EventRules)
 local UI = require(script.Parent.Kit)
 local ClientState = require(script.Parent.Parent.ClientState)
 
@@ -22,6 +23,8 @@ local tokensLabel: TextLabel
 local boostLabel: TextLabel
 local levelLabel: TextLabel
 local ownerTag: TextLabel
+local eventPill: TextLabel
+local events: { [string]: any } = {}
 local ownerLook = false
 local linkButton: TextButton
 local testBadge: TextLabel
@@ -159,6 +162,42 @@ function Hud.mount(gui: ScreenGui, actions: Actions)
 		end
 	end, { Parent = testBadge, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -3, 0.5, 0), Size = UDim2.fromOffset(86, 22), TextSize = 13 })
 
+	-- the tutor's events (EventService): exam week double XP, and the countdown to a live quiz
+	eventPill = UI.text({
+		Parent = gui,
+		Text = "",
+		Font = UI.F.Bold,
+		TextSize = 15,
+		TextColor3 = UI.C.Night,
+		BackgroundColor3 = UI.C.Gold,
+		BackgroundTransparency = 0,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 12),
+		Size = UDim2.fromOffset(360, 28),
+		Visible = false,
+	})
+	UI.corner(14).Parent = eventPill
+	task.spawn(function()
+		while eventPill.Parent do
+			local parts = {}
+			if events.doubleXp then
+				table.insert(parts, "EXAM WEEK: DOUBLE XP")
+			end
+			if events.live then
+				table.insert(parts, "LIVE QUIZ NOW")
+			elseif type(events.liveQuizAt) == "number" then
+				local left = events.liveQuizAt - workspace:GetServerTimeNow()
+				if left > 0 and left < 24 * 3600 then
+					table.insert(parts, "LIVE QUIZ IN " .. EventRules.clock(left))
+				end
+			end
+			eventPill.Text = table.concat(parts, "   |   ")
+			eventPill.Visible = #parts > 0
+			task.wait(1)
+		end
+	end)
+
 	menu = UI.new("Frame", {
 		Parent = gui,
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -243,8 +282,14 @@ function Hud.update(state: { [string]: any })
 			nameLabel.TextColor3 = UI.C.White
 		end
 	end
+	events = if type(state.events) == "table" then state.events :: any else {}
 	local b = state.boost
-	boostLabel.Text = if a.linked and b then string.format("Boost: %.2fx XP, %.2fx coins", b.xp or 1, b.coins or 1) else ""
+	if a.linked and b and events.doubleXp then
+		-- exam week: the website doubles the XP on top of the boost (Config.Events.DoubleXpOverCap)
+		boostLabel.Text = string.format("Boost: %.2fx XP x2 = %.2fx, %.2fx coins", b.xp or 1, EventRules.xpShown(b.xp or 1, true), b.coins or 1)
+	else
+		boostLabel.Text = if a.linked and b then string.format("Boost: %.2fx XP, %.2fx coins", b.xp or 1, b.coins or 1) else ""
+	end
 end
 
 return Hud

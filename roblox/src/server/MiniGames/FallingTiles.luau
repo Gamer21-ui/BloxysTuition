@@ -2,10 +2,12 @@
 -- Falling Tiles: everyone stands on a grid of tiles; tiles flash and drop, faster and faster.
 -- Last one standing wins (team mode: last team with someone standing). Works for 1v1, team and ffa.
 -- Gear from the question round (Config.Edges.falling_tiles): faster feet and higher jumps; the top tier also has a
--- safety net that catches one fall (back onto a tile that isn't falling).
+-- safety net that catches one fall (back onto a tile that isn't falling). Everyone also has a push glove (Push.luau),
+-- as strong as their question-round tier.
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Common = require(script.Parent.Common)
+local Push = require(script.Parent.Push)
 local Rules = require(game:GetService("ReplicatedStorage").Shared.MiniGameRules)
 local TileFloor = require(ServerScriptService.Server.Builders.Arena.TileFloor)
 local Theme = require(game:GetService("ReplicatedStorage").Shared.Theme)
@@ -45,25 +47,18 @@ local Game: Common.Game = {
 			local e = Common.edge(ctx, "falling_tiles", p)
 			Common.applyMove(p, e.Speed, e.Jump)
 		end
+		-- the push glove: its strength follows the same question-round tier (Config.Edges.push)
+		local pushes = Push.arm({
+			players = ctx.players,
+			tiers = ctx.tiers,
+			teams = ctx.teams,
+			isIn = function(p: Player): boolean
+				return alive[p] == true
+			end,
+		})
 
 		local function sidesLeft(): number
-			if ctx.teams then
-				local seen: { [number]: boolean } = {}
-				local n = 0
-				for p in alive do
-					local t = ctx.teams[p.UserId]
-					if t and not seen[t] then
-						seen[t] = true
-						n += 1
-					end
-				end
-				return n
-			end
-			local n = 0
-			for _ in alive do
-				n += 1
-			end
-			return n
+			return Common.sidesLeft(ctx, alive)
 		end
 
 		local remaining = table.clone(tiles)
@@ -130,37 +125,8 @@ local Game: Common.Game = {
 		end
 
 		-- ranking: survivors first, then the last ones out
-		local ranking: { { number } } = {}
-		if ctx.teams then
-			local winners, losers = {}, {}
-			local winTeam: number? = nil
-			for p in alive do
-				winTeam = ctx.teams[p.UserId]
-			end
-			if winTeam and sidesLeft() == 1 then
-				for _, p in ctx.players do
-					table.insert(if ctx.teams[p.UserId] == winTeam then winners else losers, p.UserId)
-				end
-				ranking = { winners, losers }
-			else
-				local all = {}
-				for _, p in ctx.players do
-					table.insert(all, p.UserId)
-				end
-				ranking = { all } -- draw
-			end
-		else
-			local survivors = {}
-			for p in alive do
-				table.insert(survivors, p.UserId)
-			end
-			if #survivors > 0 then
-				table.insert(ranking, survivors)
-			end
-			for i = #outOrder, 1, -1 do
-				table.insert(ranking, outOrder[i])
-			end
-		end
+		local ranking = Common.lastStanding(ctx, alive, outOrder)
+		pushes.stop()
 		arena:Destroy()
 		return ranking
 	end,

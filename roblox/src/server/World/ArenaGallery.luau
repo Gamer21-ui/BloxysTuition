@@ -26,6 +26,10 @@ local BUILD: { { id: string, make: (CFrame) -> Model } } = {
 	{ id = "obby", make = function(cf)
 		return (require(Arena.ObbyCourse) :: any)(cf, Config.Obby.Gates)
 	end },
+	{ id = "push_off", make = function(cf)
+		local m = (require(Arena.PushPlatform) :: any)(cf)
+		return m
+	end },
 	{ id = "duel", make = function(cf)
 		return (require(Arena.DuelRing) :: any)(cf)
 	end },

@@ -54,7 +54,9 @@ end
 -- remote sends them: a question's result, being out, the match's end (only with other players), or a named
 -- effect the game asks for ("sfx": Countdown, Go, Orb, GateOpen...).
 function SoundKit.matchSound(kind: string, data: any): string?
-	if kind == "quizResult" and type(data) == "table" then
+	if kind == "quiz" and type(data) == "table" and data.again == true then
+		return "MistakeBack" -- a question they got wrong before is back
+	elseif kind == "quizResult" and type(data) == "table" then
 		return if data.right == true then "Correct" else "Wrong"
 	elseif kind == "out" then
 		return "Knockout"

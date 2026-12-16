@@ -30,6 +30,7 @@ local GAMES: { [string]: Common.Game } = {
 	orb_rush = require(script.Parent.Parent.MiniGames.OrbRush) :: any,
 	quiz_battle = require(script.Parent.Parent.MiniGames.QuizBattle) :: any,
 	obby = require(script.Parent.Parent.MiniGames.ObbyOfKnowledge) :: any,
+	push_off = require(script.Parent.Parent.MiniGames.PushOff) :: any,
 	duel = require(script.Parent.Parent.MiniGames.DuelArena) :: any,
 }
 local QuizRound = require(script.Parent.Parent.MiniGames.QuizRound)
@@ -153,7 +154,7 @@ local function questionRound(ctx: Common.Context, entry: Catalog.Game): { [numbe
 			local q = qs[p] and qs[p][i]
 			if q and Common.present(p) then
 				QuizRound.ask(p, q)
-				ctx.sendTo(p, "quiz", { id = q.id, index = i, of = entry.questions, prompt = q.prompt, options = q.options, topic = q.topic, seconds = R.AnswerSeconds, game = entry.label })
+				ctx.sendTo(p, "quiz", Questions.card(q, i, entry.questions, R.AnswerSeconds, entry.label))
 			end
 		end
 		local started = os.clock()
@@ -485,6 +486,11 @@ function MiniGameService.inMatch(player: Player): boolean
 	return inMatch[player] ~= nil
 end
 
+-- in a match, waiting in a queue or on the 1v1 pad (the hub's live quiz leaves them out)
+function MiniGameService.busy(player: Player): boolean
+	return inMatch[player] ~= nil or queueOf(player) ~= nil or (MiniGameService.onPad ~= nil and MiniGameService.onPad(player))
+end
+
 -- start a match for players chosen elsewhere (the 1v1 pad), with a scope for its questions
 function MiniGameService.runMatch(gameId: string, mode: string, players: { Player }, scope: Scope.Scope?)
 	for _, p in players do
@@ -508,6 +514,9 @@ function MiniGameService.join(player: Player, gameId: any, mode: any): (boolean,
 	end
 	if inMatch[player] then
 		return false, "You're already in a match."
+	end
+	if player:GetAttribute("InLiveQuiz") then
+		return false, "The live quiz is on. Join a game when it's over."
 	end
 	if queueOf(player) == key then
 		return true, "You're already in this queue."

@@ -122,6 +122,13 @@ Config.Edges = {
 		{ Name = "Orb Magnet", Speed = 16, Magnet = 7, Points = 1 },
 		{ Name = "Mega Magnet", Speed = 19, Magnet = 15, Points = 1.5 },
 	},
+	-- the push glove (Push Off, Falling Tiles, Duel Arena): how hard it pushes (x Config.Push.Speed), seconds between
+	-- pushes and how far it reaches. A fast right answer gives the strongest push, a wrong one the weakest.
+	push = {
+		{ Name = "Push Glove", Power = 1, Cooldown = 1.3, Reach = 7 },
+		{ Name = "Big Push Glove", Power = 1.35, Cooldown = 1.1, Reach = 8 },
+		{ Name = "Mega Push Glove", Power = 1.8, Cooldown = 0.9, Reach = 9.5 },
+	},
 } :: { [string]: { { [string]: any } } }
 
 -- Obby of Knowledge: a sky course; each gate opens when you answer its question (from the website's question
@@ -143,6 +150,68 @@ Config.Duel = {
 	AnswerSeconds = 10,
 	Strike = 30, -- damage of a full strike with the normal book (x the gear's Damage)
 	SlowStrike = 0.5, -- a right answer that wasn't first strikes this much
+	-- the push glove is out during the duel too (Config.Push): pushed off the ring = this share of your duel
+	-- health lost, and back onto your podium
+	RingOut = 0.15,
+}
+
+-- The push (Shared/PushRules, server MiniGames/Push): click to push whoever is in front of you. Everything runs on
+-- the server; the caps below keep it funny without flinging anyone forever.
+Config.Push = {
+	Speed = 48, -- sideways speed of a normal push (studs/s), x the glove's Power (Config.Edges.push)
+	Lift = 16, -- and a little upwards
+	MaxSpeed = 95, -- [cap] no push, chain or float ever moves anyone faster than this
+	Seconds = 0.2, -- [cap] how long the push force acts; after that it's just the character falling
+	Cone = 0.35, -- who counts as "in front": the dot product with where you look (0.35 = about 70 degrees each side)
+	Immune = 0.9, -- [cap] seconds a pushed player can't be pushed again (no juggling)
+	-- chain pushes: a pushed player who bumps into another pushes them too, with some of the force
+	ChainShare = 0.6,
+	ChainDepth = 2, -- [cap] at most this many bumps after the first push
+	ChainRadius = 3.6, -- studs between two players that counts as a bump
+	ChainMinSpeed = 18, -- slower than this, a pushed player no longer bumps anyone
+	-- now and then a push makes the target sit in the air for a moment, then fall
+	FloatChance = 0.15,
+	FloatHeight = 5,
+	FloatSeconds = 1.2, -- [cap] in the air at most this long
+	FloatCooldown = 8, -- [cap] seconds before the same player can float again
+}
+
+-- Push Off: everyone gets a push glove on a round platform that shrinks ring by ring. Pushed off = out (team mode:
+-- uneven teams give the smaller side extra lives, as in Falling Tiles). Last one (or team) standing wins.
+Config.PushOff = {
+	Rings = { 64, 52, 40, 30, 20 }, -- the platform's discs, outside in (diameters); the outer one drops first
+	ShrinkFrom = 30, -- seconds after the start before the first ring drops
+	ShrinkEvery = 20, -- then one ring every this many seconds (the last disc always stays)
+	WarnSeconds = 3, -- a ring flashes this long before it drops
+	Seconds = 140, -- time limit: whoever is still on then shares the win
+	FallDepth = 14, -- this far below the platform = out
+}
+
+-- Mistakes come back: a question a student got wrong in a question round comes back in a later one, ReturnAfterDays
+-- days later, until they get it right (wrong again = another ReturnAfterDays). Kept per student in a DataStore.
+Config.Mistakes = {
+	ReturnAfterDays = 3,
+	PerRound = 2, -- at most this many returning mistakes in one question round (and at most half of it, rounded up)
+	Keep = 40, -- at most this many saved per student (the oldest go first)
+}
+
+-- Tutor events, switched on in the website's Tutor HQ and read from the game API's `events` field
+-- ({ double_xp, live_quiz_at }); missing = off. The game asks the website every PollSeconds.
+Config.Events = {
+	PollSeconds = 60,
+	-- Exam week double XP: the website doubles the XP it pays. It does that on top of the boost cap: a student
+	-- at the 2.75x cap earns 2.75 x 2 = 5.5x during exam week (the website's daily XP cap still applies after).
+	-- If the website ever applies it inside the cap instead, set this to false so the HUD shows the same number.
+	DoubleXpOverCap = true,
+	-- the live quiz in the hub: everyone on the server who isn't in a match answers the same number of questions
+	-- (each from their own subjects, mistakes due first) at the time the tutor set
+	LiveQuiz = {
+		Questions = 5,
+		AnswerSeconds = 15,
+		ShowAnswerSeconds = 3,
+		WarnAt = { 300, 60, 30, 10 }, -- seconds before the start: a message to everyone
+		LateSeconds = 120, -- a server that sees the start time later than this doesn't run it (it's over)
+	},
 }
 
 -- Sprinting (hold Shift, or the Sprint button on touch screens). Off during mini-games, so matches stay fair.
@@ -294,6 +363,12 @@ Config.Convert = {
 Config.DayNight = {
 	CycleMinutes = 20, -- change this to make days longer or shorter
 	Enabled = true,
+	-- the night sky (client DayNight): stars, and a slow aurora of a few glowing ribbons. Light on performance:
+	-- the aurora is 3 ribbons (Beams), moved a little 10 times a second, only while it's night.
+	Stars = 3000, -- Sky.StarCount at full night (Roblox draws them; 0 by day)
+	Aurora = true,
+	AuroraHeight = 700, -- studs above the hub
+	AuroraColors = { Color3.fromRGB(64, 255, 170), Color3.fromRGB(80, 200, 255), Color3.fromRGB(190, 120, 255) },
 }
 
 -- ---------------------------------------------------------------- sound
@@ -371,6 +446,17 @@ Config.Sounds = {
 		-- to it), and a short sound where it stands when it's finished (the owner hears it anywhere)
 		Building = { id = "", volume = 0.12, range = 70 }, -- [SILENT] a LOOPABLE soft construction sound (tapping, sawing)
 		BuildDone = { id = "rbxassetid://158050602", volume = 0.35, range = 120 }, -- [CANDIDATE] a short "done" chime
+		-- the push glove (Push Off, Falling Tiles, Duel Arena): heard in the world near the players
+		Push = { id = "", volume = 0.2, range = 60 }, -- [SILENT] a push: a short soft whoosh or "hup"
+		PushHit = { id = "", volume = 0.22, range = 60 }, -- [SILENT] the push lands on someone: a soft bump
+		PushChain = { id = "", volume = 0.18, range = 60 }, -- [SILENT] a pushed player bumps into another: a lighter bump
+		PushFloat = { id = "", volume = 0.2, range = 60 }, -- [SILENT] the funny one: a player sits in the air (a "boing" / float)
+		RingDrop = { id = "", volume = 0.2, range = 90 }, -- [SILENT] Push Off: the outer ring of the platform drops
+		RingOut = { id = "", volume = 0.25 }, -- [SILENT] Duel Arena: you were pushed off the ring (to you)
+		-- question rounds and tutor events (to you)
+		MistakeBack = { id = "", volume = 0.2 }, -- [SILENT] a question you got wrong before comes back
+		LiveQuiz = { id = "", volume = 0.3 }, -- [SILENT] the tutor's live quiz starts in the hub (to everyone in it)
+		DoubleXp = { id = "", volume = 0.3 }, -- [SILENT] exam week double XP switches on (to everyone)
 	} :: { [string]: SoundEntry },
 
 	-- pets saying something now and then: OFF by default (PetsEnabled), and rare when on

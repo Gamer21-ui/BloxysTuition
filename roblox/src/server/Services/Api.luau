@@ -27,7 +27,7 @@ local Api = {}
 Api.Path = "/api/game"
 Api.KeyHeader = "x-game-key"
 Api.Actions = {
-	ping = true, -- {} -> { ok, api, db, time }
+	ping = true, -- {} -> { ok, api, db, time, events? = { double_xp, live_quiz_at } } (events: the tutor's, missing = off)
 	link = true, -- { roblox_id, code } -> { ok, ...profile } or { ok = false, error = "bad_code", message }
 	profile = true, -- { roblox_id } -> { linked, name, tier, coins, tokens, weeks_enrolled, ... }
 	wallet = true, -- { roblox_id } -> { linked, tokens, coins, today, week, minigames }
@@ -211,7 +211,7 @@ local function codeOf(data: any): string?
 end
 
 -- quick = one try, no retries (for calls a player is waiting on, like a match's questions)
-function Api.request(action: string, body: { [string]: any }, quick: boolean?): Result
+local function send(action: string, body: { [string]: any }, quick: boolean?): Result
 	assert(Api.Actions[action], "unknown API action " .. action)
 	body.action = action
 	local s = settings()
@@ -274,6 +274,18 @@ function Api.request(action: string, body: { [string]: any }, quick: boolean?): 
 			}
 		end
 	end
+end
+
+-- Tutor events (EventService): any answer that carries `events` ({ double_xp, live_quiz_at }) is passed on.
+Api.onEvents = nil :: ((raw: any, action: string) -> ())?
+
+function Api.request(action: string, body: { [string]: any }, quick: boolean?): Result
+	local r = send(action, body, quick)
+	local hook = Api.onEvents
+	if hook and r.ok and type(r.data) == "table" and type(r.data.events) == "table" then
+		task.spawn(hook, r.data.events, action)
+	end
+	return r
 end
 
 -- ---------------------------------------------------------------- normalizers
@@ -387,6 +399,15 @@ end
 -- is everything set up? { ok, api, db, time }; a 503 means the website's SQL update isn't installed
 function Api.ping(): Result
 	return Api.request("ping", {})
+end
+
+-- The tutor's events from the ping: ok (the website answered), and its `events` field as sent (nil = none)
+function Api.events(): (boolean, any)
+	local r = Api.ping()
+	if not r.ok or type(r.data) ~= "table" then
+		return false, nil
+	end
+	return true, r.data.events
 end
 
 -- Called once when the server starts: if the website says it is older than Api.Version (api or db), the v6

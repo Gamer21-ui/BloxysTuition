@@ -138,6 +138,55 @@ function Common.outline(player: Player, team: number?)
 	end
 end
 
+-- how many sides are still standing: players (or teams, in team mode) with someone in `alive`
+function Common.sidesLeft(ctx: Context, alive: { [Player]: boolean }): number
+	local seen: { [number]: boolean } = {}
+	local n = 0
+	for p in alive do
+		local side = if ctx.teams then ctx.teams[p.UserId] or 0 else p.UserId
+		if not seen[side] then
+			seen[side] = true
+			n += 1
+		end
+	end
+	return n
+end
+
+-- the ranking of a last-one-standing game: survivors first (team mode: the whole team still standing wins, more
+-- than one team left = a draw), then the ones who went out, last out first. outOrder: groups, first out first.
+function Common.lastStanding(ctx: Context, alive: { [Player]: boolean }, outOrder: { { number } }): { { number } }
+	local ranking: { { number } } = {}
+	if ctx.teams then
+		local winTeam: number? = nil
+		for p in alive do
+			winTeam = ctx.teams[p.UserId]
+		end
+		if winTeam and Common.sidesLeft(ctx, alive) == 1 then
+			local winners, losers = {}, {}
+			for _, p in ctx.players do
+				table.insert(if ctx.teams[p.UserId] == winTeam then winners else losers, p.UserId)
+			end
+			return { winners, losers }
+		end
+		local all = {}
+		for _, p in ctx.players do
+			table.insert(all, p.UserId)
+		end
+		return { all } -- draw
+	end
+	local survivors = {}
+	for p in alive do
+		table.insert(survivors, p.UserId)
+	end
+	if #survivors > 0 then
+		table.insert(ranking, survivors)
+	end
+	for i = #outOrder, 1, -1 do
+		table.insert(ranking, outOrder[i])
+	end
+	return ranking
+end
+
 -- Spread n spawn points in a circle of radius r round the centre, facing in.
 function Common.ring(center: CFrame, n: number, r: number): { CFrame }
 	local list = {}
