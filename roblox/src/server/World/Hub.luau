@@ -19,6 +19,11 @@ Hub.PlotSize = Catalog.PlotSize
 Hub.PlotRadius = 550
 Hub.PlotCount = 8
 Hub.PlazaRadius = 40
+-- where the plaza's features stand (degrees round the plaza, studs from the centre); the intro flies past them too
+Hub.KioskAngles = { link = 200, build = 180, convert = 160 }
+Hub.KioskRadius = { link = 24, build = 30, convert = 24 }
+Hub.MatchPadAngles = { -25, 0, 25 } -- one per Config.MiniGames.ModeOrder entry, in order
+Hub.MatchPadRadius = 26
 
 export type Built = {
 	folder: Folder,
@@ -360,15 +365,16 @@ function Hub.build(): Built
 	end
 
 	-- kiosks facing the spawn: link, build menu and converter
-	local linkScreen = kiosk(folder, CFrame.lookAt(dir(200) * 24, Vector3.zero), "LINK", C.Glow)
-	local convertScreen = kiosk(folder, CFrame.lookAt(dir(160) * 24, Vector3.zero), "CONVERT", C.Token)
-	local buildScreen = kiosk(folder, CFrame.lookAt(dir(180) * 30, Vector3.zero), "BUILD", C.Gold)
+	local KA, KR = Hub.KioskAngles, Hub.KioskRadius
+	local linkScreen = kiosk(folder, CFrame.lookAt(dir(KA.link) * KR.link, Vector3.zero), "LINK", C.Glow)
+	local convertScreen = kiosk(folder, CFrame.lookAt(dir(KA.convert) * KR.convert, Vector3.zero), "CONVERT", C.Token)
+	local buildScreen = kiosk(folder, CFrame.lookAt(dir(KA.build) * KR.build, Vector3.zero), "BUILD", C.Gold)
 
 	-- mini-game pads on the other side
 	local pads = {}
 	for i, mode in Config.MiniGames.ModeOrder do
-		local d = dir(-25 + (i - 1) * 25)
-		local cf = CFrame.lookAt(d * 26, Vector3.zero)
+		local d = dir(Hub.MatchPadAngles[i] or (-25 + (i - 1) * 25))
+		local cf = CFrame.lookAt(d * Hub.MatchPadRadius, Vector3.zero)
 		local pad = Kit.glow(Kit.cylinder(folder, 0.3, 9, cf * CFrame.new(0, 0.95, 0), C.Sky), C.Sky, 16)
 		Kit.cylinder(folder, 0.3, 10.5, cf * CFrame.new(0, 0.65, 0), C.Navy)
 		local sign = Kit.block(folder, Vector3.new(7, 2.8, 0.4), cf * CFrame.new(0, 7.5, 5), C.Navy)

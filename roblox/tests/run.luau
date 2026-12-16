@@ -451,61 +451,95 @@ check(jump < 15, "the camera never jumps more than 15 studs in a tenth of a seco
 local x1, y1, z1 = Cine.camera(-5)
 local x2, y2, z2 = Cine.camera(0)
 check(x1 == x2 and y1 == y2 and z1 == z2, "before the first key it holds the first pose")
--- the fly-past (12-31 s): the player's plot, the arena row, the 1v1 pad, then on toward the plaza swoop
+-- the fly-pasts: 12-31 s the player's plot, the arena row, the 1v1 pad; 68-81 s the book, kiosks, match pads
 local function spot(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, size: number)
 	return { from = { x = x1, y = y1, z = z1 }, to = { x = x2, y = y2, z = z2 }, size = size }
 end
-local padA = math.rad(Config.DuelPad.Angle)
-local padX, padZ = math.sin(padA) * Config.DuelPad.Distance, math.cos(padA) * Config.DuelPad.Distance
+local function round(deg: number, r: number, y: number): (number, number, number)
+	return math.sin(math.rad(deg)) * r, y, math.cos(math.rad(deg)) * r
+end
+local padX, _, padZ = round(Config.DuelPad.Angle, Config.DuelPad.Distance, 0)
+local k1x, k1y, k1z = round(200, 24, 3)
+local k2x, k2y, k2z = round(160, 24, 3)
+local m1x, m1y, m1z = round(-25, 26, 1)
+local m2x, m2y, m2z = round(25, 26, 1)
 local allSpots = {
 	plot = spot(0, 0, 550, 0, 0, 550, 300),
 	arenas = spot(-4000, 400, 0, -2960, 400, 0, 92),
 	pad = spot(padX, 0, padZ, padX, 0, padZ, 18),
+	book = spot(0, 14, 0, 0, 14, 0, 14),
+	kiosks = spot(k1x, k1y, k1z, k2x, k2y, k2z, 22),
+	match = spot(m1x, m1y, m1z, m2x, m2y, m2z, 22),
 }
-local tour = Cine.tour(allSpots)
-check(#tour == 3 and tour[1].spot == allSpots.plot and tour[2].spot == allSpots.arenas and tour[3].spot == allSpots.pad, "the fly-past goes plot, arenas, pad")
-check(tour[1].from == 12 and tour[1].to == tour[2].from and tour[2].to == tour[3].from and tour[3].to <= CC.TourOutTo and CC.TourOutTo == 34, "it runs 12 s on without gaps and hands over to the swoop at 34 s")
+local tours = Cine.tour(allSpots)
+local g1, g2 = tours[1], tours[2]
+check(#tours == 2 and #g1.stretches == 3 and #g2.stretches == 3, "two fly-pasts of three spots each")
+check(g1.stretches[1].spot == allSpots.plot and g1.stretches[2].spot == allSpots.arenas and g1.stretches[3].spot == allSpots.pad, "first: plot, arenas, pad")
+check(g2.stretches[1].spot == allSpots.book and g2.stretches[2].spot == allSpots.kiosks and g2.stretches[3].spot == allSpots.match, "then: book, kiosks, match pads")
+check(g1.stretches[1].from == 12 and g1.outTo == 34 and g2.stretches[1].from == CC.TitlesOutAt + CC.TitlesOutSeconds and g2.outTo == CC.StoryAt,
+	"the first runs 12 s to the swoop at 34 s, the second from the titles' end to the story line")
+for gi, g in tours do
+	for i = 1, #g.stretches - 1 do
+		check(g.stretches[i].to == g.stretches[i + 1].from, "fly-past " .. gi .. " has no gaps (" .. i .. ")")
+	end
+end
 local function lookAt(t: number, tr: any): (number, number, number)
 	local _, _, _, lx, ly, lz = Cine.camera(t, tr)
 	return lx, ly, lz
 end
-local lx, _, lz = lookAt(17, tour)
+local lx, _, lz = lookAt(17, tours)
 check(math.abs(lx) < 1 and math.abs(lz - 550) < 1, "after the glide down it looks at the player's plot")
-local ax, ay = lookAt(22.5, tour)
+local ax, ay = lookAt(22.5, tours)
 check(ax > -4000 and ax < -2960 and ay > 390, "then it tracks along the arena row in the sky")
-local qx, _, qz = lookAt(29, tour)
+local qx, _, qz = lookAt(29, tours)
 check(math.abs(qx - padX) < 1 and math.abs(qz - padZ) < 1, "then it looks at the 1v1 pad")
-local cx, cy, cz = Cine.camera(29, tour)
+local cx, cy, cz = Cine.camera(29, tours)
 check(math.sqrt((cx - padX) ^ 2 + (cz - padZ) ^ 2) < 80 and cy < 60, "close to the pad")
-local kx, ky, kz = Cine.camera(CC.TourOutTo)
-local tx, ty, tz = Cine.camera(CC.TourOutTo, tour)
-check(kx == tx and ky == ty and kz == tz, "at 34 s it is back on the planned path for the swoop")
-local fx, fy, fz = Cine.camera(12, tour)
-local gx, gy, gz = Cine.camera(12)
-check(math.abs(fx - gx) < 1e-6 and math.abs(fy - gy) < 1e-6 and math.abs(fz - gz) < 1e-6, "the fly-past starts from the aerial, no jump")
+local bx0, by0, bz0 = lookAt(71, tours)
+check(math.abs(bx0) < 1 and math.abs(by0 - 14.7) < 0.5 and math.abs(bz0) < 1, "after the titles it circles the book")
+local kx0, _, kz0 = lookAt(74.75, tours)
+check(kz0 < -20 and math.abs(kx0) < 2, "then past the kiosks")
+local mx0, _, mz0 = lookAt(79, tours)
+check(mz0 > 20 and math.abs(mx0) < 2, "then past the match pads")
+for _, at in { 34, 84 } do
+	local kx, ky, kz = Cine.camera(at)
+	local tx, ty, tz = Cine.camera(at, tours)
+	check(kx == tx and ky == ty and kz == tz, "at " .. at .. " s it is back on the planned path")
+end
+for _, at in { 12, 68 } do
+	local fx, fy, fz = Cine.camera(at, tours)
+	local gx, gy, gz = Cine.camera(at)
+	check(math.abs(fx - gx) < 1e-6 and math.abs(fy - gy) < 1e-6 and math.abs(fz - gz) < 1e-6, "the fly-past at " .. at .. " s starts from the path, no jump")
+end
+-- under the titles and the story line the camera keeps moving (no still holds)
+for _, span in { { 44, 62 }, { 62, 68 }, { 84, 100 } } do
+	local x1, y1, z1 = Cine.camera(span[1], tours)
+	local x2, y2, z2 = Cine.camera(span[2], tours)
+	check(math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2 + (z2 - z1) ^ 2) > 30, "the camera moves over " .. span[1] .. "-" .. span[2] .. " s")
+end
 -- smooth everywhere except the cuts between spots, which are hidden by a dip to black
-local bx, by, bz = Cine.camera(0, tour)
+local bx, by, bz = Cine.camera(0, tours)
 local badJump = 0
 for t = 0.1, CC.BarsOutAt, 0.1 do
-	local x, y, z = Cine.camera(t, tour)
+	local x, y, z = Cine.camera(t, tours)
 	local j = math.sqrt((x - bx) ^ 2 + (y - by) ^ 2 + (z - bz) ^ 2)
-	if j > 60 and Cine.dip(t, tour) < 0.75 and Cine.dip(t - 0.1, tour) < 0.75 then
+	if j > 60 and Cine.dip(t, tours) < 0.75 and Cine.dip(t - 0.1, tours) < 0.75 then
 		badJump = math.max(badJump, j)
 	end
 	bx, by, bz = x, y, z
 end
-eq(badJump, 0, "the fly-past only cuts (a jump over 60 studs in 0.1 s) while the picture is dipped to black")
-check(Cine.dip(tour[2].from, tour) == 1 and Cine.dip(tour[3].from, tour) == 1, "black at each cut")
-check(Cine.dip(12, tour) == 0 and Cine.dip(23, tour) == 0 and Cine.dip(40, tour) == 0, "no dip elsewhere")
--- a spot the server didn't send: its neighbours take its time; none at all: the general descent
+eq(badJump, 0, "the fly-pasts only cut (a jump over 60 studs in 0.1 s) while the picture is dipped to black")
+check(Cine.dip(g1.stretches[2].from, tours) == 1 and Cine.dip(g2.stretches[3].from, tours) == 1, "black at each cut")
+check(Cine.dip(12, tours) == 0 and Cine.dip(23, tours) == 0 and Cine.dip(50, tours) == 0 and Cine.dip(68, tours) == 0, "no dip elsewhere")
+-- a spot the server didn't send: its neighbours take its time; none at all: the Camera keys
 local noArenas = Cine.tour({ plot = allSpots.plot, pad = allSpots.pad })
-check(#noArenas == 2 and noArenas[1].to == noArenas[2].from and noArenas[2].from == 26.5, "no arenas: the plot holds until the pad")
+check(#noArenas == 1 and #noArenas[1].stretches == 2 and noArenas[1].stretches[1].to == 26.5, "no arenas: the plot holds until the pad")
 local onlyPad = Cine.tour({ pad = allSpots.pad })
-check(#onlyPad == 1 and onlyPad[1].from == 12 and onlyPad[1].glide == CC.Tour[1].glide, "only the pad: it takes the whole fly-past, gliding in")
+check(#onlyPad == 1 and onlyPad[1].stretches[1].from == 12 and onlyPad[1].stretches[1].glide == CC.Tours[1].stretches[1].glide, "only the pad: it takes the whole fly-past, gliding in")
 check(#Cine.tour({}) == 0, "no spots: no fly-past")
 local nx, ny, nz = Cine.camera(20, Cine.tour({}))
-local mx, my, mz = Cine.camera(20)
-check(nx == mx and ny == my and nz == mz, "no spots: the general descent runs")
+local ox, oy, oz = Cine.camera(20)
+check(nx == ox and ny == oy and nz == oz, "no spots: the general descent runs")
 eq(Cine.ramp(5, 0, 10), 0.5, "ramp halfway")
 check(Cine.ramp(-1, 0, 10) == 0 and Cine.ramp(11, 0, 10) == 1, "ramp clamps")
 -- the clock follows the track, survives the loop, falls back to the wall clock

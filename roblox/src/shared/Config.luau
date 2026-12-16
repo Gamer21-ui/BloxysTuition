@@ -183,45 +183,58 @@ Config.Cinematic = {
 	FallbackSpeed = 2, -- no track: the silent cinematic runs this many times faster
 	-- the timeline
 	FadeIn = 3, -- 0..3 the bars slide in and the picture fades up from black
-	-- 3..12 wide aerial, slow drift, no text; 12..31 fly past what the tutorial will explain (Tour below);
+	-- 3..12 wide aerial, drifting round; 12..31 fly past what the tutorial will explain (Tours[1]);
 	-- 31..34 on toward the plaza, speeding up; 34..42 swoop onto the plaza (the Camera keys below)
-	TitleAt = 42, -- the gold "Welcome to Bloxy's Academy" pops: scale-up and glow
+	TitleAt = 42, -- on the strong cue: the gold "Welcome to Bloxy's Academy" pops, scale-up and glow
 	SubtitleAt = 43.5, -- "The comeback starts now"
-	TitlesOutAt = 62, -- 44..62 hold on the plaza, subtle movement; 62..68 the titles fade
+	TitlesOutAt = 62, -- 44..62 a slow orbit of the plaza under the titles; 62..68 the titles fade, still orbiting
 	TitlesOutSeconds = 6,
-	StoryAt = 84, -- 68..84 wide plaza, no text; 84 "Your story starts here..." is typed out
+	StoryAt = 84, -- 68..84 more features (Tours[2]); 84 on the soft outro, "Your story starts here..." is typed
 	TypeSeconds = 2.5,
-	BlackAt = 100, -- 100..106 the words fade and the scene goes to black
+	BlackAt = 100, -- 84..100 the camera cranes up and away from the plaza; 100..106 the words fade, to black
 	BarsOutAt = 106, -- 106..End the bars open and the picture fades up on the tutorial's first shot
 	End = 112.86, -- the tutorial starts
-	-- 12..31 the fly-past: the player's plot (a sample plot if they have none), the mini-game arenas (the gallery
-	-- row in the sky), the 1v1 pad. The server says where they are (IntroLook "tour"). Each stretch: face = which
-	-- way the camera looks ("out" from the plaza, "in" toward it, "+z" along +Z), sweep = degrees it turns round
-	-- the spot, dist / height = times the spot's size. The first glides down from the aerial over `glide` seconds;
-	-- between stretches the picture dips to black for DipSeconds either side of the cut; after the last one the
-	-- camera speeds on to the Camera key at TourOutTo. A spot the server doesn't send is left out (its neighbours
-	-- take its time); with none, the Camera keys alone run (a general descent).
-	Tour = {
-		{ spot = "plot", from = 12, to = 18.5, face = "out", sweep = 30, dist = 0.95, height = 0.42, glide = 4.5 },
-		{ spot = "arenas", from = 18.5, to = 26.5, face = "+z", sweep = 0, dist = 1.05, height = 0.42, glide = 0 },
-		{ spot = "pad", from = 26.5, to = 31, face = "in", sweep = 50, dist = 2.4, height = 2, glide = 0 },
-	} :: { { spot: string, from: number, to: number, face: string, sweep: number, dist: number, height: number, glide: number } },
-	TourOutTo = 34,
+	-- Fly-pasts: the server says where each spot is (IntroLook "tour"). Each stretch: face = which way the camera
+	-- looks ("out" from the plaza centre, "in" toward it, "+z" along +Z), sweep = degrees it turns round the spot,
+	-- dist / height = times the spot's size. A group's first stretch glides in from the Camera path over `glide`
+	-- seconds; between stretches the picture dips to black for DipSeconds either side of the cut; after the last
+	-- stretch the camera speeds on to the Camera path at the group's outTo. A spot the server doesn't send is left
+	-- out (its neighbours take its time); a group with none leaves the Camera keys to run.
+	Tours = {
+		{ -- 12..34: what the tutorial explains
+			outTo = 34,
+			stretches = {
+				{ spot = "plot", from = 12, to = 18.5, face = "out", sweep = 30, dist = 0.95, height = 0.42, glide = 4.5 }, -- the player's plot (plot 1 as a sample)
+				{ spot = "arenas", from = 18.5, to = 26.5, face = "+z", sweep = 0, dist = 1.05, height = 0.42, glide = 0 }, -- along the arena row in the sky
+				{ spot = "pad", from = 26.5, to = 31, face = "in", sweep = 50, dist = 2.4, height = 2, glide = 0 }, -- round the 1v1 pad
+			},
+		},
+		{ -- 68..84: the rest of the plaza, before the story line
+			outTo = 84,
+			stretches = {
+				{ spot = "book", from = 68, to = 72.5, face = "+z", sweep = 120, dist = 1.6, height = 0.2, glide = 1.5 }, -- round the Book of Knowledge and Comeback
+				{ spot = "kiosks", from = 72.5, to = 77, face = "out", sweep = 0, dist = 0.55, height = 0.45, glide = 0 }, -- past the Link, Build and Convert kiosks
+				{ spot = "match", from = 77, to = 81, face = "out", sweep = 0, dist = 0.55, height = 0.4, glide = 0 }, -- past the three match pads
+			},
+		},
+	} :: { { outTo: number, stretches: { { spot: string, from: number, to: number, face: string, sweep: number, dist: number, height: number, glide: number } } } },
 	DipSeconds = 0.45,
-	-- the camera's path round the plaza (12..34 is only used when the fly-past has no spots): a = angle in degrees (0 = the +Z side, where plot 1 is), r = distance from
+	-- the camera's path round the plaza: a = angle in degrees (0 = the +Z side, where plot 1 is), r = distance from
 	-- the plaza centre, h = height, y = the height it looks at (always at the centre). Each key's ease shapes the
-	-- move that ends there: sine (smooth), linear (steady drift), in (speeding up), out (landing).
+	-- move that ends there: sine (smooth), linear (steady drift), in (speeding up), out (landing). The fly-pasts
+	-- take over 12..34 and 68..84 (the keys there only run when the server sent no spots).
 	Camera = {
-		{ t = 0, a = -30, r = 1000, h = 820, y = 0 },
-		{ t = 3, a = -28, r = 995, h = 815, y = 0, ease = "linear" },
-		{ t = 12, a = -14, r = 960, h = 790, y = 0, ease = "linear" },
+		{ t = 0, a = -42, r = 1000, h = 820, y = 0 },
+		{ t = 3, a = -39, r = 995, h = 815, y = 0, ease = "linear" },
+		{ t = 12, a = -10, r = 950, h = 780, y = 0, ease = "sine" },
 		{ t = 24, a = 15, r = 700, h = 230, y = 10, ease = "sine" },
 		{ t = 34, a = 32, r = 260, h = 95, y = 8, ease = "in" },
 		{ t = 42, a = 0, r = 92, h = 34, y = 6, ease = "out" },
-		{ t = 62, a = 8, r = 87, h = 31, y = 7, ease = "sine" },
-		{ t = 68, a = 10, r = 86, h = 30, y = 7, ease = "sine" },
+		{ t = 62, a = -50, r = 104, h = 40, y = 7, ease = "sine" },
+		{ t = 68, a = -66, r = 112, h = 44, y = 7, ease = "linear" },
 		{ t = 84, a = 40, r = 175, h = 70, y = 6, ease = "sine" },
-		{ t = 106, a = 60, r = 190, h = 78, y = 6, ease = "linear" },
+		{ t = 100, a = 78, r = 240, h = 150, y = 4, ease = "sine" },
+		{ t = 106, a = 88, r = 260, h = 175, y = 4, ease = "linear" },
 	} :: { { t: number, a: number, r: number, h: number, y: number, ease: string? } },
 	-- the tutorial
 	TutorialVolume = 0.7, -- share of the intro track's volume while the tutorial is on

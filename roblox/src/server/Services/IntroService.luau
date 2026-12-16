@@ -32,9 +32,9 @@ function IntroService.start()
 	end
 
 	-- where: "plot" | "pad" | a mini-game id -> { ok, focus = CFrame (what to look at), size = number (how big) }
-	-- where: "tour" -> { ok, plot, arenas, pad }: the cinematic's fly-past (12-34 s), all at once. plot = the
-	-- player's own, or plot 1 as a sample when they have none (sample = true); arenas = the gallery row's first and
-	-- last arena; each { from, to (Vector3), size }
+	-- where: "tour" -> { ok, plot, arenas, pad, book, kiosks, match }: the cinematic's fly-pasts, all at once. plot =
+	-- the player's own, or plot 1 as a sample when they have none (sample = true); arenas = the gallery row's first
+	-- and last arena; kiosks / match = the first and last of the row; each { from, to (Vector3), size }
 	Remotes.handle("IntroLook", 40, function(player, where: any)
 		if where == "tour" then
 			local p = Plots.of(player)
@@ -44,11 +44,19 @@ function IntroService.start()
 			task.spawn(pcall, function()
 				player:RequestStreamAroundAsync(plotAt, 4) -- in the background: the answer shouldn't wait for it
 			end)
+			local function round(deg: number, r: number, y: number): Vector3
+				local d = math.rad(deg)
+				return Vector3.new(math.sin(d) * r, y, math.cos(d) * r)
+			end
+			local KA, KR, MA = Hub.KioskAngles, Hub.KioskRadius, Hub.MatchPadAngles
 			return {
 				ok = true,
 				plot = { from = plotAt, to = plotAt, size = Hub.PlotSize, sample = p == nil },
 				arenas = if rowFrom and rowTo then { from = rowFrom, to = rowTo, size = rowSize } else nil,
 				pad = { from = padAt, to = padAt, size = 18 },
+				book = { from = Hub.BookCentre + Vector3.new(0, 3, 0), to = Hub.BookCentre + Vector3.new(0, 3, 0), size = 14 }, -- the pages and the light over them
+				kiosks = { from = round(KA.link, KR.link, 3), to = round(KA.convert, KR.convert, 3), size = 22 },
+				match = { from = round(MA[1], Hub.MatchPadRadius, 1), to = round(MA[#MA], Hub.MatchPadRadius, 1), size = 22 },
 			}
 		end
 		local focus: CFrame? = nil

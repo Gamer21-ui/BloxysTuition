@@ -2,8 +2,10 @@
 -- The first-join cinematic's timeline (pure, tested; client/Intro.luau plays it). Fixed marks in seconds into the
 -- intro track, all in Config.Cinematic:
 --   0 .. FadeIn             bars in, fade up from black
---   Camera keys             wide aerial drift (3..12), toward the plaza (31..34), swoop onto it (34..42)
---   Tour                    12..31 fly past the player's plot, the arenas and the 1v1 pad (dips to black between)
+--   Camera keys             wide aerial drift (3..12), toward the plaza (31..34), swoop onto it (34..42), orbit
+--                           under the titles (42..68), crane up and away under the story line (84..106)
+--   Tours                   12..31 fly past the player's plot, the arenas and the 1v1 pad; 68..81 the book, the
+--                           kiosks and the match pads (dips to black between)
 --   TitleAt / SubtitleAt    "Welcome to Bloxy's Academy" pops, then "The comeback starts now"
 --   TitlesOutAt (+Seconds)  the titles fade
 --   StoryAt (+TypeSeconds)  "Your story starts here..." is typed out
@@ -57,31 +59,36 @@ local function keyPose(t: number): (number, number, number, number, number, numb
 	return math.sin(a) * r, h, math.cos(a) * r, 0, y, 0
 end
 
--- The fly-past (Config.Cinematic.Tour). A spot is where the server says something is: from / to (the same point,
--- or the two ends of a row the camera tracks along) and its size.
+-- The fly-pasts (Config.Cinematic.Tours). A spot is where the server says something is: from / to (the same
+-- point, or the two ends of a row the camera tracks along) and its size.
 export type Vec = { x: number, y: number, z: number }
 export type Spot = { from: Vec, to: Vec, size: number }
 export type Stretch = { spot: Spot, from: number, to: number, face: string, sweep: number, dist: number, height: number, glide: number }
+export type Group = { stretches: { Stretch }, outTo: number }
 
--- the stretches for the spots the server sent, in order, each running until the next one starts
-function CinematicTiming.tour(spots: { [string]: Spot? }): { Stretch }
-	local C = Config.Cinematic
-	local out: { Stretch } = {}
-	for _, e in C.Tour do
-		local s = spots[e.spot]
-		if s then
-			table.insert(out, { spot = s, from = e.from, to = e.to, face = e.face, sweep = e.sweep, dist = e.dist, height = e.height, glide = e.glide })
+-- per group, the stretches for the spots the server sent, in order, each running until the next one starts
+-- (groups with none are left out)
+function CinematicTiming.tour(spots: { [string]: Spot? }): { Group }
+	local groups: { Group } = {}
+	for _, g in Config.Cinematic.Tours do
+		local out: { Stretch } = {}
+		for _, e in g.stretches do
+			local s = spots[e.spot]
+			if s then
+				table.insert(out, { spot = s, from = e.from, to = e.to, face = e.face, sweep = e.sweep, dist = e.dist, height = e.height, glide = e.glide })
+			end
+		end
+		if #out > 0 then
+			local first, last = g.stretches[1], g.stretches[#g.stretches]
+			out[1].from, out[1].glide = first.from, first.glide
+			out[#out].to = last.to
+			for i = 1, #out - 1 do
+				out[i].to = out[i + 1].from
+			end
+			table.insert(groups, { stretches = out, outTo = g.outTo })
 		end
 	end
-	if #out > 0 then
-		out[1].from = C.Tour[1].from
-		out[1].glide = C.Tour[1].glide
-		out[#out].to = C.Tour[#C.Tour].to
-		for i = 1, #out - 1 do
-			out[i].to = out[i + 1].from
-		end
-	end
-	return out
+	return groups
 end
 
 local function flyPose(e: Stretch, t: number): (number, number, number, number, number, number)
@@ -90,12 +97,12 @@ local function flyPose(e: Stretch, t: number): (number, number, number, number, 
 	local fx = s.from.x + (s.to.x - s.from.x) * u
 	local fy = s.from.y + (s.to.y - s.from.y) * u
 	local fz = s.from.z + (s.to.z - s.from.z) * u
-	-- which way the camera looks (flat)
+	-- which way the camera looks (flat): along +Z, or out from / in to the plaza centre through the spot
 	local dx, dz = 0, 1
 	if e.face ~= "+z" then
-		local len = math.sqrt(s.from.x * s.from.x + s.from.z * s.from.z)
+		local len = math.sqrt(fx * fx + fz * fz)
 		if len > 0.5 then
-			dx, dz = s.from.x / len, s.from.z / len
+			dx, dz = fx / len, fz / len
 			if e.face == "in" then
 				dx, dz = -dx, -dz
 			end
@@ -113,17 +120,17 @@ local function blend(w: number, a1: number, a2: number, a3: number, a4: number, 
 	return a1 * v + b1 * w, a2 * v + b2 * w, a3 * v + b3 * w, a4 * v + b4 * w, a5 * v + b5 * w, a6 * v + b6 * w
 end
 
--- the camera at time t: its position (x, y, z) and the point it looks at. tour = CinematicTiming.tour(...), or
+-- the camera at time t: its position (x, y, z) and the point it looks at. tours = CinematicTiming.tour(...), or
 -- nil / empty for the Camera keys alone.
-function CinematicTiming.camera(t: number, tour: { Stretch }?): (number, number, number, number, number, number)
-	if tour and #tour > 0 then
-		local C = Config.Cinematic
+function CinematicTiming.camera(t: number, tours: { Group }?): (number, number, number, number, number, number)
+	for _, g in tours or {} do
+		local tour = g.stretches
 		local first, last = tour[1], tour[#tour]
 		if t >= first.from and t < last.to then
 			for _, e in tour do
 				if t < e.to then
 					if e == first and e.glide > 0 and t < e.from + e.glide then
-						-- glide down from the aerial onto the first spot
+						-- glide in from the Camera path onto the first spot
 						local w = ease("sine", CinematicTiming.ramp(t, e.from, e.from + e.glide))
 						local p1, p2, p3, p4, p5, p6 = keyPose(e.from)
 						local q1, q2, q3, q4, q5, q6 = flyPose(e, t)
@@ -132,11 +139,11 @@ function CinematicTiming.camera(t: number, tour: { Stretch }?): (number, number,
 					return flyPose(e, t)
 				end
 			end
-		elseif t >= last.to and t < C.TourOutTo then
-			-- on from the last spot toward the plaza, speeding up
-			local w = ease("in", CinematicTiming.ramp(t, last.to, C.TourOutTo))
+		elseif t >= last.to and t < g.outTo then
+			-- on from the last spot back onto the Camera path, speeding up
+			local w = ease("in", CinematicTiming.ramp(t, last.to, g.outTo))
 			local p1, p2, p3, p4, p5, p6 = flyPose(last, last.to)
-			local q1, q2, q3, q4, q5, q6 = keyPose(C.TourOutTo)
+			local q1, q2, q3, q4, q5, q6 = keyPose(g.outTo)
 			return blend(w, p1, p2, p3, p4, p5, p6, q1, q2, q3, q4, q5, q6)
 		end
 	end
@@ -144,12 +151,14 @@ function CinematicTiming.camera(t: number, tour: { Stretch }?): (number, number,
 end
 
 -- how dark the dips between fly-past stretches are at t (0 = none, 1 = black at the cut)
-function CinematicTiming.dip(t: number, tour: { Stretch }?): number
+function CinematicTiming.dip(t: number, tours: { Group }?): number
 	local d = 0
 	local w = Config.Cinematic.DipSeconds
-	if tour and w > 0 then
-		for i = 2, #tour do
-			d = math.max(d, 1 - math.abs(t - tour[i].from) / w)
+	if w > 0 then
+		for _, g in tours or {} do
+			for i = 2, #g.stretches do
+				d = math.max(d, 1 - math.abs(t - g.stretches[i].from) / w)
+			end
 		end
 	end
 	return math.max(d, 0)
@@ -188,13 +197,24 @@ function CinematicTiming.problem(): string?
 	if keys[#keys].t < C.BarsOutAt then
 		return "the camera keys end before BarsOutAt"
 	end
-	for i, e in C.Tour do
-		if e.to <= e.from or (i > 1 and e.from < C.Tour[i - 1].to) then
-			return "fly-past stretch " .. i .. " (" .. e.spot .. ") overlaps or runs backwards"
+	-- the fly-pasts: in order, each inside the cinematic, none while the titles are up
+	local titlesFrom, titlesTo = C.TitleAt, C.TitlesOutAt + C.TitlesOutSeconds
+	local prevEnd = C.FadeIn
+	for gi, g in C.Tours do
+		local list = g.stretches
+		if #list == 0 then
+			continue
 		end
-	end
-	if #C.Tour > 0 and (C.Tour[1].from < C.FadeIn or C.Tour[#C.Tour].to > C.TourOutTo or C.TourOutTo > C.TitleAt) then
-		return "the fly-past must fit between FadeIn and TourOutTo, before TitleAt"
+		for i, e in list do
+			if e.to <= e.from or (i > 1 and e.from < list[i - 1].to) then
+				return "fly-past " .. gi .. ", stretch " .. i .. " (" .. e.spot .. ") overlaps or runs backwards"
+			end
+		end
+		local from, to = list[1].from, g.outTo
+		if from < prevEnd or to < list[#list].to or to > C.BlackAt or (from < titlesTo and to > titlesFrom) then
+			return "fly-past " .. gi .. " must come after the one before, end by its outTo and BlackAt, and miss the titles (" .. titlesFrom .. "-" .. titlesTo .. " s)"
+		end
+		prevEnd = to
 	end
 	return nil
 end
