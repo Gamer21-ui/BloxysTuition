@@ -270,28 +270,39 @@ local function minigame(action: string, body: { [string]: any }): (boolean, numb
 	return true, 200, matchState(id, m, { draw = #winners == 0 })
 end
 
--- Tutor events in test mode: set attributes on Workspace in Studio (Properties > Attributes) while playing:
---   TestDoubleXp   (bool)    true = exam week double XP is on
---   TestLiveQuizIn (number)  a live quiz starts this many seconds after you set it (0 or nothing = none)
-local liveQuiz: { setTo: number, at: number }? = nil
+-- Tutor events in test mode, like the website's `events` action: set attributes on Workspace in Studio
+-- (Properties > Attributes) while playing:
+--   TestDoubleXp  (bool)  ticked = exam week double XP is on (quiz_answers / duel_result answer with doubled xp)
+--   TestLiveQuiz  (bool)  ticking it = the tutor pressing Start live quiz (live_quiz_at = that moment, for
+--                         LIVE_QUIZ_MINUTES); unticking it = Stop. Untick and tick again for another quiz.
+local LIVE_QUIZ_MINUTES = 10 -- the website's economy rule live_quiz_minutes
+local liveQuizAt: number? = nil
 local function isoUtc(t: number): string
 	return os.date("!%Y-%m-%dT%H:%M:%SZ", t) :: string
 end
+local function doubleXp(): boolean
+	return workspace:GetAttribute("TestDoubleXp") == true
+end
 local function mockEvents(): { [string]: any }
-	local double = workspace:GetAttribute("TestDoubleXp") == true
-	local quizIn = tonumber(workspace:GetAttribute("TestLiveQuizIn"))
-	if not quizIn or quizIn <= 0 then
-		liveQuiz = nil
-	elseif not liveQuiz or liveQuiz.setTo ~= quizIn then
-		liveQuiz = { setTo = quizIn, at = os.time() + math.floor(quizIn) }
+	local pressed = workspace:GetAttribute("TestLiveQuiz") == true
+	if not pressed then
+		liveQuizAt = nil
+	elseif not liveQuizAt then
+		liveQuizAt = os.time() -- pressed now; pressing again while it runs keeps the same time
 	end
-	return { double_xp = double, live_quiz_at = if liveQuiz then isoUtc(liveQuiz.at) else nil }
+	local at = liveQuizAt
+	if at and os.time() - at > LIVE_QUIZ_MINUTES * 60 then
+		at = nil -- back to null after 10 minutes (until it's unticked and ticked again)
+	end
+	return { double_xp = doubleXp(), live_quiz_at = if at then isoUtc(at) else nil }
 end
 
 function MockBackend.handle(action: string, body: { [string]: any }): (boolean, number, any)
 	task.wait(0.2) -- feel like a real network call
 	if action == "ping" then
-		return true, 200, { ok = true, api = 6, db = 6, mock = true, events = mockEvents() }
+		return true, 200, { ok = true, api = 6, db = 6, mock = true }
+	elseif action == "events" then
+		return true, 200, { ok = true, events = mockEvents(), time = isoUtc(os.time()) }
 	elseif string.sub(action, 1, 9) == "minigame_" then
 		return minigame(action, body)
 	elseif action == "duel_result" then
@@ -329,7 +340,7 @@ function MockBackend.handle(action: string, body: { [string]: any }): (boolean, 
 			if acc and counted then
 				acc.duels.count += 1
 				acc.duels.against[other] = (acc.duels.against[other] or 0) + 1
-				xp = if result == "win" then 20 elseif result == "draw" then 10 else 0
+				xp = (if result == "win" then 20 elseif result == "draw" then 10 else 0) * (if doubleXp() then 2 else 1)
 				addXp(acc, xp)
 			end
 			table.insert(out, ({ roblox_id = uid, linked = acc ~= nil, result = result, counted = counted, xp = xp } :: any))
@@ -613,10 +624,11 @@ function MockBackend.handle(action: string, body: { [string]: any }): (boolean, 
 				end
 			end
 		end
-		addXp(a, right * 5)
+		local xp = right * 5 * (if doubleXp() then 2 else 1) -- the website doubles it in exam week, not the game
+		addXp(a, xp)
 		return true, 200, {
 			ok = true, linked = true, match_id = mid, right = right, wrong = wrong, ignored = ignored,
-			duplicate = fresh == 0 and ignored > 0, xp = right * 5, capped = false,
+			duplicate = fresh == 0 and ignored > 0, xp = xp, capped = false,
 		}
 	elseif action == "boost" then
 		local stages = body.stages

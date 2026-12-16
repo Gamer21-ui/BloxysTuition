@@ -27,7 +27,8 @@ local Api = {}
 Api.Path = "/api/game"
 Api.KeyHeader = "x-game-key"
 Api.Actions = {
-	ping = true, -- {} -> { ok, api, db, time, events? = { double_xp, live_quiz_at } } (events: the tutor's, missing = off)
+	ping = true, -- {} -> { ok, api, db, time }
+	events = true, -- v6, added later: {} -> { ok, events = { double_xp, live_quiz_at }, time } (the tutor's; missing = off)
 	link = true, -- { roblox_id, code } -> { ok, ...profile } or { ok = false, error = "bad_code", message }
 	profile = true, -- { roblox_id } -> { linked, name, tier, coins, tokens, weeks_enrolled, ... }
 	wallet = true, -- { roblox_id } -> { linked, tokens, coins, today, week, minigames }
@@ -211,7 +212,7 @@ local function codeOf(data: any): string?
 end
 
 -- quick = one try, no retries (for calls a player is waiting on, like a match's questions)
-local function send(action: string, body: { [string]: any }, quick: boolean?): Result
+function Api.request(action: string, body: { [string]: any }, quick: boolean?): Result
 	assert(Api.Actions[action], "unknown API action " .. action)
 	body.action = action
 	local s = settings()
@@ -262,7 +263,8 @@ local function send(action: string, body: { [string]: any }, quick: boolean?): R
 		else
 			-- 2xx with { ok = false } is the website saying no (wrong code, not enough tokens, ...)
 			local ok = status >= 200 and status < 300 and not (type(data) == "table" and data.ok == false)
-			if not ok and status ~= 200 and status ~= 0 then
+			-- (`events` is polled all the time: a website without it yet answers 400 / 503, quietly = no events)
+			if not ok and status ~= 200 and status ~= 0 and action ~= "events" then
 				warn(string.format("[Api] %s: HTTP %d %s", action, status, tostring(codeOf(data))))
 			end
 			return {
@@ -274,18 +276,6 @@ local function send(action: string, body: { [string]: any }, quick: boolean?): R
 			}
 		end
 	end
-end
-
--- Tutor events (EventService): any answer that carries `events` ({ double_xp, live_quiz_at }) is passed on.
-Api.onEvents = nil :: ((raw: any, action: string) -> ())?
-
-function Api.request(action: string, body: { [string]: any }, quick: boolean?): Result
-	local r = send(action, body, quick)
-	local hook = Api.onEvents
-	if hook and r.ok and type(r.data) == "table" and type(r.data.events) == "table" then
-		task.spawn(hook, r.data.events, action)
-	end
-	return r
 end
 
 -- ---------------------------------------------------------------- normalizers
@@ -401,13 +391,16 @@ function Api.ping(): Result
 	return Api.request("ping", {})
 end
 
--- The tutor's events from the ping: ok (the website answered), and its `events` field as sent (nil = none)
-function Api.events(): (boolean, any)
-	local r = Api.ping()
+-- The tutor's events, for the whole game (EventService polls it): its `events` field as sent and the website's
+-- clock (unix seconds), or nil, nil when the call fails. A website without it answers 400 bad_request, and 503
+-- sql_update_needed before its SQL update: both quietly mean "no events". One quick try, no retries (the next
+-- poll comes soon).
+function Api.events(): (any, number?)
+	local r = Api.request("events", {}, true)
 	if not r.ok or type(r.data) ~= "table" then
-		return false, nil
+		return nil, nil
 	end
-	return true, r.data.events
+	return r.data.events, IsoTime.parse(r.data.time)
 end
 
 -- Called once when the server starts: if the website says it is older than Api.Version (api or db), the v6

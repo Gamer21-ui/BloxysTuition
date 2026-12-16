@@ -195,22 +195,23 @@ Config.Mistakes = {
 	Keep = 40, -- at most this many saved per student (the oldest go first)
 }
 
--- Tutor events, switched on in the website's Tutor HQ and read from the game API's `events` field
--- ({ double_xp, live_quiz_at }); missing = off. The game asks the website every PollSeconds.
+-- Tutor events, switched on in the website's Tutor HQ and read with the game API's `events` action
+-- ({ double_xp, live_quiz_at }, for the whole game); missing, or the call failing, = off. Every server asks every
+-- PollSeconds (the website allows 120 calls a minute from all servers together).
+-- Exam week double XP: the WEBSITE does the doubling (quiz_answers, duel_result and study XP answer already
+-- doubled, still under its daily game XP cap), stacking on the boost: a student at the 2.75x cap earns 5.5x. The game
+-- never doubles anything: it shows a banner and the numbers exactly as the website gives them.
 Config.Events = {
-	PollSeconds = 60,
-	-- Exam week double XP: the website doubles the XP it pays. It does that on top of the boost cap: a student
-	-- at the 2.75x cap earns 2.75 x 2 = 5.5x during exam week (the website's daily XP cap still applies after).
-	-- If the website ever applies it inside the cap instead, set this to false so the HUD shows the same number.
-	DoubleXpOverCap = true,
-	-- the live quiz in the hub: everyone on the server who isn't in a match answers the same number of questions
-	-- (each from their own subjects, mistakes due first) at the time the tutor set
+	PollSeconds = 20,
+	-- the live quiz in the hub: when the tutor presses Start live quiz, live_quiz_at is that moment and stays set
+	-- for 10 minutes. Each server runs it once per press: everyone who isn't in a match answers the same number of
+	-- questions (each from their own subjects, mistakes due first)
 	LiveQuiz = {
+		LeadInSeconds = 10, -- "Live quiz in 10 seconds!" before the first question
 		Questions = 5,
 		AnswerSeconds = 15,
 		ShowAnswerSeconds = 3,
-		WarnAt = { 300, 60, 30, 10 }, -- seconds before the start: a message to everyone
-		LateSeconds = 120, -- a server that sees the start time later than this doesn't run it (it's over)
+		LateSeconds = 600, -- a server that sees the press later than this leaves it (the website's live_quiz_minutes)
 	},
 }
 

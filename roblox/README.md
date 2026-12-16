@@ -74,10 +74,12 @@ shows a yellow **TEST MODE** badge. It never runs in the published game.
   outside test mode, and a school built this way is never saved.
 - Mini-games need 2+ players: Test tab > Clients and Servers > **2 players** (1v1) or **4 players** (Team), Start.
   Each test window links with its own code.
-- **Tutor events** in test mode: while playing, select **Workspace** (server view) and add attributes in Properties:
-  `TestDoubleXp` (boolean, tick it) turns on exam week double XP; `TestLiveQuizIn` (number, e.g. `90`) starts a live
-  quiz in the hub that many seconds later (warnings at 60, 30 and 10 seconds). The game reads them at its next
-  check, within `Config.Events.PollSeconds` (60).
+- **Tutor events** in test mode: while playing, switch the Studio view to **Server** (Test tab > Current: Server),
+  select **Workspace** and add boolean attributes in Properties (Attributes > +):
+  `TestDoubleXp`: tick it = exam week double XP (the banner shows, and the fake website's `quiz_answers` /
+  `duel_result` answer with doubled XP, like the real one). `TestLiveQuiz`: tick it = the tutor pressing
+  **Start live quiz**; the quiz starts 10 seconds after the game sees it. Untick and tick again for another one.
+  The game checks every `Config.Events.PollSeconds` (20), so allow up to 20 seconds after ticking.
 - **Mistakes come back** are 3 days later, so to try it set `Config.Mistakes.ReturnAfterDays = 0` for the test
   (then a wrong answer comes back in the very next question round), and set it back after.
 
@@ -487,23 +489,24 @@ strength follows the question round's tier (`Config.Edges.push`): the fastest ri
   `Config.Duel.RingOut` (15%) of your duel health, and back onto your podium.
 
 ### Tutor events: exam week double XP and the live quiz
-The tutor switches them on in the website's Tutor HQ. The game reads the API's `events` field,
-`{ double_xp: bool, live_quiz_at: timestamp or null }`, from `ping` every `Config.Events.PollSeconds` (60), and from
-any other answer that carries it; missing or broken = off (`EventService.luau`, rules `Shared/EventRules.luau`,
-tested).
-- **Exam week double XP**: a gold "EXAM WEEK: DOUBLE XP" pill at the top of every screen and a message when it
-  switches on. The game never pays XP itself: the website doubles what it pays (right answers, duels, and the rest).
-  **With the 2.75x cap**: the boost (tycoon stages + best pet) is capped at 2.75x first, then exam week doubles the
-  result, so a student at the cap earns 5.5x during exam week; the website's daily XP cap still applies after that.
-  The card shows it as "Boost: 2.75x XP x2 = 5.50x". If the website applies it inside the cap instead, set
-  `Config.Events.DoubleXpOverCap = false` and the card shows the capped number. Mini-game token prizes are never
-  boosted or doubled.
-- **Live quiz**: "LIVE QUIZ IN 4:05" on every screen once it's set, messages 5 minutes, 1 minute, 30 and 10 seconds
-  before, then everyone on the server who isn't in a match, a queue or on the 1v1 pad gets 5 questions (15 seconds
-  each), where they stand, each from their own subjects (mistakes due first). Joining a game is closed until it's
-  over. After: the top three on the server (most right, then fastest) and your own score. Answers go to the website
-  as `quiz_answers` with `game` = `live_quiz` (its XP, doubled in exam week). A server that only sees the time more
-  than 2 minutes after the start skips it. `Config.Events.LiveQuiz`, `LiveQuizService.luau`.
+The tutor switches them on in the website's Tutor HQ. Every game server asks the API's `events` action every
+`Config.Events.PollSeconds` (20 seconds): `{ ok, events: { double_xp, live_quiz_at }, time }`. Missing, broken, or the
+call failing (a website without it answers 400, or 503 `sql_update_needed` before its SQL update) = off, with no
+warnings in the Output (`EventService.luau`, rules `Shared/EventRules.luau`, tested).
+- **Exam week double XP**: a gold "EXAM WEEK: DOUBLE XP" pill at the top of every screen, a message when it switches
+  on, and "(2x)" next to the XP boost on the card. **The website does all the doubling**: `quiz_answers`,
+  `duel_result` and `result` already answer with the doubled XP, and study XP on the website doubles too. The game
+  doubles nothing and shows the numbers exactly as the website gives them, so nothing is counted twice.
+  **With the 2.75x cap**: the boost (tycoon stages + best pet) is capped at 2.75x, and exam week doubles on top of
+  that on the website, so a student at the cap earns 5.5x; the website's daily game XP cap still applies. Mini-game
+  token prizes are never boosted or doubled.
+- **Live quiz**: `live_quiz_at` is the moment the tutor pressed Start live quiz; it stays set for 10 minutes (Stop
+  clears it sooner). Each server runs one quiz per press: when it first sees a new time (within those 10 minutes),
+  "LIVE QUIZ IN 0:10" shows on every screen, then everyone on the server who isn't in a match, a queue or on the
+  1v1 pad gets 5 questions (15 seconds each), where they stand, each from their own subjects (mistakes due first).
+  Joining a game is closed until it's over. After: the top three on the server (most right, then fastest) and your
+  own score. Answers go to the website as `quiz_answers` with `game` = `live_quiz` (the website pays the XP, doubled
+  in exam week). `Config.Events.LiveQuiz`, `LiveQuizService.luau`.
 
 ### Obby of Knowledge
 A sky course (`Builders/Arena/ObbyCourse.luau`): stepping stones, beams with hurdles and rising stairs, with 4 gates.
@@ -570,7 +573,8 @@ API version 6 (the contract is `docs/ROBLOX-API.md` on the website branch). Ever
 
 | Action | Used for | Game function |
 |---|---|---|
-| `ping` | is the website set up; on start, `Api.checkVersion` switches the v6 actions off if api or db < 6. Every minute: the tutor's `events` (`double_xp`, `live_quiz_at`; missing = off) | `Api.ping`, `Api.events` |
+| `ping` | is the website set up; on start, `Api.checkVersion` switches the v6 actions off if api or db < 6 | `Api.ping` |
+| `events` | the tutor's exam week double XP and live quiz, every 20 seconds (v6, added later; missing or failing = off) | `Api.events` |
 | `link` | typing the 6-character code | `Api.link` |
 | `profile` | tier, coins, tokens, `days_enrolled`, `alltime_xp`, `week_xp`, `track`, `milestones`, `theme`, `name` (that player only) | `Api.profile` |
 | `wallet` | tokens, coins, the mini-game rules now | `Api.wallet` |

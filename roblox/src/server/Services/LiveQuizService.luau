@@ -1,9 +1,9 @@
 --!strict
--- The tutor's live quiz in the hub (Config.Events.LiveQuiz), started by EventService at the time the tutor set in
--- Tutor HQ. Everyone on the server who isn't in a match, a queue or on the 1v1 pad answers the same number of
+-- The tutor's live quiz in the hub (Config.Events.LiveQuiz), started by EventService a few seconds after the tutor
+-- presses Start live quiz in Tutor HQ (once per press on each server). Everyone on the server who isn't in a match, a queue or on the 1v1 pad answers the same number of
 -- questions at the same time, where they stand (each from their own subjects, mistakes due first, general ones if
 -- the website has none). Right answers are checked on the server and go to the website like any question round's
--- (quiz_answers: its XP, doubled in exam week, and its Mistakes page). Then the top three on the server are shown.
+-- (quiz_answers: its XP, which the website doubles itself in exam week, and its Mistakes page). Then the top three on the server are shown.
 -- No tokens, coins or Robux: the reward is the website's XP and the glory.
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local EventRules = require(ReplicatedStorage.Shared.EventRules)
 local Remotes = require(script.Parent.Remotes)
+local State = require(script.Parent.State)
 local MiniGameService = require(script.Parent.MiniGameService)
 local QuizRound = require(script.Parent.Parent.MiniGames.QuizRound)
 local Questions = require(script.Parent.Parent.MiniGames.Questions)
@@ -35,6 +36,9 @@ function LiveQuizService.run(at: number)
 		return
 	end
 	isRunning = true
+	for _, p in Players:GetPlayers() do
+		State.push(p) -- "LIVE QUIZ NOW" on the screens
+	end
 	local L = Config.Events.LiveQuiz
 	local ok, err = pcall(function()
 		local players: { Player } = {}

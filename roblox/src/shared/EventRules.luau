@@ -1,7 +1,8 @@
 --!strict
 -- Tutor events (no Roblox needed, so it's tested in tests/run.luau). The tutor switches them on in the website's
--- Tutor HQ; the game API answers with `events: { double_xp: bool, live_quiz_at: timestamp or null }`. Anything
--- missing or of the wrong type counts as off.
+-- Tutor HQ; the game API's `events` action answers `events: { double_xp: bool, live_quiz_at: timestamp or null }`.
+-- Anything missing or of the wrong type counts as off. The website does any XP doubling itself: nothing here
+-- multiplies XP.
 local Config = require(script.Parent.Config)
 local IsoTime = require(script.Parent.IsoTime)
 
@@ -25,8 +26,8 @@ function EventRules.parse(raw: any): Events
 	return { doubleXp = raw.double_xp == true, liveQuizAt = at }
 end
 
--- where the live quiz is at `now`: "none" (no quiz set), "soon" (still to come), "now" (start it; a server that
--- sees it later than LateSeconds after the start leaves it: "over")
+-- where the live quiz is at `now` (the website's clock): "none" (no quiz set), "soon" (a time just ahead: clocks
+-- differ a little), "now" (start it; it stays "now" for LateSeconds after the press), "over" (too late to run)
 function EventRules.phase(now: number, at: number?): "none" | "soon" | "now" | "over"
 	if not at then
 		return "none"
@@ -38,34 +39,6 @@ function EventRules.phase(now: number, at: number?): "none" | "soon" | "now" | "
 		return "now"
 	end
 	return "over"
-end
-
--- the warnings due between two moments (seconds before the start, from Config.Events.LiveQuiz.WarnAt): the ones
--- whose moment falls in (before, now]. A server that starts 2 minutes before the quiz only gives the later ones.
-function EventRules.warnings(at: number, before: number, now: number): { number }
-	local out = {}
-	for _, s in Config.Events.LiveQuiz.WarnAt do
-		local t = at - s
-		if t > before and t <= now then
-			table.insert(out, s)
-		end
-	end
-	table.sort(out, function(a: number, b: number): boolean
-		return a > b
-	end)
-	return out
-end
-
--- the XP boost to show during exam week: the website doubles the XP it pays on top of the boost (which is capped
--- at Config.Boosts.MaxXp), so 2.75x becomes 5.5x. With DoubleXpOverCap = false it stays inside the cap.
-function EventRules.xpShown(boost: number, doubleXp: boolean): number
-	if not doubleXp then
-		return boost
-	end
-	if Config.Events.DoubleXpOverCap then
-		return boost * 2
-	end
-	return math.min(boost * 2, Config.Boosts.MaxXp)
 end
 
 -- the live quiz's scoreboard: most right first, then the least time (ms); ties share nothing, the order is stable

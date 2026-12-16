@@ -1093,15 +1093,10 @@ do
 	eq(EventRules.phase(99, 100), "soon", "before the start")
 	eq(EventRules.phase(100, 100), "now", "at the start")
 	eq(EventRules.phase(100 + Config.Events.LiveQuiz.LateSeconds + 1, 100), "over", "too late: not run")
-	local w = EventRules.warnings(1000, 1000 - 400, 1000 - 30)
-	check(#w >= 2 and w[1] > w[#w], "warnings in order, the earliest first")
-	eq(#EventRules.warnings(1000, 1000 - 30, 1000 - 29), 0, "each warning only once")
-	eq(EventRules.xpShown(1.5, false), 1.5, "no event: the boost as it is")
-	if Config.Events.DoubleXpOverCap then
-		eq(EventRules.xpShown(Config.Boosts.MaxXp, true), Config.Boosts.MaxXp * 2, "double XP on top of the 2.75x cap: 5.5x")
-	else
-		eq(EventRules.xpShown(Config.Boosts.MaxXp, true), Config.Boosts.MaxXp, "double XP inside the cap")
-	end
+	check(EventRules.phase(100 + Config.Events.LiveQuiz.LateSeconds, 100) == "now", "a quiz stays runnable for its 10 minutes")
+	check(EventRules.xpShown == nil, "the game has no XP doubling of its own (the website doubles)")
+	check(Config.Events.PollSeconds >= 15 and Config.Events.PollSeconds <= 30, "events are polled every 15-30 seconds")
+	eq(Config.Events.LiveQuiz.LateSeconds, 600, "live_quiz_at stays set 10 minutes")
 	local ranked = EventRules.rank({ { id = 1, right = 3, ms = 9000 }, { id = 2, right = 4, ms = 20000 }, { id = 3, right = 3, ms = 5000 } })
 	check(ranked[1].id == 2 and ranked[2].id == 3 and ranked[3].id == 1, "live quiz: most right, then fastest")
 	eq(EventRules.clock(65), "1:05", "countdown clock")

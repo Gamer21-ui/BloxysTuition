@@ -186,9 +186,9 @@ function Hud.mount(gui: ScreenGui, actions: Actions)
 			end
 			if events.live then
 				table.insert(parts, "LIVE QUIZ NOW")
-			elseif type(events.liveQuizAt) == "number" then
-				local left = events.liveQuizAt - workspace:GetServerTimeNow()
-				if left > 0 and left < 24 * 3600 then
+			elseif type(events.startsAt) == "number" then
+				local left = events.startsAt - workspace:GetServerTimeNow()
+				if left > 0 then
 					table.insert(parts, "LIVE QUIZ IN " .. EventRules.clock(left))
 				end
 			end
@@ -284,12 +284,11 @@ function Hud.update(state: { [string]: any })
 	end
 	events = if type(state.events) == "table" then state.events :: any else {}
 	local b = state.boost
-	if a.linked and b and events.doubleXp then
-		-- exam week: the website doubles the XP on top of the boost (Config.Events.DoubleXpOverCap)
-		boostLabel.Text = string.format("Boost: %.2fx XP x2 = %.2fx, %.2fx coins", b.xp or 1, EventRules.xpShown(b.xp or 1, true), b.coins or 1)
-	else
-		boostLabel.Text = if a.linked and b then string.format("Boost: %.2fx XP, %.2fx coins", b.xp or 1, b.coins or 1) else ""
-	end
+	-- the boost exactly as the website gives it; in exam week the website also doubles the XP it pays (the game
+	-- doubles nothing), so the card only says so
+	boostLabel.Text = if a.linked and b
+		then string.format("Boost: %.2fx XP%s, %.2fx coins", b.xp or 1, if events.doubleXp then " (2x)" else "", b.coins or 1)
+		else ""
 end
 
 return Hud
