@@ -371,6 +371,37 @@ for _, name in { "Buy", "Coins", "Tokens", "Victory", "Defeat", "Hit", "Step", "
 	check(S0.Effects[name] ~= nil, "effect entry " .. name)
 end
 check(S0.Effects.Hit.volume <= 0.3, "hits are subtle")
+-- battle, mini-game and building sounds: each has its own slot, all calm
+local newSlots = { "Countdown", "Go", "Correct", "Wrong", "Knockout", "Shot", "Swing", "RoundWin", "RoundLose",
+	"TileWarn", "TileDrop", "Orb", "GoldOrb", "GateOpen", "Finish", "Building", "BuildDone" }
+for _, name in newSlots do
+	check(S0.Effects[name] ~= nil and S0.Effects[name].volume <= 0.4, "effect entry " .. name .. " (calm)")
+end
+check(S0.Effects.Building.volume <= 0.15 and (S0.Effects.Building.range or 90) <= 80, "the construction loop is quiet and only heard close by")
+check(S0.Effects.TileDrop.volume <= 0.2 and S0.Effects.TileWarn.volume <= 0.2, "tile sounds are soft (they repeat)")
+for name, e in S0.Effects do
+	if string.match(e.id, "^rbxasset://") then
+		check(e.id == "rbxasset://sounds/action_jump.mp3" or e.id == "rbxasset://sounds/action_jump_land.mp3",
+			"built-in " .. name .. " is one of the character sounds every client has")
+	end
+end
+-- which sound a match event makes on your screen
+eq(SoundKit.matchSound("quizResult", { right = true }), "Correct", "a right answer")
+eq(SoundKit.matchSound("quizResult", { right = false }), "Wrong", "a wrong answer")
+eq(SoundKit.matchSound("out", {}), "Knockout", "you're out")
+eq(SoundKit.matchSound("end", { players = 2, place = 1 }), "Victory", "won a match")
+eq(SoundKit.matchSound("end", { players = 4, place = 3 }), "Defeat", "lost a match")
+eq(SoundKit.matchSound("end", { players = 1, place = 1 }), nil, "alone: no victory fanfare")
+eq(SoundKit.matchSound("sfx", { name = "Orb" }), "Orb", "a named effect")
+eq(SoundKit.matchSound("sfx", { name = "NoSuchSound" }), nil, "an unknown name plays nothing")
+eq(SoundKit.matchSound("status", { text = "3" }), nil, "other events are silent")
+-- Duel Arena rounds
+local r1 = SoundKit.duelRound({ { from = 1, to = 2, power = 1 } }, 1, 2)
+check(r1[1] == "RoundWin" and r1[2] == "RoundLose", "struck without being struck: round won; the other lost it")
+local r2 = SoundKit.duelRound({ { from = 1, to = 2, power = 1 }, { from = 2, to = 1, power = 0.5 } }, 1, 2)
+check(r2[1] == nil and r2[2] == nil, "both struck: no round sound")
+local r3 = SoundKit.duelRound({}, 1, 2)
+check(r3[1] == nil and r3[2] == nil, "no strikes: no round sound")
 check(S0.PetsEnabled == false or S0.PetEvery[1] >= 30, "pets are rare or off")
 check(Config.Sounds.DefaultVolume.Music >= 0 and Config.Sounds.DefaultVolume.Effects <= 1, "default volumes 0..1")
 

@@ -310,8 +310,10 @@ Config.DayNight = {
 --             uploaded by Roblox (or marked free to use in experiences; music from Roblox's licensed library), copy
 --             its ID and paste "rbxassetid://<id>" here.
 local LANDING = "rbxasset://sounds/action_jump_land.mp3" -- [ROBLOX] the soft thud when a character lands
+local WHOOSH = "rbxasset://sounds/action_jump.mp3" -- [ROBLOX] the short soft whoosh of a character's jump
 
-export type SoundEntry = { id: string, volume: number, speed: number?, notes: { number }?, gap: number? }
+--   range   optional: how far away (studs) a sound in the world can be heard (default 90)
+export type SoundEntry = { id: string, volume: number, speed: number?, notes: { number }?, gap: number?, range: number? }
 
 Config.Sounds = {
 	DefaultVolume = { Music = 0.4, Effects = 0.5 }, -- a new player's volumes (they change them in the Theme menu)
@@ -339,11 +341,34 @@ Config.Sounds = {
 		Buy = { id = "", volume = 0.35 }, -- [SILENT] a purchase went through (tycoon upgrade, pet)
 		Coins = { id = "", volume = 0.3 }, -- [SILENT] coins went up (a coin / collect sound)
 		Tokens = { id = "", volume = 0.3 }, -- [SILENT] tokens went up (a different collect sound)
-		-- mini-games
+		-- mini-games: the end of a match (to you)
 		Victory = { id = "", volume = 0.4 }, -- [SILENT] you came first
 		Defeat = { id = "", volume = 0.3 }, -- [SILENT] you didn't
+		-- every match: the countdown and the start (to everyone in it), answers in the question rounds, duel
+		-- rounds and obby gates (to you), and being out (to you)
+		Countdown = { id = "", volume = 0.2 }, -- [SILENT] each "3, 2, 1" tick: a soft tick
+		Go = { id = "", volume = 0.25 }, -- [SILENT] the match starts: a short bright tone
+		Correct = { id = "", volume = 0.25 }, -- [SILENT] a right answer: a soft rising chime
+		Wrong = { id = "", volume = 0.2 }, -- [SILENT] a wrong answer: a soft low tone (not a buzzer)
+		Knockout = { id = "", volume = 0.3 }, -- [SILENT] you're out: knocked off, out of health, fell
+		-- battles (Duel Arena, Quiz Battle): heard in the world near the fighters
+		Shot = { id = WHOOSH, volume = 0.22 }, -- [ROBLOX] a strike flies (the duel's book bolt): a laser shot fits
+		Swing = { id = WHOOSH, volume = 0.18 }, -- [ROBLOX] a book swing in Quiz Battle
 		-- a hit: a soft thud, a little lower and louder the more damage (SoundKit.hitTone keeps it subtle)
 		Hit = { id = LANDING, volume = 0.25 }, -- [ROBLOX]
+		RoundWin = { id = "", volume = 0.3 }, -- [SILENT] Duel Arena: you struck and weren't struck this round (to you)
+		RoundLose = { id = "", volume = 0.25 }, -- [SILENT] Duel Arena: you were struck and didn't strike (to you)
+		-- the other mini-games
+		TileWarn = { id = "", volume = 0.12, range = 50 }, -- [SILENT] Falling Tiles: a tile starts to flash (in the world)
+		TileDrop = { id = "", volume = 0.15, range = 60 }, -- [SILENT] Falling Tiles: a tile drops (in the world)
+		Orb = { id = "", volume = 0.25 }, -- [SILENT] Orb Rush: you grabbed an orb
+		GoldOrb = { id = "", volume = 0.3 }, -- [SILENT] Orb Rush: you grabbed a gold orb (worth 3)
+		GateOpen = { id = "", volume = 0.3 }, -- [SILENT] Obby of Knowledge: your gate opens
+		Finish = { id = "", volume = 0.35 }, -- [SILENT] Obby of Knowledge: someone reached the finish (to everyone)
+		-- the tycoon: a quiet loop at the building site while a stage is under construction (only heard close
+		-- to it), and a short sound where it stands when it's finished (the owner hears it anywhere)
+		Building = { id = "", volume = 0.12, range = 70 }, -- [SILENT] a LOOPABLE soft construction sound (tapping, sawing)
+		BuildDone = { id = "", volume = 0.35, range = 120 }, -- [SILENT] a short "done" chime
 	} :: { [string]: SoundEntry },
 
 	-- pets saying something now and then: OFF by default (PetsEnabled), and rare when on

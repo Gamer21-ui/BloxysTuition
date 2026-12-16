@@ -221,13 +221,27 @@ calm, normal Roblox feel: soft clicks, quiet gains, no pitch tricks, nothing tha
 - **Money**: `Buy` when a purchase goes through (sent by the server), `Coins` / `Tokens` when they go up; never on
   spending. `Victory` / `Defeat` at the end of a mini-game with other players.
 - **Hits**: `Hit` (Roblox's own soft landing sound, quiet) at the one hit, a touch lower and louder for big hits.
+- **Battles**: `Shot` when a Duel Arena strike flies (the book bolt), `Swing` for each Quiz Battle swing (both
+  Roblox's own soft jump whoosh for now; a soft laser fits `Shot`), heard near the fighters. `RoundWin` /
+  `RoundLose` to each duellist after a round (struck without being struck / the other way round; both or neither:
+  nothing).
+- **Every match**: `Countdown` on each "3, 2, 1" and `Go` at the start (to everyone in it), `Correct` / `Wrong` for
+  each answer (question rounds, duel rounds, obby gates), `Knockout` when you're out.
+- **Mini-games**: Falling Tiles `TileWarn` / `TileDrop` (one per batch of tiles, in the world, soft), Orb Rush `Orb`
+  / `GoldOrb` (to the one who grabbed it), Obby `GateOpen` (to you) and `Finish` (to everyone).
+- **Building**: `Building` loops quietly at a building site while a stage is under construction, heard only close
+  to it (`range` 70), and stops when it's finished; then `BuildDone` plays where it stands, and for the owner
+  wherever they are if they're away from it.
 - **Clicks**: one calm `Click` for every button and `MenuOpen` when a menu opens (closing plays it softer). A theme
   can have its own soft click in `ClickByTheme` (keys bloxy, gamer, retro, midnight, ...); empty = `Click` for all.
 - **Volume**: Menu > Theme has Music and Effects (0-100%, steps of 10), saved per player. Every sound plays through
   the `Music` or `Effects` SoundGroup, and each player's client sets its own copy, so it also covers server sounds.
 - Tags in Config: `[ROBLOX]` = a sound file inside every Roblox client, works as it is. `[SILENT]` = `""`, plays
   nothing until you paste an id. Silent now: Music Day / Night / MiniGame, Effects Buy / Coins / Tokens /
-  Victory / Defeat, Click, MenuOpen, all pets (and Step / SprintStep / PetStep, which keeps Roblox's footsteps).
+  Victory / Defeat / Countdown / Go / Correct / Wrong / Knockout / RoundWin / RoundLose / TileWarn / TileDrop / Orb
+  / GoldOrb / GateOpen / Finish / Building / BuildDone, Click, MenuOpen, all pets (and Step / SprintStep / PetStep,
+  which keeps Roblox's footsteps). Playing now: Hit (landing thud), Shot and Swing (jump whoosh), Music.Intro.
+- Each entry can also have `range` (studs it is heard from in the world, default 90).
 
 #### Audio to upload (free, licence-clear)
 Roblox only plays audio uploaded to Roblox. Either pick from Studio's Toolbox > Audio (filter "Creator: Roblox";
@@ -247,6 +261,17 @@ still says CC0 before you upload. Then paste `"rbxassetid://<number>"` into the 
 | `Effects.Tokens` | a different, brighter coin from the same pack | opengameart.org/node/123368 | CC0 |
 | `Effects.Buy` | Kenney "50 RPG sound effects": a coin-bag / cloth sound | opengameart.org/content/50-rpg-sound-effects | CC0 |
 | `Effects.Victory` / `Defeat` | Kenney "UI Audio" or "Interface Sounds": a short rising / falling tone | kenney.nl/assets/ui-audio | CC0 |
+| `Effects.Countdown` / `Go` | Kenney "Interface Sounds": a soft tick, and a short bright confirmation | kenney.nl/assets/interface-sounds | CC0 |
+| `Effects.Correct` / `Wrong` | Kenney "Interface Sounds": a soft confirmation, and a soft low "error" (not a buzzer) | kenney.nl/assets/interface-sounds | CC0 |
+| `Effects.Knockout` | Kenney "Digital Audio": a short falling tone | kenney.nl/assets/digital-audio | CC0 |
+| `Effects.Shot` | Kenney "Sci-fi Sounds": a small, soft laser (one of the laserSmall files) | kenney.nl/assets/sci-fi-sounds | CC0 |
+| `Effects.Swing` | Kenney "RPG Audio": a light swish / cloth sound (or keep the whoosh) | kenney.nl/assets/rpg-audio | CC0 |
+| `Effects.RoundWin` / `RoundLose` | Kenney "Digital Audio": a short rising / falling pair | kenney.nl/assets/digital-audio | CC0 |
+| `Effects.TileWarn` / `TileDrop` | Kenney "Impact Sounds": a light tap, and a soft low thud | kenney.nl/assets/impact-sounds | CC0 |
+| `Effects.Orb` / `GoldOrb` | two pickups from "12 Coin Sound Effects" (not the ones used for Coins / Tokens), or Kenney "Digital Audio" | opengameart.org/node/123368 | CC0 |
+| `Effects.GateOpen` / `Finish` | Kenney "Interface Sounds": an "open" sound; Kenney "Music Jingles": a short jingle | kenney.nl/assets/interface-sounds, kenney.nl/assets/music-jingles | CC0 |
+| `Effects.Building` | a seamless 2-4 s loop of soft wood taps / sawing, e.g. made from Kenney "Impact Sounds" (wood) | kenney.nl/assets/impact-sounds | CC0 |
+| `Effects.BuildDone` | Kenney "Music Jingles": one short, calm jingle | kenney.nl/assets/music-jingles | CC0 |
 
 ### First join: cinematic and tutorial
 - Once per player (saved in the `Settings_v1` DataStore as `intro`; skipping counts as seen). Skip any time (during

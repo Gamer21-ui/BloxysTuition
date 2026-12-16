@@ -50,6 +50,41 @@ function SoundKit.moneySounds(before: { coins: number?, tokens: number? }?, afte
 	return out
 end
 
+-- the sound a match event makes on this player's screen (client/Audio), or nil. kind / data as the "Match"
+-- remote sends them: a question's result, being out, the match's end (only with other players), or a named
+-- effect the game asks for ("sfx": Countdown, Go, Orb, GateOpen...).
+function SoundKit.matchSound(kind: string, data: any): string?
+	if kind == "quizResult" and type(data) == "table" then
+		return if data.right == true then "Correct" else "Wrong"
+	elseif kind == "out" then
+		return "Knockout"
+	elseif kind == "end" and type(data) == "table" and (tonumber(data.players) or 0) > 1 then
+		return if data.place == 1 then "Victory" else "Defeat"
+	elseif kind == "sfx" and type(data) == "table" and type(data.name) == "string" and Config.Sounds.Effects[data.name] then
+		return data.name
+	end
+	return nil
+end
+
+-- Duel Arena: who won or lost a round. strikes = MiniGameRules.duelStrikes (from / to = userIds). A player who struck and
+-- wasn't struck won it; struck without striking back lost it; both or neither: no sound.
+function SoundKit.duelRound(strikes: { { from: number, to: number, power: number } }, a: number, b: number): { [number]: string }
+	local struck, hitBy = {}, {}
+	for _, s in strikes do
+		struck[s.from] = true
+		hitBy[s.to] = true
+	end
+	local out: { [number]: string } = {}
+	for _, id in { a, b } do
+		if struck[id] and not hitBy[id] then
+			out[id] = "RoundWin"
+		elseif hitBy[id] and not struck[id] then
+			out[id] = "RoundLose"
+		end
+	end
+	return out
+end
+
 -- does this entry make a sound at all?
 function SoundKit.audible(e: Entry?): boolean
 	return e ~= nil and type(e.id) == "string" and e.id ~= "" and (e.volume or 0) > 0
@@ -92,7 +127,7 @@ function SoundKit.make(e: Entry?, parent: Instance, group: "Music" | "Effects"):
 	s.Volume = e.volume
 	s.PlaybackSpeed = e.speed or 1
 	s.SoundGroup = SoundKit.group(group)
-	s.RollOffMaxDistance = 90
+	s.RollOffMaxDistance = e.range or 90
 	s.Parent = parent
 	return s
 end
@@ -126,6 +161,37 @@ function SoundKit.play(e: Entry?, parent: Instance?, speedMul: number?, volumeMu
 			end
 		end
 	end)
+end
+
+-- Config.Sounds.Effects[name], once: in the world at `parent` (a part or attachment: heard nearby; on the server,
+-- by everyone near it) or flat for this player (parent nil; client only)
+function SoundKit.effect(name: string, parent: Instance?, speedMul: number?, volumeMul: number?)
+	SoundKit.play(Config.Sounds.Effects[name], parent, speedMul, volumeMul)
+end
+
+-- Config.Sounds.Effects[name] at a point in the world, once (server: everyone near it hears it)
+function SoundKit.effectAt(name: string, at: Vector3)
+	local e = Config.Sounds.Effects[name]
+	if not SoundKit.audible(e) then
+		return
+	end
+	local spot = Instance.new("Attachment")
+	spot.WorldPosition = at
+	spot.Parent = workspace.Terrain
+	SoundKit.play(e, spot)
+	game:GetService("Debris"):AddItem(spot, 8)
+end
+
+-- Config.Sounds.Effects[name] looping on `parent` until the Sound (returned) or its parent is destroyed; nil when
+-- the entry is silent. A building site's construction sound.
+function SoundKit.loop(name: string, parent: Instance): Sound?
+	local s = SoundKit.make(Config.Sounds.Effects[name], parent, "Effects")
+	if s then
+		s.Name = name
+		s.Looped = true
+		s:Play()
+	end
+	return s
 end
 
 -- Server: the sound of a hit on `target` (a character), heard by everyone near it. damage / maxDamage sets the tone.

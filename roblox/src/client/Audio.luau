@@ -290,9 +290,11 @@ function Audio.start()
 	ClientState.event("Sfx").OnClientEvent:Connect(function(name: string)
 		SoundKit.play(S.Effects[name])
 	end)
+	-- match sounds: answers, being out, the end, and the named effects a game asks for (SoundKit.matchSound)
 	ClientState.event("Match").OnClientEvent:Connect(function(kind: string, data: any)
-		if kind == "end" and type(data) == "table" and (tonumber(data.players) or 0) > 1 then
-			SoundKit.play(if data.place == 1 then S.Effects.Victory else S.Effects.Defeat)
+		local name = SoundKit.matchSound(kind, data)
+		if name then
+			SoundKit.effect(name)
 		end
 	end)
 	startMusic()

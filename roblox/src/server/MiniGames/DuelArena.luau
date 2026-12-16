@@ -62,6 +62,7 @@ local function strikeFx(from: Player, to: Player, gold: boolean)
 	book.CanTouch = false
 	book.CFrame = CFrame.lookAt(a.Position + Vector3.new(0, 1.5, 0), b.Position)
 	book.Parent = workspace
+	SoundKit.effect("Shot", a) -- the bolt leaves the striker (the Hit lands on the other side)
 	TweenService:Create(book, TweenInfo.new(0.35), { CFrame = CFrame.lookAt(b.Position + Vector3.new(0, 1, 0), b.Position + (b.Position - a.Position)) * CFrame.Angles(0, 0, math.pi) }):Play()
 	Debris:AddItem(book, 0.45)
 	local hl = Instance.new("Highlight")
@@ -118,10 +119,7 @@ local Game: Common.Game = {
 		redraw()
 
 		local qs = Questions.forPlayers(ctx.players, D.Rounds, ctx.scope :: any)
-		for n = 3, 1, -1 do
-			ctx.status(tostring(n))
-			task.wait(1)
-		end
+		Common.countdown(ctx)
 
 		local a, b = players[1], players[2]
 		for round = 1, D.Rounds do
@@ -167,6 +165,13 @@ local Game: Common.Game = {
 				SoundKit.hit(byId[s.to].Character, dmg, D.Strike * Config.Edges.fight[3].Damage)
 				ctx.status(string.format("%s strikes%s for %d!", byId[s.from].DisplayName, if s.power < 1 then " (slower)" else "", math.floor(dmg + 0.5)))
 				task.wait(0.6)
+			end
+			-- who won the round, to each of them
+			for id, name in SoundKit.duelRound(strikes, a.UserId, b.UserId) do
+				local who = byId[id]
+				if who then
+					Common.sfx(ctx, name, who)
+				end
 			end
 			redraw()
 			if hp[a.UserId] <= 0 or hp[b.UserId] <= 0 then

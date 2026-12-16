@@ -147,6 +147,10 @@ local Game: Common.Game = {
 				anim.Value = "Slash"
 				anim.Parent = tool
 				Debris:AddItem(anim, 0.5)
+				local handle = tool:FindFirstChild("Handle")
+				if handle then
+					SoundKit.effect("Swing", handle) -- heard nearby; a Hit follows if it lands
+				end
 				local me = Common.root(p)
 				if not me then
 					return
@@ -183,10 +187,7 @@ local Game: Common.Game = {
 			end
 		end
 
-		for n = 3, 1, -1 do
-			ctx.status(tostring(n))
-			task.wait(1)
-		end
+		Common.countdown(ctx)
 		for _, p in ctx.players do
 			Common.freeze(p, false)
 			local h = Common.humanoid(p)

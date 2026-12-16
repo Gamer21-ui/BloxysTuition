@@ -77,6 +77,7 @@ local Game: Common.Game = {
 			orb:SetAttribute("Taken", true)
 			local e = Common.edge(ctx, "orb_rush", p)
 			score[p.UserId] += (orb:GetAttribute("Points") :: number) * (e.Points or 1) * (ctx.handicap[p.UserId] or 1)
+			Common.sfx(ctx, if (orb:GetAttribute("Points") :: number) > 1 then "GoldOrb" else "Orb", p)
 			orb:Destroy()
 			sendScores()
 		end
@@ -98,10 +99,7 @@ local Game: Common.Game = {
 			end)
 		end
 
-		for n = 3, 1, -1 do
-			ctx.status(tostring(n))
-			task.wait(1)
-		end
+		Common.countdown(ctx)
 		for _, p in ctx.players do
 			Common.freeze(p, false)
 			Common.applyMove(p, Common.edge(ctx, "orb_rush", p).Speed, nil)

@@ -12,8 +12,10 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Catalog = require(ReplicatedStorage.Shared.TycoonCatalog)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Rules = require(ReplicatedStorage.Shared.TycoonRules)
+local SoundKit = require(ReplicatedStorage.Shared.SoundKit)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Api = require(script.Parent.Api)
 local Boosts = require(script.Parent.Boosts)
@@ -155,6 +157,15 @@ local function placeSite(player: Player, b: Rules.Building)
 	site.Name = b.id
 	site.Parent = plot.sites
 	local sign = site:FindFirstChild("Sign") :: BasePart?
+	-- the construction sound, looping quietly at the site until it is finished (it goes with the site)
+	local middle = Instance.new("Attachment")
+	middle.Name = "BuildingSound"
+	middle.Parent = workspace.Terrain
+	middle.WorldPosition = originFor(plot, u).Position + Vector3.new(0, 4, 0)
+	site.Destroying:Once(function()
+		middle:Destroy()
+	end)
+	SoundKit.loop("Building", middle)
 	if sign then
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = Enum.NormalId.Front
@@ -309,6 +320,17 @@ local function finishBuilds(player: Player, now: number)
 		removeSite(player, b.id)
 		placeBuilt(player, b.id)
 		Remotes.toast(player, Catalog.ById[b.id].name .. " is finished!", "good")
+		-- the "done" sound where it stands (everyone near hears it), and for the owner wherever they are
+		local plot = Plots.of(player)
+		local u = Catalog.ById[b.id]
+		if plot and u then
+			local at = originFor(plot, u).Position + Vector3.new(0, 4, 0)
+			SoundKit.effectAt("BuildDone", at)
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not root or (root.Position - at).Magnitude > (Config.Sounds.Effects.BuildDone.range or 90) * 0.6 then
+				Remotes.fire(player, "Sfx", "BuildDone")
+			end
+		end
 	end
 	sess.dirty = true
 	task.spawn(save, player)

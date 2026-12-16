@@ -64,10 +64,7 @@ local Game: Common.Game = {
 		-- plenty of questions each (more than the gates: a wrong answer means another one)
 		local qs = Questions.forPlayers(ctx.players, 10, ctx.scope :: any)
 
-		for n = 3, 1, -1 do
-			ctx.status(tostring(n))
-			task.wait(1)
-		end
+		Common.countdown(ctx)
 		for _, p in ctx.players do
 			Common.freeze(p, false)
 			gear(p)
@@ -81,6 +78,7 @@ local Game: Common.Game = {
 			reached[p] = gate
 			lastAt[p] = os.clock() - clock0
 			Common.teleport(p, gates[gate].pass)
+			Common.sfx(ctx, "GateOpen", p)
 			ctx.toast(p, string.format("Gate %d open!", gate))
 		end
 
@@ -141,6 +139,7 @@ local Game: Common.Game = {
 					finishedAt[p] = os.clock() - clock0
 					ctx.toast(p, "Finished!")
 					ctx.send("status", { text = p.DisplayName .. " reached the finish!" })
+					Common.sfx(ctx, "Finish")
 				end
 			end
 			if left == 0 then

@@ -9,6 +9,7 @@ local Common = require(script.Parent.Common)
 local Rules = require(game:GetService("ReplicatedStorage").Shared.MiniGameRules)
 local TileFloor = require(ServerScriptService.Server.Builders.Arena.TileFloor)
 local Theme = require(game:GetService("ReplicatedStorage").Shared.Theme)
+local SoundKit = require(game:GetService("ReplicatedStorage").Shared.SoundKit)
 
 local COLS, ROWS, TILE = 9, 9, 8
 local MAX_SECONDS = 150
@@ -37,10 +38,7 @@ local Game: Common.Game = {
 				ctx.toast(p, string.format("Your team has fewer players, so you get %d extra life%s.", short, if short == 1 then "" else "s"))
 			end
 		end
-		for n = 3, 1, -1 do
-			ctx.status(tostring(n))
-			task.wait(1)
-		end
+		Common.countdown(ctx)
 		ctx.status("Go! Keep moving!")
 		for _, p in ctx.players do
 			Common.freeze(p, false)
@@ -76,15 +74,22 @@ local Game: Common.Game = {
 			-- drop tiles: one every 0.7s at the start, down to several a second
 			if os.clock() >= nextDrop and #remaining > 0 then
 				local batch = 1 + math.floor(t / 30)
-				for _ = 1, batch do
+				for i = 1, batch do
 					if #remaining == 0 then
 						break
 					end
 					local tile = table.remove(remaining, math.random(1, #remaining)) :: BasePart
 					tile.Color = Theme.Color.Danger
 					tile.Material = Enum.Material.Neon
+					-- one warning and one drop sound per batch, at its first tile (several at once would be noise)
+					if i == 1 then
+						SoundKit.effect("TileWarn", tile)
+					end
 					task.delay(0.9, function()
 						if tile.Parent then
+							if i == 1 then
+								SoundKit.effectAt("TileDrop", tile.Position)
+							end
 							tile.Anchored = false
 							tile.CanCollide = false
 							task.delay(2, function()

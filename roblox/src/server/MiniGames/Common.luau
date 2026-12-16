@@ -33,6 +33,25 @@ export type Game = {
 	run: (Context) -> { { number } },
 }
 
+-- a sound from Config.Sounds.Effects on the screens of everyone in the match (to = one player only)
+function Common.sfx(ctx: Context, name: string, to: Player?)
+	if to then
+		ctx.sendTo(to, "sfx", { name = name })
+	else
+		ctx.send("sfx", { name = name })
+	end
+end
+
+-- the "3, 2, 1" before a game starts, a tick each, then the start sound
+function Common.countdown(ctx: Context)
+	for n = 3, 1, -1 do
+		ctx.status(tostring(n))
+		Common.sfx(ctx, "Countdown")
+		task.wait(1)
+	end
+	Common.sfx(ctx, "Go")
+end
+
 -- the gear a player earned in the question round, from Config.Edges[kind] (tier 1 if they have none)
 function Common.edge(ctx: Context, kind: string, player: Player): { [string]: any }
 	local list = Config.Edges[kind]
