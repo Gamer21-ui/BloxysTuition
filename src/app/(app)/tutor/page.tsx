@@ -10,6 +10,7 @@ import { SeasonControl } from "./season-control";
 import { NavControl } from "./nav-control";
 import { GameControl } from "./game-control";
 import { TourControl, type TourStats } from "./tour-control";
+import { EventsControl, type TutorEvents } from "./events-control";
 import { UPDATE_TOUR_ID } from "@/lib/update-tour";
 
 export const metadata: Metadata = { title: "Tutor overview" };
@@ -40,6 +41,17 @@ export default async function TutorHome({ searchParams }: { searchParams: Promis
     admin.from("update_tours").select("user_id, done_at, skipped").eq("tour", UPDATE_TOUR_ID),
     admin.from("site_settings").select("roblox_game_url").maybeSingle(),
   ]);
+  // exam week double XP and the live quiz: null until the tutor events SQL update is run (the columns don't exist yet)
+  const [{ data: ev }, { data: quizRule }] = await Promise.all([
+    admin.from("site_settings").select("double_xp, live_quiz_at").maybeSingle(),
+    admin.from("economy_rules").select("value").eq("key", "live_quiz_minutes").maybeSingle(),
+  ]);
+  const quizMinutes = Number(quizRule?.value ?? 10);
+  const quizEnds = ev?.live_quiz_at ? Date.parse(ev.live_quiz_at) + quizMinutes * 60_000 : 0;
+  const tutorEvents: TutorEvents | null = ev ? {
+    doubleXp: !!ev.double_xp, quizMinutes,
+    quiz: ev.live_quiz_at ? { at: ev.live_quiz_at, endsAt: new Date(quizEnds).toISOString(), ended: quizEnds <= Date.now() } : null,
+  } : null;
   await admin.rpc("season_tick");
   const { data: season } = await admin.from("seasons").select("id, name, starts_at, ends_at, status").in("status", ["active", "upcoming"]).order("number").limit(1).maybeSingle();
 
@@ -125,7 +137,7 @@ export default async function TutorHome({ searchParams }: { searchParams: Promis
         <Stat label="Quizzes done (30 days)" value={qa.length} />
         <Stat label="Suspiciously fast quizzes" value={flagged} />
       </div>
-      <div className="mt-6 grid gap-4 lg:grid-cols-2"><SeasonControl season={season ?? null} /><TutorialControl launchedAt={site?.tutorial_launched_at ?? null} /><NavControl current={navStyle} /><GameControl xpCap={game?.game_xp_cap ?? null} coinCap={game?.game_coin_cap ?? null} /><TourControl gameUrl={(gameLink as { roblox_game_url?: string | null } | null)?.roblox_game_url ?? null} stats={tourStats} /></div>
+      <div className="mt-6 grid gap-4 lg:grid-cols-2"><SeasonControl season={season ?? null} /><TutorialControl launchedAt={site?.tutorial_launched_at ?? null} /><NavControl current={navStyle} /><GameControl xpCap={game?.game_xp_cap ?? null} coinCap={game?.game_coin_cap ?? null} /><EventsControl events={tutorEvents} /><TourControl gameUrl={(gameLink as { roblox_game_url?: string | null } | null)?.roblox_game_url ?? null} stats={tourStats} /></div>
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card><h2 className="mb-2 text-lg">Engagement, last 14 days</h2><XpLine data={days} /></Card>
         <Card><h2 className="mb-2 text-lg">Average quiz score by subject (30 days)</h2>{courseBars.length ? <ScoreBars data={courseBars} /> : <p className="text-muted">No quizzes yet.</p>}</Card>

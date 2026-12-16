@@ -71,6 +71,8 @@ const body = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("milestone"), roblox_id: robloxId, milestone: z.enum(["tycoon_complete", "as_one_year"]), request_id: z.string().min(4).max(100).optional() }),
   z.object({ action: z.literal("notes"), roblox_id: robloxId, count: z.number().int().min(1).max(20).default(12) }),
+  // tutor events from Tutor HQ for the whole game: exam week double XP and the live quiz (added in v6, no version bump)
+  z.object({ action: z.literal("events") }),
 ]);
 type Body = z.infer<typeof body>;
 
@@ -130,6 +132,7 @@ function dbCall(b: Body): [string, Record<string, unknown>] {
     case "duel_result": return ["game_duel_result", { p_match: b.match_id, p_players: b.players }];
     case "milestone": return ["game_milestone", { p_roblox: b.roblox_id, p_milestone: b.milestone }];
     case "notes": return ["game_notes", { p_roblox: b.roblox_id, p_count: b.count }];
+    case "events": return ["game_events", {}];
     case "speedup_questions": return ["game_speedup_questions", { p_roblox: b.roblox_id, p_count: b.count }];
     case "speedup": return ["game_speedup", { p_roblox: b.roblox_id, p_build: b.build_id, p_build_seconds: b.build_seconds, p_answers: b.answers }];
   }
@@ -146,7 +149,8 @@ export async function handleGame(req: Request, deps: GameDeps): Promise<Response
   // per player for player calls, per match for mini-game calls (the database also makes every call safe to repeat)
   if (b.action === "link" && !deps.limit("game-link:" + b.roblox_id, 5, 60_000)) return fail(429, "rate_limited", "Too many tries. Wait a minute.");
   const bucket = "roblox_id" in b && b.roblox_id !== undefined ? "game:" + b.roblox_id : "match_id" in b ? "game-match:" + b.match_id : "game-" + b.action;
-  if (!deps.limit(bucket, b.action === "ping" ? 30 : 60, 60_000)) return fail(429, "rate_limited", "Slow down");
+  // every game server polls events, so they get more room than one server's pings
+  if (!deps.limit(bucket, b.action === "ping" ? 30 : b.action === "events" ? 120 : 60, 60_000)) return fail(429, "rate_limited", "Slow down");
 
   const [fn, args] = dbCall(b);
   const { data, error } = await deps.rpc(fn, args);
@@ -159,6 +163,8 @@ export async function handleGame(req: Request, deps: GameDeps): Promise<Response
     return fail(500, "database_error", "Database error");
   }
   if (b.action === "ping") return json({ ok: true, api: GAME_API_VERSION, db: data, time: new Date().toISOString() });
+  // {ok, events: {double_xp, live_quiz_at}} plus the website's clock, to tell how long ago a live quiz started
+  if (b.action === "events") return json({ ...(data as Record<string, unknown>), time: new Date().toISOString() });
   // a wrong or expired code: same shape as every other refusal
   if (b.action === "link" && (data as { ok?: boolean } | null)?.ok === false) {
     return json({ ok: false, error: "bad_code", message: (data as { error?: string }).error ?? "That code is wrong or has expired." });

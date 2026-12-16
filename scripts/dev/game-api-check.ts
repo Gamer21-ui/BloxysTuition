@@ -258,6 +258,22 @@ async function main() {
   r = await call({ action: "notes", roblox_id: 7199 });
   check(r.status === 200 && r.body.linked === false, "notes: not linked");
 
+  // ---------------------------------------------------------------- tutor events (0048): exam week double XP, the live quiz
+  psql(`update site_settings set double_xp = false, live_quiz_at = null where id = 1`);
+  r = await call({ action: "events" });
+  check(r.status === 200 && r.body.ok === true && r.body.events?.double_xp === false && r.body.events?.live_quiz_at === null
+    && Object.keys(r.body.events).length === 2 && !Number.isNaN(Date.parse(r.body.time)), "events: both off, with the website's clock", r.body);
+  psql(`update site_settings set double_xp = true, live_quiz_at = date_trunc('second', now()) where id = 1`);
+  r = await call({ action: "events" });
+  check(r.body.events?.double_xp === true && Math.abs(Date.parse(r.body.events?.live_quiz_at) - Date.parse(r.body.time)) < 10_000,
+    "events: double XP on, a live quiz that just started", r.body);
+  psql(`update site_settings set live_quiz_at = now() - interval '11 minutes' where id = 1`);
+  r = await call({ action: "events" });
+  check(r.body.events?.double_xp === true && r.body.events?.live_quiz_at === null, "events: a live quiz is over after 10 minutes", r.body);
+  psql(`update site_settings set double_xp = false, live_quiz_at = null where id = 1`);
+  r = await call({ action: "events" }, { deps: { limit: (k, max) => !(k === "game-events" && max === 120) } });
+  check(r.status === 429, "events: 120 a minute, in a bucket of their own");
+
   // ---------------------------------------------------------------- limits and missing SQL
   r = await call({ action: "link", roblox_id: 7199, code: "NOPE99" }, { deps: { limit: (k) => !k.startsWith("game-link:") } });
   check(r.status === 429 && r.body.error === "rate_limited", "link tries are limited");

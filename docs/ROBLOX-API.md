@@ -2,12 +2,13 @@
 
 The Roblox game talks to the website **only** through this API: never to Supabase directly. Built in phase 3;
 the Roblox side (phase 4 onwards) is built against this page. Code: `src/lib/game-api.ts` (route
-`src/app/api/game/route.ts`), database functions in `supabase/migrations/0036`, `0039`, `0041` to `0045`.
+`src/app/api/game/route.ts`), database functions in `supabase/migrations/0036`, `0039`, `0041` to `0045` and `0048`.
 Version 3 added `boost`, `convert` and `spend` (and `convert` in `wallet`); version 4 added `speedup_questions` and
 `speedup` (phase 8); version 5 added `leaderboard` and an optional `game` name on `minigame_start` (phase 9).
 Version 6 matches the game as built: `quiz_answers`, `duel_result`, `milestone` and `notes`; more `profile` fields
 (`days_enrolled`, `alltime_xp`, `week_xp`, `track`, `milestones`, `theme`); and leaderboard rows without website
 names. v5's `track` and `tycoon_complete` actions are gone (now `profile.track` and `milestone`, see section 4).
+Added later in version 6, without a version bump: `events` (the tutor's exam week double XP and live quiz, 0048).
 
 Rules for the Roblox side (from the plan): no site name or links in-game, never sell tokens, no Robux rewards.
 
@@ -420,6 +421,26 @@ Request `{"action": "notes", "roblox_id": 123456, "count": 12}` (`count` 1-20, d
   Roblox's text filter before showing them (`TextService:FilterStringAsync(text, player.UserId)`, then
   `GetNonChatStringForUserAsync(player.UserId)`), like any user text. Not linked → `{"linked": false}`.
 
+### `events`: exam week double XP and the live quiz (v6, added later)
+Request `{"action": "events"}` →
+```json
+{"ok": true, "events": {"double_xp": true, "live_quiz_at": "2026-12-16T11:20:00+00:00"}, "time": "2026-12-16T11:20:04.512Z"}
+```
+- For the whole game, not one player: poll it from each server every 15-30 seconds. `time` is the website's clock.
+- `double_xp`: the tutor's Exam week double XP switch (Tutor HQ). The website does the doubling itself:
+  `quiz_answers`, `duel_result` and `result` already answer with the doubled `xp` (still under the daily game XP
+  cap in `today`), and study XP on the website doubles too. Don't double anything in the game; just show it
+  (a hub banner, "2x" next to XP gains).
+- `live_quiz_at`: when the tutor pressed Start live quiz, or `null`. Start a quiz in the hub when it holds a time
+  this server hasn't run yet (remember the last one). It stays set for 10 minutes (economy rule
+  `live_quiz_minutes`), then goes back to `null`; Stop in Tutor HQ makes it `null` sooner. A server that starts
+  while it's set can still run or join it (compare with `time` to see how long ago it began). Pressing Start
+  again while one runs keeps the same time, so one press is one quiz. Questions come from `questions` and the
+  answers go to `quiz_answers` as usual (for example `"game": "live_quiz"`).
+- Treat both as off when a field is missing or the call fails: a website without this answers 400 `bad_request`
+  (unknown action), and 503 `sql_update_needed` before its SQL update. `ping` still says 6: version 7 stays
+  free for the question scope request.
+
 ### Gone in v6: `track` and `tycoon_complete`
 Both answer 400 now. `track` is `profile.track` plus `days_enrolled` and `milestones`; `tycoon_complete` is
 `milestone` with `"milestone": "tycoon_complete"`.
@@ -427,7 +448,8 @@ Both answer 400 now. `track` is `profile.track` plus `days_enrolled` and `milest
 ## 5. Rate limits
 
 Per server instance of the website: 60 calls a minute per player (`roblox_id`), 60 a minute per `match_id` for the
-mini-game calls and `duel_result`, 30 pings a minute, and 5 `link` tries a minute per player. A normal game stays far below these.
+mini-game calls and `duel_result`, 30 pings and 120 `events` calls a minute (every game server together), and 5 `link`
+tries a minute per player. A normal game stays far below these.
 
 ## 6. Example (Luau, server script)
 
