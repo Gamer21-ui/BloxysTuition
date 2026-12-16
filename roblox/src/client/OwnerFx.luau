@@ -13,19 +13,41 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local OwnerFx = {}
 
 function OwnerFx.start()
-	RunService.RenderStepped:Connect(function()
-		local t = os.clock()
-		local shine = (t / Config.Owner.ShineSeconds) % 1
-		for _, g in CollectionService:GetTagged("OwnerShine") do
-			if g:IsA("UIGradient") then
-				g.Offset = Vector2.new(shine * 2 - 1, 0)
+	-- the tagged gradients are kept in two lists (updated as they come and go) instead of asking for them every frame,
+	-- and nothing runs while there are none (the owner is not on this server)
+	local function watch(tag: string): { UIGradient }
+		local list: { UIGradient } = {}
+		local function add(g: Instance)
+			if g:IsA("UIGradient") and not table.find(list, g) then
+				table.insert(list, g)
 			end
 		end
-		local spin = (t / Config.Owner.SpinSeconds) % 1 * 360
-		for _, g in CollectionService:GetTagged("OwnerSpin") do
-			if g:IsA("UIGradient") then
-				g.Rotation = spin
+		for _, g in CollectionService:GetTagged(tag) do
+			add(g)
+		end
+		CollectionService:GetInstanceAddedSignal(tag):Connect(add)
+		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(g)
+			local i = table.find(list, g :: any)
+			if i then
+				table.remove(list, i)
 			end
+		end)
+		return list
+	end
+	local shines = watch("OwnerShine")
+	local spins = watch("OwnerSpin")
+	RunService.RenderStepped:Connect(function()
+		if #shines == 0 and #spins == 0 then
+			return
+		end
+		local t = os.clock()
+		local shine = Vector2.new((t / Config.Owner.ShineSeconds) % 1 * 2 - 1, 0)
+		for _, g in shines do
+			g.Offset = shine
+		end
+		local spin = (t / Config.Owner.SpinSeconds) % 1 * 360
+		for _, g in spins do
+			g.Rotation = spin
 		end
 	end)
 	local hex = Config.Owner.TagColor:ToHex()

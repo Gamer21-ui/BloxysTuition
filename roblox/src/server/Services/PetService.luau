@@ -8,7 +8,6 @@
 -- Off in mini-games, when sitting down, dying, or changing pet.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -242,22 +241,24 @@ local function spawnPet(player: Player)
 	end
 	model.Name = player.Name .. "_" .. pet.id
 	model:SetAttribute("PetId", pet.id) -- the client's pet sounds (Config.Sounds.Pets)
+	model:SetAttribute("Owner", player.UserId) -- client/PetFollow moves it after its owner
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- always there to follow (a few parts each)
 	model.Parent = folder
 	sess.model = model
 end
 
-local function follow(dt: number)
-	local t = os.clock()
+-- Following the owner is done by every player's own client (client/PetFollow.luau): smooth on every screen, and
+-- nothing sent over the network each frame (moving it here every Heartbeat sent every pet's parts to everyone,
+-- 60 times a second). The server only moves the pet now and then, so the server copy stays near its owner (for the
+-- ride and for streaming).
+local function nudge()
 	for player, sess in sessions do
 		local model = sess.model
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if model and model.PrimaryPart and root and not sess.ride then
-			local hover = if model:GetAttribute("Hover") then 2.5 else 0
-			local base = root.CFrame * CFrame.new(3, -2.6 + hover + math.sin(t * 3) * 0.25, 3)
+		if model and model.PrimaryPart and root and not sess.ride and (model:GetPivot().Position - root.Position).Magnitude > 40 then
 			local look = root.CFrame.LookVector
-			local goal = CFrame.lookAt(base.Position, base.Position + Vector3.new(look.X, 0, look.Z))
-			local alpha = math.clamp(dt * 8, 0, 1)
-			model:PivotTo(model:GetPivot():Lerp(goal, alpha))
+			local base = root.CFrame * CFrame.new(3, -2.6, 3)
+			model:PivotTo(CFrame.lookAt(base.Position, base.Position + Vector3.new(look.X, 0, look.Z)))
 		end
 	end
 end
@@ -393,7 +394,12 @@ function PetService.start()
 		watch(p)
 		task.spawn(onJoin, p)
 	end
-	RunService.Heartbeat:Connect(follow)
+	task.spawn(function()
+		while true do
+			task.wait(2)
+			nudge()
+		end
+	end)
 end
 
 return PetService

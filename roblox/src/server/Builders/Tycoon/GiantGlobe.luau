@@ -1,6 +1,6 @@
 --!strict
 -- A giant globe on a stand: blue ball, blocky "continents", a gold ring. It turns slowly
--- (the spin script is added by TycoonService for any model with a "Spin" attribute).
+-- (TycoonService tags any model with a "Spin" attribute; each client turns it, client/Decor.luau).
 local Kit = require(script.Parent.Parent.Kit)
 local C = Kit.C
 

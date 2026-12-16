@@ -266,8 +266,12 @@ function Push.arm(o: Options): Handle
 	end
 
 	-- chain bumps and clean-up, checked every frame (only a handful of players are ever moving)
+	local nextTidy = 0
 	table.insert(conns, RunService.Heartbeat:Connect(function()
 		local now = os.clock()
+		if next(moving) == nil and now < nextTidy then
+			return -- nobody pushed is moving: nothing to do this frame
+		end
 		for p, m in moving do
 			local root = Common.root(p)
 			if now > m.untilAt or not root or not o.isIn(p) then
@@ -292,7 +296,11 @@ function Push.arm(o: Options): Handle
 				end
 			end
 		end
-		-- whoever is out loses the glove, and nobody stays floating once they're out
+		-- whoever is out loses the glove, and nobody stays floating once they're out (5 times a second is plenty)
+		if now < nextTidy then
+			return
+		end
+		nextTidy = now + 0.2
 		for p, tool in tools do
 			if not o.isIn(p) then
 				tool:Destroy()

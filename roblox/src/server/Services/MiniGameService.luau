@@ -82,6 +82,7 @@ local function waiting(): { [string]: number }
 	return out
 end
 
+local lastWaiting: string? = nil
 local function sendQueueStatus(key: string)
 	local gameId, mode = Catalog.parse(key)
 	local cfg = Config.MiniGames.Modes[mode :: string]
@@ -98,7 +99,14 @@ local function sendQueueStatus(key: string)
 		})
 		State.push(p)
 	end
-	Remotes.fireAll("Match", "waiting", waiting()) -- everyone's Games menu shows how many wait in each queue
+	-- everyone's Games menu shows how many wait in each queue (sent only when it changes: the queue countdown
+	-- calls this every second)
+	local w = waiting()
+	local ok, text = pcall(HttpService.JSONEncode, HttpService, w)
+	if not ok or text ~= lastWaiting then
+		lastWaiting = if ok then text else nil
+		Remotes.fireAll("Match", "waiting", w)
+	end
 end
 
 local function takeArena(): number?
@@ -298,6 +306,7 @@ local function runMatch(gameId: string, mode: string, players: { Player }, scope
 	task.wait(2.5)
 
 	-- 4. play
+	local lastStatus: string? = nil
 	local ctx: Common.Context = {
 		matchId = matchId,
 		mode = mode,
@@ -308,6 +317,11 @@ local function runMatch(gameId: string, mode: string, players: { Player }, scope
 		tiers = {},
 		scope = scope :: any,
 		status = function(text)
+			-- the games set it every loop (a few times a second); only a new text is sent
+			if text == lastStatus then
+				return
+			end
+			lastStatus = text
 			for _, p in players do
 				if Common.present(p) then
 					Remotes.fire(p, "Match", "status", { text = text })

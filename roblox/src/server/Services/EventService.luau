@@ -84,7 +84,9 @@ function EventService.start()
 	end)
 	task.spawn(function()
 		while true do
-			pcall(poll)
+			if #Players:GetPlayers() > 0 then -- (an empty server asks nothing)
+				pcall(poll)
+			end
 			local at = current.liveQuizAt
 			if at and at ~= lastRun and not LiveQuizService.running() and not startsAt
 				and EventRules.phase(os.time() + offset, at) == "now" then

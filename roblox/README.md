@@ -508,6 +508,21 @@ warnings in the Output (`EventService.luau`, rules `Shared/EventRules.luau`, tes
   own score. Answers go to the website as `quiz_answers` with `game` = `live_quiz` (the website pays the XP, doubled
   in exam week). `Config.Events.LiveQuiz`, `LiveQuizService.luau`.
 
+### Performance (what runs where)
+- Pets follow their owners on each player's own screen (`client/PetFollow.luau`). The server only places a pet when
+  it is taken out and re-places it if it drifts more than 40 studs from its owner (checked every 2 s), so nothing
+  is sent over the network each frame. A ridden pet is welded to its rider and the client leaves it alone. Pets are
+  `ModelStreamingMode = Persistent`.
+- The Giant Globe spin and the blinking LEDs are tagged `Spin` / `Blink` by TycoonService and animated by each
+  client (`client/Decor.luau`), only within 400 studs of the camera. The server copies stay still.
+- State snapshots are sent only when something in them changed (the clock aside). The match status line and the
+  queue counts ("waiting") are sent only when their text changes.
+- Night lights further than 320 studs from the camera are switched off on that screen (checked once a second).
+  Stars change in 8 steps instead of on every small change of the light. The aurora does nothing by day.
+- The owner's shine/rainbow gradients are kept in lists (no tag lookup every frame); nothing runs without the owner.
+- The push glove's per-frame check does nothing while nobody pushed is moving; glove clean-up runs 5 times a second.
+- The tutor-events check (every 20 s) is skipped while the server is empty.
+
 ### Obby of Knowledge
 A sky course (`Builders/Arena/ObbyCourse.luau`): stepping stones, beams with hurdles and rising stairs, with 4 gates.
 Stand in front of a gate and a question comes up (the website's question bank for your subjects, general ones if it

@@ -8,7 +8,6 @@
 -- Phase 8: revision answers (SpeedupService, API "speedup") cut the running build's timer. The website keeps the
 -- total cut per build (id = the purchase id); TycoonService.applyCut sets it, never more than half the timer.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Catalog = require(ReplicatedStorage.Shared.TycoonCatalog)
@@ -80,40 +79,17 @@ local function student(player: Player): Rules.Student
 end
 
 -- ---------------------------------------------------------------- moving parts (globe spin, blinking lights)
-
-local spinning: { [Model]: number } = {}
-local blinking: { BasePart } = {}
+-- Tagged here and animated by every player's own client (client/Decor.luau): turning a globe on the server every
+-- frame sent all its parts to everyone 60 times a second. The server copy stays still.
 
 local function collectMovers(model: Instance)
 	for _, d in model:GetDescendants() do
 		if d:IsA("Model") and type(d:GetAttribute("Spin")) == "number" then
-			spinning[d] = d:GetAttribute("Spin") :: number
+			d:AddTag("Spin")
 		elseif d:IsA("BasePart") and d:GetAttribute("Blink") then
-			table.insert(blinking, d)
+			d:AddTag("Blink")
 		end
 	end
-end
-
-local function animate(dt: number)
-	for model, speed in spinning do
-		if model.Parent then
-			model:PivotTo(model:GetPivot() * CFrame.Angles(0, math.rad(speed * dt), 0))
-		else
-			spinning[model] = nil
-		end
-	end
-end
-
-local function blink(tick: number)
-	local keep = {}
-	for _, part in blinking do
-		if part.Parent then
-			local every = part:GetAttribute("Blink") :: number
-			part.Transparency = if (tick // every) % 2 == 0 then 0 else 0.7
-			table.insert(keep, part)
-		end
-	end
-	blinking = keep
 end
 
 -- ---------------------------------------------------------------- models on the plot
@@ -490,7 +466,6 @@ function TycoonService.start()
 		while true do
 			task.wait(1)
 			local now = os.time()
-			blink(now)
 			for player, sess in sessions do
 				finishBuilds(player, now)
 				for _, b in sess.state.building do
@@ -528,7 +503,6 @@ function TycoonService.start()
 		end
 	end)
 
-	RunService.Heartbeat:Connect(animate)
 end
 
 return TycoonService

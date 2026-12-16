@@ -101,6 +101,9 @@ local function stepAurora(n: number, t: number)
 	end
 	local a = aurora :: { part: BasePart, beams: { { beam: Beam, base: number, phase: number, wide: boolean } } }
 	local show = math.clamp((n - 0.3) / 0.5, 0, 1)
+	if show == 0 and not a.beams[1].beam.Enabled then
+		return -- day: already off, nothing to move
+	end
 	local cam = workspace.CurrentCamera
 	if cam then
 		a.part.CFrame = CFrame.new(cam.CFrame.Position.X, 0, cam.CFrame.Position.Z)
@@ -126,7 +129,11 @@ end
 
 local function applySky(n: number)
 	local s = getSky()
-	s.StarCount = math.floor(Config.DayNight.Stars * math.clamp((n - 0.15) / 0.7, 0, 1))
+	-- in 8 steps: each change of StarCount makes the stars anew, so not on every small change of the light
+	local stars = math.floor(Config.DayNight.Stars * math.floor(math.clamp((n - 0.15) / 0.7, 0, 1) * 8 + 0.5) / 8)
+	if s.StarCount ~= stars then
+		s.StarCount = stars
+	end
 	s.CelestialBodiesShown = true
 	s.MoonAngularSize = 14
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
@@ -143,6 +150,11 @@ local function lampDayLevel(part: Instance?): number?
 	return nil
 end
 
+-- lights further than this from the camera are switched off on this screen (their glowing parts still glow; the
+-- light itself only reaches a few studs, so nobody sees the difference, and the renderer has fewer lights to do)
+local LIGHT_NEAR = 320
+local far: { [Instance]: boolean } = {}
+
 local function applyLight(light: Instance, n: number)
 	if not light:IsA("Light") then
 		return
@@ -150,7 +162,31 @@ local function applyLight(light: Instance, n: number)
 	local base = tonumber(light:GetAttribute("Base")) or 1
 	local level = DayCycle.level(n, lampDayLevel(light.Parent) or OTHER_LIGHTS_BY_DAY)
 	light.Brightness = base * level
-	light.Enabled = level > 0.02
+	light.Enabled = level > 0.02 and not far[light]
+end
+
+-- once a second: which lights are far away now (only those that changed are touched)
+local function cullLights()
+	local cam = workspace.CurrentCamera
+	if not cam or night < 0 then
+		return
+	end
+	local eye = cam.CFrame.Position
+	for _, light in CollectionService:GetTagged("NightLight") do
+		local holder = light.Parent
+		if holder and holder:IsA("BasePart") then
+			local isFar = (holder.Position - eye).Magnitude > LIGHT_NEAR
+			if (far[light] == true) ~= isFar then
+				far[light] = if isFar then true else nil
+				applyLight(light, night)
+			end
+		end
+	end
+	for light in far do
+		if not light.Parent then
+			far[light] = nil
+		end
+	end
 end
 
 local function applyLamp(part: Instance, n: number)
@@ -200,10 +236,15 @@ function DayNight.start()
 			applyAll(n)
 		end
 	end)
-	-- the aurora moves slowly: 10 steps a second is plenty
+	-- the aurora moves slowly: 10 steps a second is plenty; far lights are checked once a second
 	task.spawn(function()
+		local count = 0
 		while true do
 			stepAurora(math.max(night, 0), os.clock())
+			count += 1
+			if count % 10 == 0 then
+				cullLights()
+			end
 			task.wait(0.1)
 		end
 	end)

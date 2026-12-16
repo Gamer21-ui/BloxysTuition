@@ -22,6 +22,8 @@ local Confirm = require(script.Parent.UI.Confirm)
 local UI = require(script.Parent.UI.Kit)
 local Theme = require(game:GetService("ReplicatedStorage").Shared.Theme)
 local Float = require(script.Parent.Float)
+local PetFollow = require(script.Parent.PetFollow)
+local Decor = require(script.Parent.Decor)
 local BookPages = require(script.Parent.BookPages)
 local DayNight = require(script.Parent.DayNight)
 local Audio = require(script.Parent.Audio)
@@ -161,6 +163,8 @@ ClientState.event("Celebrate").OnClientEvent:Connect(function()
 end)
 
 Float.start() -- the hub's floating book and its light
+PetFollow.start() -- every pet follows its owner, moved here rather than by the server
+Decor.start() -- the plots' spinning globe and blinking lights, moved here rather than by the server
 BookPages.start() -- its turning pages and the message page
 DayNight.start() -- day and night, lamps on at night
 Sprint.start(Toasts.show) -- hold Shift to run, R to ride your pet (the campus is big)
