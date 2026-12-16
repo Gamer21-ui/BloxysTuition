@@ -63,7 +63,7 @@ export default async function TutorShop() {
           <form key={it.id} action={updateShopItem} className={`flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm ${it.active ? "" : "opacity-50"}`}>
             <input type="hidden" name="id" value={it.id} />
             <span className="chip w-24 justify-center">{KIND[it.kind]}</span>
-            <span className="min-w-[160px] flex-1"><b>{it.name}</b> <span className="text-xs text-muted">{it.rarity} · {it.kind === "streak_freeze" || it.kind === "powerup" ? "consumable" : `${sold(it.id)} owned`}{range && ` · ${range[0].toLocaleString()}-${range[1].toLocaleString()}`}</span></span>
+            <span className="min-w-[160px] flex-1"><b>{it.name}</b> <span className="text-xs text-muted">{it.rarity} · {it.kind === "streak_freeze" || it.kind === "powerup" ? "consumable" : `${sold(it.id)} owned`}{range && ` · ${range[0].toLocaleString()}-${range[1].toLocaleString()}`}{it.data?.limited && " · limited time"}</span></span>
             <label className="flex items-center gap-1">🪙 <input name="price" type="number" min={range?.[0] ?? 0} max={range?.[1]} defaultValue={it.price} className="input h-8 w-20 py-0" aria-label="Price" /></label>
             <label className="flex items-center gap-1">Lv <input name="min_level" type="number" min={minLevelFor(it)} defaultValue={it.min_level} className="input h-8 w-14 py-0" aria-label="Minimum level" /></label>
             <label className="flex items-center gap-1"><input type="checkbox" name="active" defaultChecked={it.active} /> on sale</label>

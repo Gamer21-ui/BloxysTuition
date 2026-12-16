@@ -1,15 +1,16 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Coins, Lock, Snowflake } from "lucide-react";
+import { Coins, Lock, Snowflake, Timer } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Avatar } from "@/components/avatar";
 import { BlockyAvatar } from "@/components/blocky-avatar";
+import { EndsIn, useEnded, type Limited } from "@/components/ends-in";
 import { NameTag } from "@/components/name-tag";
 import type { BlockyConfig, Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export type Item = { id: string; code: string; kind: string; name: string; description: string | null; price: number; rarity: string; min_level: number; data: { text?: string; pack?: string; hero?: string }; sort: number; tutor_only?: boolean; active?: boolean; reward_only?: boolean };
+export type Item = { id: string; code: string; kind: string; name: string; description: string | null; price: number; rarity: string; min_level: number; data: { text?: string; pack?: string; hero?: string; limited?: boolean }; sort: number; tutor_only?: boolean; active?: boolean; reward_only?: boolean };
 type Me = {
   id: string; name: string; coins: number; level: number; title: string | null; nameStyle: string | null; frame: string | null;
   blocky: BlockyConfig; avatarMode: Profile["avatar_mode"]; discordUrl: string | null; robloxUrl: string | null; freezes: number; streak: number;
@@ -21,8 +22,9 @@ const TABS = [
 ];
 const RARITY: Record<string, string> = { common: "text-muted", rare: "text-accent", epic: "text-[#a855f7]", legendary: "text-xp" };
 
-export function ShopGrid({ items, owned, me, powerups = {} }: { items: Item[]; owned: string[]; me: Me; powerups?: Record<string, number> }) {
+export function ShopGrid({ items, owned, me, powerups = {}, limited }: { items: Item[]; owned: string[]; me: Me; powerups?: Record<string, number>; limited?: Limited | null }) {
   const router = useRouter();
+  const ended = useEnded(limited);
   const [tab, setTab] = useState("hat");
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -79,15 +81,19 @@ export function ShopGrid({ items, owned, me, powerups = {} }: { items: Item[]; o
           const freeze = it.kind === "streak_freeze";
           const power = it.kind === "powerup";
           const held = powerups[it.code] || 0;
+          const lim = !!limited && !!it.data?.limited;      // limited time: sells until the end date, owners keep it
           return (
             <div key={it.id} className={cn("card flex flex-col items-center gap-2 text-center", on && "ring-2 ring-good", it.tutor_only && !on && "ring-2 ring-xp")}>
               <div className="relative">{preview(it)}{locked && <span className="absolute inset-0 grid place-items-center rounded bg-black/55 text-xs font-bold text-white"><span className="flex items-center gap-1"><Lock size={14} aria-hidden="true" /> Lv {it.min_level}</span></span>}</div>
               <div className="font-bold leading-tight">{it.name}</div>
               <div className={cn("text-xs font-bold uppercase", it.tutor_only ? "fb-owner-name" : RARITY[it.rarity])}>{it.tutor_only ? "👑 Owner exclusive" : it.reward_only ? "🏆 Season reward" : it.rarity}</div>
               {it.data?.pack === "doomsday" && <div className="-mt-1 text-[11px] font-bold text-[#ea580c]">Doomsday Heroes</div>}
+              {lim && limited && <div className={cn("-mt-1 flex items-center gap-1 text-[11px] font-bold tabular-nums", ended ? "text-muted" : "text-bad")}><Timer size={12} aria-hidden="true" /> <EndsIn at={limited.endsAt} ended={ended} /></div>}
               {it.description && <div className="text-xs text-muted">{it.description}</div>}
               <div className="mt-auto w-full pt-1">
-                {freeze || power || !own ? (
+                {lim && ended && !own ? (
+                  <button className="btn btn-ghost btn-sm w-full" disabled>No longer sold</button>
+                ) : freeze || power || !own ? (
                   <button className="btn btn-primary btn-sm w-full" disabled={busy === it.id || locked || poor || (freeze && me.freezes >= 2) || (power && held >= 2)}
                     onClick={() => run(it.id, "buy_item", { p_item: it.id }, freeze ? "Streak freeze added 🧊" : power ? `${it.name} added! Use it on the Homework page.` : `Bought ${it.name}! Equip it below.`)}>
                     <Coins size={14} aria-hidden="true" /> {it.price}

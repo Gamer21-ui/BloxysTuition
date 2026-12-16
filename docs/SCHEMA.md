@@ -54,7 +54,7 @@ Source of truth: `supabase/migrations/`. 0001 = tables, 0002 = game logic functi
 | `friendships` | Friend requests (pending/accepted) between two students |
 | `parties` / `party_members` / `party_invites` | Up to 4 friends; when the leader creates or joins a battle, members are added to it |
 | `chat_messages` | Chat, including battle requests (`kind = 'battle'` with code, mode, level) |
-| `shop_items` / `user_items` | Shop catalogue (unique per kind + code) and what each student owns. Equipped cosmetics live on `profiles` (`title`, `name_style`, `frame`, `blocky.hat`, `blocky.pattern`); `profiles.streak_freezes` counts freezes held. Avatar items sit in `profiles.blocky` (`hat`, `pattern`, `face_acc`, `back`, and `suit` since 0046). The Doomsday Heroes pack (0046) is 20 items with `data.pack = 'doomsday'` and `data.hero`; their art is `src/components/hero-items.tsx` |
+| `shop_items` / `user_items` | Shop catalogue (unique per kind + code) and what each student owns. Equipped cosmetics live on `profiles` (`title`, `name_style`, `frame`, `blocky.hat`, `blocky.pattern`); `profiles.streak_freezes` counts freezes held. Avatar items sit in `profiles.blocky` (`hat`, `pattern`, `face_acc`, `back`, and `suit` since 0046). The Doomsday Heroes pack (0046) is 20 items with `data.pack = 'doomsday'` and `data.hero`; their art is `src/components/hero-items.tsx`. Limited-time items (0047: the Warden's three, `data.limited = true`) stop selling at one date, `site_settings.limited_ends_at` (default 00:00 on 31 Dec 2026, Mauritius time; null = no end); owners keep them |
 | (shop rules, 0038) | Cosmetics only. `shop_items_price_tier` keeps sellable cosmetics in their rarity tier: common 120-250, rare 250-450, epic 450-800, legendary 1,000-1,300 with level lock 10+ (owner exclusives, `reward_only` items and the two power-ups are outside the tiers). Streak Freeze 69, Homework Extension 250 |
 | `assignment_overrides.extended_at` | When the student used a Homework Extension on that homework (0038): usable once every 30 days (Mauritius days from the last use), and that homework keeps its normal XP but gets no on-time quest progress or on-time tokens |
 
@@ -76,7 +76,7 @@ Source of truth: `supabase/migrations/`. 0001 = tables, 0002 = game logic functi
 | `send_friend_request`, `respond_friend_request`, `remove_friend`, `student_directory` | student | Friends |
 | `party_invite`, `party_accept`, `party_decline`, `party_leave`, `party_kick` | student | Parties |
 | `post_chat(body, battle_code?)`, `delete_chat(id)` | student / tutor | Chat (rate-limited; tutor can delete anything) |
-| `buy_item(item)`, `equip_item(kind, code)` | student | Spend coins (checks level and balance) and equip/take off cosmetics |
+| `buy_item(item)`, `equip_item(kind, code)` | student | Spend coins (checks level and balance, and that a limited-time item's sale hasn't ended) and equip/take off cosmetics |
 | `tutor_award`, `mark_attendance`, `grade_submission` | tutor | Award XP through the same ledger |
 | `my_tokens()`, `convert_tokens(tokens, request_id)` | student | Token balance, today's caps, weekly coin room; convert tokens to coins (steps of 2, 2.5 coins each, inside the weekly coin cap) |
 | `tour_save(tour, step, done?, skipped?)`, `claim_starter_tokens()` | student | Save update-tour progress; the tour's 14 starter tokens, once ever, students only, after the Roblox game is linked (0046) |

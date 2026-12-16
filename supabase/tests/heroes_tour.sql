@@ -18,6 +18,8 @@ end $f$;
 -- applied twice, as Fun might
 \i supabase/migrations/0046_heroes_tour.sql
 \i supabase/migrations/0046_heroes_tour.sql
+-- the Warden is limited time from 0047 on (tested in limited_warden.sql): keep it on sale here, whatever today's date
+update site_settings set limited_ends_at = null where id = 1;
 
 \set tutor '00000000-0000-0000-0000-000000000001'
 \set mo '00000000-0000-0000-0000-0000000000c1'
