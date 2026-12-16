@@ -117,19 +117,25 @@ function SoundKit.group(name: "Music" | "Effects"): SoundGroup
 	return g :: SoundGroup
 end
 
--- a Sound for this entry (not playing yet), or nil if the entry is silent
+-- a Sound for this entry (not playing yet), or nil if the entry is silent or the Sound couldn't be made.
+-- An id that fails to load (deleted, private, moderated, not allowed in this experience) only gives Roblox's own
+-- "Failed to load sound" line in Output: the Sound stays silent and nothing else is affected.
 function SoundKit.make(e: Entry?, parent: Instance, group: "Music" | "Effects"): Sound?
 	if not e or not SoundKit.audible(e) then
 		return nil
 	end
-	local s = Instance.new("Sound")
-	s.SoundId = e.id
-	s.Volume = e.volume
-	s.PlaybackSpeed = e.speed or 1
-	s.SoundGroup = SoundKit.group(group)
-	s.RollOffMaxDistance = e.range or 90
-	s.Parent = parent
-	return s
+	local entry = e :: Entry
+	local ok, made = pcall(function(): Sound
+		local s = Instance.new("Sound")
+		s.SoundId = entry.id
+		s.Volume = entry.volume
+		s.PlaybackSpeed = entry.speed or 1
+		s.SoundGroup = SoundKit.group(group)
+		s.RollOffMaxDistance = entry.range or 90
+		s.Parent = parent
+		return s
+	end)
+	return if ok then made else nil
 end
 
 -- Play an entry once (its notes one after another, if it has them). parent: a part or attachment for a sound in
@@ -151,13 +157,15 @@ function SoundKit.play(e: Entry?, parent: Instance?, speedMul: number?, volumeMu
 			end
 			local s = SoundKit.make(e, where, "Effects")
 			if s then
-				s.PlaybackSpeed = speed * (speedMul or 1)
-				s.Volume = e.volume * (volumeMul or 1)
-				s:Play()
-				s.Ended:Once(function()
-					s:Destroy()
+				game:GetService("Debris"):AddItem(s, 8) -- cleaned up even if it never loads or ends
+				pcall(function()
+					s.PlaybackSpeed = speed * (speedMul or 1)
+					s.Volume = e.volume * (volumeMul or 1)
+					s.Ended:Once(function()
+						s:Destroy()
+					end)
+					s:Play()
 				end)
-				game:GetService("Debris"):AddItem(s, 8)
 			end
 		end
 	end)
@@ -187,9 +195,11 @@ end
 function SoundKit.loop(name: string, parent: Instance): Sound?
 	local s = SoundKit.make(Config.Sounds.Effects[name], parent, "Effects")
 	if s then
-		s.Name = name
-		s.Looped = true
-		s:Play()
+		pcall(function()
+			s.Name = name
+			s.Looped = true
+			s:Play()
+		end)
 	end
 	return s
 end

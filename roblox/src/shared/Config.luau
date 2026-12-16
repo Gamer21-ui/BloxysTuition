@@ -306,6 +306,8 @@ Config.DayNight = {
 -- Tags in the comments:
 --   [ROBLOX]  a sound file built into every Roblox client: one of the files Roblox's own character sounds use
 --             (jump, landing, footsteps...). Free to use, nothing to upload. Works now.
+--   [CANDIDATE] an id picked from the Creator Store but not yet heard in game: test it in Studio (README, "Sound
+--             IDs to test") and swap it for another id if it fails to load, is too loud or doesn't fit.
 --   [SILENT]  "" on purpose: there is no fitting built-in sound. PICK ONE in Studio: Toolbox > Audio, choose a sound
 --             uploaded by Roblox (or marked free to use in experiences; music from Roblox's licensed library), copy
 --             its ID and paste "rbxassetid://<id>" here.
@@ -325,9 +327,9 @@ Config.Sounds = {
 	-- Background music follows the day and night cycle (Config.DayNight) everywhere outside a match.
 	-- Suggested free, licence-clear tracks to upload are listed in roblox/README.md ("Sound").
 	Music = {
-		Day = { id = "", volume = 0.25 }, -- [SILENT] one calm, chill loop for the daytime
-		Night = { id = "", volume = 0.18 }, -- [SILENT] a softer, quieter loop for the night
-		MiniGame = { id = "", volume = 0.25 }, -- [SILENT] a light, a bit livelier loop during a match
+		Day = { id = "rbxassetid://9043887091", volume = 0.25 }, -- [CANDIDATE] one calm, chill loop for the daytime
+		Night = { id = "rbxassetid://123133493743759", volume = 0.18 }, -- [CANDIDATE] a softer, quieter loop for the night
+		MiniGame = { id = "rbxassetid://9042113917", volume = 0.25 }, -- [CANDIDATE] a light, a bit livelier loop during a match
 		Intro = { id = "rbxassetid://128100561912476", volume = 0.5 }, -- [UPLOADED] the first-join cinematic (plays once; Config.Cinematic times it)
 	} :: { [string]: SoundEntry },
 
@@ -338,37 +340,37 @@ Config.Sounds = {
 		SprintStep = { id = "", volume = 0.35 }, -- only with a Step of your own ("" = Step)
 		PetStep = { id = "", volume = 0.25 }, -- [SILENT] riding: "" keeps Roblox's footsteps; an id replaces them
 		-- money: each its own sound once picked, so they can be told apart
-		Buy = { id = "", volume = 0.35 }, -- [SILENT] a purchase went through (tycoon upgrade, pet)
-		Coins = { id = "", volume = 0.3 }, -- [SILENT] coins went up (a coin / collect sound)
-		Tokens = { id = "", volume = 0.3 }, -- [SILENT] tokens went up (a different collect sound)
+		Buy = { id = "rbxassetid://5245661723", volume = 0.35 }, -- [CANDIDATE] a purchase went through (tycoon upgrade, pet)
+		Coins = { id = "rbxassetid://6787582810", volume = 0.3 }, -- [CANDIDATE] coins went up (a coin / collect sound)
+		Tokens = { id = "rbxassetid://330274138", volume = 0.3 }, -- [CANDIDATE] tokens went up (a different collect sound)
 		-- mini-games: the end of a match (to you)
-		Victory = { id = "", volume = 0.4 }, -- [SILENT] you came first
-		Defeat = { id = "", volume = 0.3 }, -- [SILENT] you didn't
+		Victory = { id = "rbxassetid://82897079787083", volume = 0.4 }, -- [CANDIDATE] you came first
+		Defeat = { id = "rbxassetid://5188022160", volume = 0.3 }, -- [CANDIDATE] you didn't
 		-- every match: the countdown and the start (to everyone in it), answers in the question rounds, duel
 		-- rounds and obby gates (to you), and being out (to you)
-		Countdown = { id = "", volume = 0.2 }, -- [SILENT] each "3, 2, 1" tick: a soft tick
-		Go = { id = "", volume = 0.25 }, -- [SILENT] the match starts: a short bright tone
-		Correct = { id = "", volume = 0.25 }, -- [SILENT] a right answer: a soft rising chime
-		Wrong = { id = "", volume = 0.2 }, -- [SILENT] a wrong answer: a soft low tone (not a buzzer)
-		Knockout = { id = "", volume = 0.3 }, -- [SILENT] you're out: knocked off, out of health, fell
+		Countdown = { id = "rbxassetid://137478153", volume = 0.2 }, -- [CANDIDATE] each "3, 2, 1" tick: a soft tick
+		Go = { id = "rbxassetid://76932672222714", volume = 0.25 }, -- [CANDIDATE] the match starts: a short bright tone
+		Correct = { id = "rbxassetid://158050602", volume = 0.25 }, -- [CANDIDATE] a right answer: a soft rising chime
+		Wrong = { id = "rbxassetid://18435662576", volume = 0.2 }, -- [CANDIDATE] a wrong answer: a soft low tone (not a buzzer)
+		Knockout = { id = "rbxassetid://127539968829015", volume = 0.3 }, -- [CANDIDATE] you're out: knocked off, out of health, fell
 		-- battles (Duel Arena, Quiz Battle): heard in the world near the fighters
 		Shot = { id = WHOOSH, volume = 0.22 }, -- [ROBLOX] a strike flies (the duel's book bolt): a laser shot fits
 		Swing = { id = WHOOSH, volume = 0.18 }, -- [ROBLOX] a book swing in Quiz Battle
 		-- a hit: a soft thud, a little lower and louder the more damage (SoundKit.hitTone keeps it subtle)
 		Hit = { id = LANDING, volume = 0.25 }, -- [ROBLOX]
-		RoundWin = { id = "", volume = 0.3 }, -- [SILENT] Duel Arena: you struck and weren't struck this round (to you)
-		RoundLose = { id = "", volume = 0.25 }, -- [SILENT] Duel Arena: you were struck and didn't strike (to you)
+		RoundWin = { id = "rbxassetid://82897079787083", volume = 0.3 }, -- [CANDIDATE] Duel Arena: you struck and weren't struck this round (to you)
+		RoundLose = { id = "rbxassetid://5188022160", volume = 0.25 }, -- [CANDIDATE] Duel Arena: you were struck and didn't strike (to you)
 		-- the other mini-games
-		TileWarn = { id = "", volume = 0.12, range = 50 }, -- [SILENT] Falling Tiles: a tile starts to flash (in the world)
-		TileDrop = { id = "", volume = 0.15, range = 60 }, -- [SILENT] Falling Tiles: a tile drops (in the world)
-		Orb = { id = "", volume = 0.25 }, -- [SILENT] Orb Rush: you grabbed an orb
-		GoldOrb = { id = "", volume = 0.3 }, -- [SILENT] Orb Rush: you grabbed a gold orb (worth 3)
-		GateOpen = { id = "", volume = 0.3 }, -- [SILENT] Obby of Knowledge: your gate opens
-		Finish = { id = "", volume = 0.35 }, -- [SILENT] Obby of Knowledge: someone reached the finish (to everyone)
+		TileWarn = { id = "rbxassetid://158050602", volume = 0.12, range = 50 }, -- [CANDIDATE] Falling Tiles: a tile starts to flash (in the world)
+		TileDrop = { id = "rbxassetid://9126259915", volume = 0.15, range = 60 }, -- [CANDIDATE] Falling Tiles: a tile drops (in the world)
+		Orb = { id = "rbxassetid://2848703459", volume = 0.25 }, -- [CANDIDATE] Orb Rush: you grabbed an orb
+		GoldOrb = { id = "rbxassetid://76932672222714", volume = 0.3 }, -- [CANDIDATE] Orb Rush: you grabbed a gold orb (worth 3)
+		GateOpen = { id = "rbxassetid://212719873", volume = 0.3 }, -- [CANDIDATE] Obby of Knowledge: your gate opens
+		Finish = { id = "rbxassetid://82897079787083", volume = 0.35 }, -- [CANDIDATE] Obby of Knowledge: someone reached the finish (to everyone)
 		-- the tycoon: a quiet loop at the building site while a stage is under construction (only heard close
 		-- to it), and a short sound where it stands when it's finished (the owner hears it anywhere)
 		Building = { id = "", volume = 0.12, range = 70 }, -- [SILENT] a LOOPABLE soft construction sound (tapping, sawing)
-		BuildDone = { id = "", volume = 0.35, range = 120 }, -- [SILENT] a short "done" chime
+		BuildDone = { id = "rbxassetid://158050602", volume = 0.35, range = 120 }, -- [CANDIDATE] a short "done" chime
 	} :: { [string]: SoundEntry },
 
 	-- pets saying something now and then: OFF by default (PetsEnabled), and rare when on
@@ -384,8 +386,8 @@ Config.Sounds = {
 	} :: { [string]: SoundEntry },
 
 	-- one calm set for every theme: a button click, and a menu opening (closing plays it softer)
-	Click = { id = "", volume = 0.25 } :: SoundEntry, -- [SILENT] a short soft UI click
-	MenuOpen = { id = "", volume = 0.2 } :: SoundEntry, -- [SILENT] optional: "" = menus open quietly
+	Click = { id = "rbxassetid://113397864512278", volume = 0.25 } :: SoundEntry, -- [CANDIDATE] a short soft UI click
+	MenuOpen = { id = "rbxassetid://140910216", volume = 0.2 } :: SoundEntry, -- [CANDIDATE] optional: "" = menus open quietly
 	-- optional: a theme's own click instead (keys: bloxy, gamer, retro, midnight, ocean, forest, sunset, grape,
 	-- mono; "My website theme" uses bloxy / gamer / retro). Keep them as soft as Click. Empty = Click for all.
 	ClickByTheme = {} :: { [string]: SoundEntry },

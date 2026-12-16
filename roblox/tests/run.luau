@@ -385,6 +385,25 @@ for name, e in S0.Effects do
 			"built-in " .. name .. " is one of the character sounds every client has")
 	end
 end
+-- the candidate ids (README "Sound IDs to test"), the built-ins kept, the silent ones kept silent
+local candidates = { Day = 9043887091, Night = 123133493743759, MiniGame = 9042113917 }
+for name, id in candidates do
+	eq(S0.Music[name].id, "rbxassetid://" .. id, "candidate music " .. name)
+end
+local fxCandidates = { Buy = 5245661723, Coins = 6787582810, Tokens = 330274138, Countdown = 137478153, Go = 76932672222714,
+	Correct = 158050602, Wrong = 18435662576, Knockout = 127539968829015, Victory = 82897079787083, Defeat = 5188022160,
+	RoundWin = 82897079787083, RoundLose = 5188022160, TileWarn = 158050602, TileDrop = 9126259915, Orb = 2848703459,
+	GoldOrb = 76932672222714, GateOpen = 212719873, Finish = 82897079787083, BuildDone = 158050602 }
+for name, id in fxCandidates do
+	eq(S0.Effects[name].id, "rbxassetid://" .. id, "candidate effect " .. name)
+end
+eq(S0.Click.id, "rbxassetid://113397864512278", "candidate click")
+eq(S0.MenuOpen.id, "rbxassetid://140910216", "candidate menu sound")
+check(string.match(S0.Effects.Shot.id, "^rbxasset://") ~= nil and string.match(S0.Effects.Swing.id, "^rbxasset://") ~= nil
+	and string.match(S0.Effects.Hit.id, "^rbxasset://") ~= nil, "Shot, Swing and Hit keep Roblox's built-in sounds")
+check(S0.Effects.Building.id == "" and S0.Effects.Step.id == "" and S0.Effects.SprintStep.id == "" and S0.Effects.PetStep.id == "",
+	"Building and the steps stay empty")
+check(S0.PetsEnabled == false, "pet sounds are off")
 -- which sound a match event makes on your screen
 eq(SoundKit.matchSound("quizResult", { right = true }), "Correct", "a right answer")
 eq(SoundKit.matchSound("quizResult", { right = false }), "Wrong", "a wrong answer")

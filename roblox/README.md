@@ -236,14 +236,53 @@ calm, normal Roblox feel: soft clicks, quiet gains, no pitch tricks, nothing tha
   can have its own soft click in `ClickByTheme` (keys bloxy, gamer, retro, midnight, ...); empty = `Click` for all.
 - **Volume**: Menu > Theme has Music and Effects (0-100%, steps of 10), saved per player. Every sound plays through
   the `Music` or `Effects` SoundGroup, and each player's client sets its own copy, so it also covers server sounds.
-- Tags in Config: `[ROBLOX]` = a sound file inside every Roblox client, works as it is. `[SILENT]` = `""`, plays
-  nothing until you paste an id. Silent now: Music Day / Night / MiniGame, Effects Buy / Coins / Tokens /
-  Victory / Defeat / Countdown / Go / Correct / Wrong / Knockout / RoundWin / RoundLose / TileWarn / TileDrop / Orb
-  / GoldOrb / GateOpen / Finish / Building / BuildDone, Click, MenuOpen, all pets (and Step / SprintStep / PetStep,
-  which keeps Roblox's footsteps). Playing now: Hit (landing thud), Shot and Swing (jump whoosh), Music.Intro.
+- Tags in Config: `[ROBLOX]` = a sound file inside every Roblox client, works as it is. `[CANDIDATE]` = an id
+  picked from the Creator Store, not yet heard in game (test list below). `[SILENT]` = `""`, plays nothing until
+  you paste an id. Silent now: `Building` (until a seamless soft workshop loop is found), all pets (off anyway),
+  and Step / SprintStep / PetStep (Roblox's own footsteps play). Built-in: Hit (landing thud), Shot and Swing (jump
+  whoosh). Uploaded: Music.Intro.
+- A sound whose id fails to load (deleted, private, moderated, not allowed in this experience) fails quietly:
+  Roblox prints one "Failed to load sound" line in Output, that sound stays silent, and everything else carries on.
+  To swap one, paste another `"rbxassetid://<id>"` into its `id` (volume stays) or set it to `""` to silence it.
+
+#### Sound IDs to test in Studio (all `[CANDIDATE]`)
+Play Solo with Output open. For each: you hear it at the moment named, it isn't loud next to the music, it fits,
+and Output has no "Failed to load sound" line for its id. Tick it off, or swap the id.
+
+| Slot | Id | When to hear it |
+| --- | --- | --- |
+| `Music.Day` | 9043887091 | in the hub by day |
+| `Music.Night` | 123133493743759 | in the hub at night (or set `Lighting.ClockTime` to 0) |
+| `Music.MiniGame` | 9042113917 | during a match |
+| `Click` | 113397864512278 | any button |
+| `MenuOpen` | 140910216 | opening a menu (closing plays it softer) |
+| `Effects.Buy` | 5245661723 | buying a tycoon stage or a pet |
+| `Effects.Coins` | 6787582810 | coins going up (a match reward, collecting) |
+| `Effects.Tokens` | 330274138 | tokens going up |
+| `Effects.Countdown` | 137478153 | each "3, 2, 1" before a game |
+| `Effects.Go` | 76932672222714 | the game starts |
+| `Effects.Correct` | 158050602 | a right answer (question round, duel, obby gate) |
+| `Effects.Wrong` | 18435662576 | a wrong answer |
+| `Effects.Knockout` | 127539968829015 | being knocked out / falling off |
+| `Effects.Victory` | 82897079787083 | winning a match (with someone else in it) |
+| `Effects.Defeat` | 5188022160 | not winning a match |
+| `Effects.RoundWin` | 82897079787083 | Duel Arena: you struck, they didn't |
+| `Effects.RoundLose` | 5188022160 | Duel Arena: they struck, you didn't |
+| `Effects.TileWarn` | 158050602 | Falling Tiles: a tile starts flashing |
+| `Effects.TileDrop` | 9126259915 | Falling Tiles: a tile drops |
+| `Effects.Orb` | 2848703459 | Orb Rush: grabbing an orb |
+| `Effects.GoldOrb` | 76932672222714 | Orb Rush: grabbing a gold orb |
+| `Effects.GateOpen` | 212719873 | Obby: your gate opens |
+| `Effects.Finish` | 82897079787083 | Obby: someone reaches the finish |
+| `Effects.BuildDone` | 158050602 | a tycoon stage finishes (TEST MODE "finish all" doesn't play it: wait for a short build) |
+
+Some ids are shared between slots (Victory = RoundWin = Finish, Defeat = RoundLose, Correct = TileWarn = BuildDone,
+Go = GoldOrb). That's fine; give a slot its own id later if two moments should sound different.
 - Each entry can also have `range` (studs it is heard from in the world, default 90).
 
 #### Audio to upload (free, licence-clear)
+(Most slots now hold `[CANDIDATE]` ids, see "Sound IDs to test" above; this table is for replacing one that fails
+or doesn't fit, and for `Building`.)
 Roblox only plays audio uploaded to Roblox. Either pick from Studio's Toolbox > Audio (filter "Creator: Roblox";
 Roblox's own uploads and its licensed music library are free to use in experiences), or upload these CC0 files
 (Creator Dashboard > Creations > Audio > Upload, mp3/ogg, under 7 minutes). Open each page and check the licence
