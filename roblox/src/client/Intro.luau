@@ -1,17 +1,25 @@
 --!strict
 -- The first-join experience, once per player (the server saves it: settings.introSeen / "IntroDone"):
---   1. Cinematic: black bars, the camera drops slowly from the sky onto the academy, the big title
---      "Welcome to Bloxy's Academy" with "The comeback starts now", then "Your story starts here...",
---      over the Intro music (Config.Sounds.Music.Intro; the background music hushes). Timed to the track: its
---      length sets the timeline, its loudest hit (PlaybackLoudness) sets the big reveal, and the words and the
---      music fade out together (Shared/CinematicTiming, Config.Cinematic). Fallback timing if it doesn't load.
---   2. A short tutorial, card by card, each with a camera shot: your school (the first build is free but takes
---      time), how right answers cut build time, then every mini-game with a look at its arena (the still copies in
---      the sky, World/ArenaGallery), and the 1v1 pad.
--- "Skip" is always there. Nothing here touches coins or tokens: the free first build is the server's rule.
+--   1. Cinematic over the intro track (Config.Sounds.Music.Intro, 1:52.86), on a fixed timeline
+--      (Config.Cinematic, Shared/CinematicTiming): fade up from black, a tour of the academy from the air down onto
+--      the plaza, the gold "Welcome to Bloxy's Academy" popping in with "The comeback starts now", a wide look at
+--      the plaza, "Your story starts here...", then to black and the bars open onto the tutorial. Everything is
+--      driven every frame from the track's own position, so it stays on the music.
+--   2. A tutorial, card by card, each with a camera shot: your school (the first build is free but takes time), how
+--      right answers cut build time, every mini-game with a look at its arena (the still copies in the sky,
+--      World/ArenaGallery), and the 1v1 pad. Each card's Next unlocks after a short beat (Config.Cinematic.Unlock).
+--      The intro track keeps playing (looped, a little quieter) until the tutorial ends, then fades into the
+--      day/night music.
+-- During the cinematic the HUD, toasts, chat, player list, backpack and proximity prompts (the book's prompt sits
+-- over the spawn) are hidden; the chat comes back for the tutorial, the rest when it ends.
+-- "Skip" is always there (during the cinematic it skips the tutorial too). Nothing here touches coins or tokens:
+-- the free first build is the server's rule.
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 
 local Catalog = require(ReplicatedStorage.Shared.MiniGameCatalog)
@@ -27,8 +35,8 @@ local player = Players.LocalPlayer
 local started = false
 local skipped = false
 
-local function tween(obj: Instance, seconds: number, props: { [string]: any }, style: Enum.EasingStyle?): Tween
-	local t = TweenService:Create(obj, TweenInfo.new(seconds, style or Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), props)
+local function tween(obj: Instance, seconds: number, props: { [string]: any }, style: Enum.EasingStyle?, dir: Enum.EasingDirection?): Tween
+	local t = TweenService:Create(obj, TweenInfo.new(seconds, style or Enum.EasingStyle.Sine, dir or Enum.EasingDirection.InOut), props)
 	t:Play()
 	return t
 end
@@ -47,11 +55,78 @@ local function controls(on: boolean)
 	end)
 end
 
--- a camera shot of something the server points at (plot, pad, arena), gliding there over `seconds`
-local function shot(camera: Camera, where: string, seconds: number): boolean
+-- What gets hidden while the intro is on screen. Each hide remembers how to put things back, in two groups:
+-- "chat" comes back when the tutorial starts, "rest" when the intro ends. Only what was showing is restored.
+local restore: { [string]: { () -> () } } = { chat = {}, rest = {} }
+local watching: RBXScriptConnection? = nil
+
+local function hideScreen(gui: ScreenGui)
+	local playerGui = player:WaitForChild("PlayerGui")
+	local function hideGui(g: Instance)
+		if g:IsA("ScreenGui") and g ~= gui and g.Enabled then
+			g.Enabled = false
+			table.insert(restore.rest, function()
+				if g.Parent then
+					g.Enabled = true
+				end
+			end)
+		end
+	end
+	-- the HUD, panels and toasts (and any game screen that turns up meanwhile)
+	for _, g in playerGui:GetChildren() do
+		hideGui(g)
+	end
+	watching = playerGui.ChildAdded:Connect(hideGui)
+	for _, kind in { Enum.CoreGuiType.Chat, Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.Backpack } do
+		local ok, was = pcall(function()
+			return StarterGui:GetCoreGuiEnabled(kind)
+		end)
+		if ok and was then
+			pcall(function()
+				StarterGui:SetCoreGuiEnabled(kind, false)
+			end)
+			table.insert(if kind == Enum.CoreGuiType.Chat then restore.chat else restore.rest, function()
+				pcall(function()
+					StarterGui:SetCoreGuiEnabled(kind, true)
+				end)
+			end)
+		end
+	end
+	-- the chat window, its input bar and chat bubbles (TextChatService)
+	for _, class in { "ChatWindowConfiguration", "ChatInputBarConfiguration", "BubbleChatConfiguration" } do
+		local c = TextChatService:FindFirstChildOfClass(class) :: any
+		if c and c.Enabled then
+			c.Enabled = false
+			table.insert(restore.chat, function()
+				c.Enabled = true
+			end)
+		end
+	end
+	-- proximity prompts: the "Book of Knowledge and Comeback" prompt over the spawn covered the title
+	if ProximityPromptService.Enabled then
+		ProximityPromptService.Enabled = false
+		table.insert(restore.rest, function()
+			ProximityPromptService.Enabled = true
+		end)
+	end
+end
+
+local function showAgain(group: string)
+	if group == "rest" and watching then
+		watching:Disconnect()
+		watching = nil
+	end
+	for _, f in restore[group] do
+		f()
+	end
+	restore[group] = {}
+end
+
+-- where the tutorial's camera looks at something the server points at (plot, pad, arena); nil if there is none
+local function target(where: string): CFrame?
 	local r = ClientState.invoke("IntroLook", where)
 	if not r.ok or typeof(r.focus) ~= "CFrame" then
-		return false
+		return nil
 	end
 	local focus = (r.focus :: CFrame).Position
 	local size = tonumber(r.size) or 60
@@ -62,42 +137,61 @@ local function shot(camera: Camera, where: string, seconds: number): boolean
 		back = Vector3.new(0.35, 0, 1).Unit -- the gallery arenas sit in a row along X
 	end
 	local from = focus + back * size * 0.85 + Vector3.new(0, size * 0.55, 0)
-	tween(camera, seconds, { CFrame = CFrame.lookAt(from, focus) })
-	return true
+	return CFrame.lookAt(from, focus)
+end
+
+local function shot(camera: Camera, where: string, seconds: number)
+	local cf = target(where)
+	if cf then
+		tween(camera, seconds, { CFrame = cf })
+	end
 end
 
 local function play(gui: ScreenGui)
+	local C = Config.Cinematic
+	local ramp = CinematicTiming.ramp
 	local camera = workspace.CurrentCamera
 	local oldType = camera.CameraType
-	local mainGui = player:WaitForChild("PlayerGui"):FindFirstChild("Academy") :: ScreenGui?
-	if mainGui then
-		mainGui.Enabled = false
-	end
+	hideScreen(gui)
 	controls(false)
 	camera.CameraType = Enum.CameraType.Scriptable
+	local problem = CinematicTiming.problem()
+	if problem then
+		warn("[Intro] Config.Cinematic: " .. problem)
+	end
 
-	-- the black bars and the words
+	-- the layers: black (fades), the words, the bars on top
 	local root = UI.new("Frame", { Parent = gui, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
-	local top = UI.new("Frame", { Parent = root, BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 0) })
-	local bottom = UI.new("Frame", { Parent = root, BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 0) })
-	for _, f in { top, bottom } do
+	local black = UI.new("Frame", { Parent = root, BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 1 })
+	local flash = UI.new("Frame", { Parent = root, BackgroundColor3 = Color3.fromRGB(255, 244, 200), BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 2 })
+	local top = UI.new("Frame", { Parent = root, BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 0), ZIndex = 4 })
+	local bottom = UI.new("Frame", { Parent = root, BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 0), ZIndex = 4 })
+	local function words(text: string, font: Enum.Font, size: number, color: Color3, y: number, z: number?): TextLabel
+		local l = UI.text({ Parent = root, Text = text, Font = font, TextSize = size, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.new(0.9, 0, 0, size + 16), TextTransparency = 1, ZIndex = z or 3 })
+		l:SetAttribute("NoTheme", true)
+		return l
+	end
+	local gold = Color3.fromRGB(250, 204, 21)
+	-- the title's glow: a soft, bigger copy behind it that blooms and settles when it pops
+	local glow = words("Welcome to Bloxy's Academy", UI.F.Title, 64, Color3.fromRGB(255, 236, 150), 0.42, 2)
+	local glowScale = UI.new("UIScale", { Parent = glow, Scale = 1 })
+	local title = words("Welcome to Bloxy's Academy", UI.F.Title, 64, gold, 0.42)
+	local titleScale = UI.new("UIScale", { Parent = title, Scale = 0.6 })
+	local titleStroke = UI.stroke(Color3.fromRGB(66, 32, 6), 3)
+	titleStroke.Parent = title
+	titleStroke.Transparency = 1
+	local sub = words("The comeback starts now", UI.F.Bold, 30, Color3.new(1, 1, 1), 0.52)
+	local story = words("", UI.F.Title, 40, Color3.new(1, 1, 1), 0.5)
+	story.TextTransparency = 0
+	for _, f in { black, flash, top, bottom } do
 		f:SetAttribute("NoTheme", true)
 	end
-	local title = UI.text({ Parent = root, Text = "Welcome to Bloxy's Academy", Font = UI.F.Title, TextSize = 64, TextColor3 = Color3.fromRGB(250, 204, 21), TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.new(0.9, 0, 0, 80), TextTransparency = 1, TextStrokeTransparency = 1 })
-	local sub = UI.text({ Parent = root, Text = "The comeback starts now", Font = UI.F.Bold, TextSize = 30, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.new(0.9, 0, 0, 40), TextTransparency = 1 })
-	local story = UI.text({ Parent = root, Text = "", Font = UI.F.Title, TextSize = 40, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.9, 0, 0, 60) })
-	for _, t in { title, sub, story } do
-		t:SetAttribute("NoTheme", true)
-	end
-	UI.stroke(Color3.fromRGB(66, 32, 6), 3).Parent = title
 	local skip = UI.button("Skip", Color3.fromRGB(30, 30, 40), function()
 		skipped = true
-	end, { Parent = root, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -24, 1, -24), Size = UDim2.fromOffset(110, 40), ZIndex = 5 })
+	end, { Parent = root, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -24, 1, -24), Size = UDim2.fromOffset(110, 40), ZIndex = 6 })
 
-	-- 1. the cinematic, timed to the intro music (Shared/CinematicTiming). Wait a moment for the track to load:
-	-- with it, the timeline fits its length and the big reveal lands on its loudest hit; without it, the same
-	-- steps run on the fallback timing (Config.Cinematic.FallbackSeconds), in silence.
-	local C = Config.Cinematic
+	-- 1. the cinematic. Wait (on black) for the track to load; without it the same timeline runs in silence,
+	-- faster (Config.Cinematic.FallbackSpeed).
 	local track = Audio.introSound()
 	local length: number? = nil
 	if track then
@@ -105,140 +199,166 @@ local function play(gui: ScreenGui)
 		while not track.IsLoaded and os.clock() - waited < C.LoadWait and not skipped do
 			task.wait(0.1)
 		end
-		if track.IsLoaded and track.TimeLength > 0 then
+		if track.IsLoaded and track.TimeLength > 1 then
 			length = track.TimeLength
 		end
 	end
-	local plan = CinematicTiming.plan(length)
-	local detector = CinematicTiming.detector(plan)
-	if not plan.fromTrack then
-		warn("[Intro] The intro music didn't load: using the fallback timing (" .. plan.length .. " s).")
+	if not length and not skipped then
+		warn("[Intro] The intro music didn't load: running the cinematic without it.")
+	elseif math.abs((length :: number) - C.TrackSeconds) > 1 then
+		warn(string.format("[Intro] The intro track is %.2f s but Config.Cinematic was timed for %.2f s.", length :: number, C.TrackSeconds))
 	end
-	Audio.cinematic(true) -- hush the background music, start the track from the top
-	-- the cinematic's clock: the track's own position while it plays (a stall while it buffers can't put the
-	-- shots out of step with the music), the wall clock otherwise; never runs backwards
-	local t0 = os.clock()
-	local last = 0
-	local function now(): number
-		local t = os.clock() - t0
-		if plan.fromTrack and track and track.IsPlaying and track.TimePosition > 0 then
-			t = track.TimePosition
-		end
-		last = math.max(last, t)
-		return last
-	end
-	local function loudness(): number
-		return if plan.fromTrack and track and track.IsPlaying then track.PlaybackLoudness else 0
-	end
-	local function untilT(target: number)
-		while now() < target and not skipped do
-			task.wait()
-		end
-	end
+	local clock = CinematicTiming.clock(length)
+	Audio.cinematic(true) -- hush the background music, start the track from the top (looped)
 
-	local look = Vector3.new(0, 6, 0)
-	camera.CFrame = CFrame.lookAt(Vector3.new(0, 700, 320), look)
-	tween(top, 1.2, { Size = UDim2.new(1, 0, 0.11, 0) })
-	tween(bottom, 1.2, { Size = UDim2.new(1, 0, 0.11, 0) })
-	-- the slow drop: still coming down when the window ends, so the reveal's swoop always has somewhere to go
-	local drop = tween(camera, plan.winEnd, { CFrame = CFrame.lookAt(Vector3.new(0, 110, 210), look) }, Enum.EasingStyle.Quad)
-	-- wait for the big moment, listening to the music
-	while not skipped do
-		if CinematicTiming.feed(detector, now(), loudness()) then
-			break
-		end
-		task.wait()
-	end
-	local revealT = now()
-	-- the reveal: the camera swoops onto the plaza, the title lands with a punch
-	drop:Cancel()
-	if not skipped then
-		tween(camera, C.SwoopSeconds, { CFrame = CFrame.lookAt(Vector3.new(0, 34, 92), look) }, Enum.EasingStyle.Quint)
-		local pop = UI.new("UIScale", { Parent = title, Scale = 1.35 })
-		TweenService:Create(pop, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		tween(title, 0.4, { TextTransparency = 0 })
-	end
-	untilT(revealT + plan.subAfter)
-	if not skipped then
-		tween(sub, 1, { TextTransparency = 0 })
-	end
-	untilT(plan.storyAt - 1)
-	tween(title, 1, { TextTransparency = 1 })
-	tween(sub, 1, { TextTransparency = 1 })
-	untilT(plan.storyAt)
-	-- "Your story starts here..." typed out, then held until the fade
 	local line = "Your story starts here..."
-	local per = math.min(0.06, (C.StorySeconds * 0.4) / #line)
-	for i = 1, #line do
-		if skipped then
+	local popped = false
+	local nextShot: CFrame? = nil -- the tutorial's first shot, fetched before the cut
+	local fetching = false
+	local finished = false
+	local function frame(t: number)
+		-- the camera tours until the scene is black, then cuts to the tutorial's first shot
+		if t < C.BarsOutAt then
+			local x, y, z, lookY = CinematicTiming.camera(t)
+			camera.CFrame = CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(0, lookY, 0))
+		elseif nextShot then
+			camera.CFrame = nextShot
+			nextShot = nil
+		end
+		-- black: up from it at the start, down into it at BlackAt, up again on the tutorial
+		local dark = if t < C.BlackAt then 1 - ramp(t, 0, C.FadeIn) elseif t < C.BarsOutAt then ramp(t, C.BlackAt, C.BarsOutAt) else 1 - ramp(t, C.BarsOutAt, C.End)
+		black.BackgroundTransparency = 1 - dark
+		-- the bars: in over the fade-in, out from BarsOutAt
+		local bars = 0.11 * ramp(t, 0, C.FadeIn) * (1 - ramp(t, C.BarsOutAt, C.End))
+		top.Size = UDim2.new(1, 0, bars, 0)
+		bottom.Size = UDim2.new(1, 0, bars, 0)
+		-- the titles
+		if t >= C.TitleAt and not popped then
+			popped = true
+			tween(titleScale, 0.7, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			glowScale.Scale = 1
+			glow.TextTransparency = 0.35
+			tween(glowScale, 1.6, { Scale = 1.18 }, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+			tween(glow, 1.6, { TextTransparency = 0.85 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			flash.BackgroundTransparency = 0.7
+			tween(flash, 0.8, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		end
+		local titlesOut = ramp(t, C.TitlesOutAt, C.TitlesOutAt + C.TitlesOutSeconds)
+		title.TextTransparency = math.max(1 - ramp(t, C.TitleAt, C.TitleAt + 0.35), titlesOut)
+		titleStroke.Transparency = title.TextTransparency
+		if popped and titlesOut > 0 then
+			glow.TextTransparency = math.max(0.85, titlesOut)
+		end
+		sub.TextTransparency = math.max(1 - ramp(t, C.SubtitleAt, C.SubtitleAt + 1), titlesOut)
+		-- the story line, typed out, then fading with the scene
+		story.Text = string.sub(line, 1, math.floor(#line * ramp(t, C.StoryAt, C.StoryAt + C.TypeSeconds) + 0.5))
+		story.TextTransparency = ramp(t, C.BlackAt, C.BarsOutAt)
+		-- fetch the tutorial's first shot (the player's plot) while the scene goes dark
+		if t >= C.BlackAt and not fetching then
+			fetching = true
+			task.spawn(function()
+				nextShot = target("plot")
+			end)
+		end
+		-- the music settles a little for the tutorial
+		if t >= C.BarsOutAt and not finished then
+			finished = true
+			Audio.introLevel(C.TutorialVolume, 4)
+		end
+	end
+	local last = os.clock()
+	while not skipped do
+		local now = os.clock()
+		local pos = if track and length and track.IsPlaying then track.TimePosition else nil
+		local t = CinematicTiming.tick(clock, now - last, pos)
+		last = now
+		frame(math.min(t, C.End))
+		if t >= C.End then
 			break
 		end
-		story.Text = string.sub(line, 1, i)
-		task.wait(per)
+		RunService.RenderStepped:Wait()
 	end
-	untilT(plan.fadeAt)
-	-- the end: the words and the music fade out together and finish with the track
-	local fadeLeft = math.max(0.5, plan.length - now())
-	tween(story, fadeLeft, { TextTransparency = 1 })
-	Audio.cinematic(false, if skipped then 0.8 else fadeLeft)
-	untilT(plan.length)
+	if not length then
+		Audio.cinematic(false) -- no intro music: the day/night music carries the tutorial
+	end
 
-	-- 2. the tutorial: one card per step, Next / Skip tutorial
+	-- 2. the tutorial: one card per step; Next unlocks after each card's beat, Skip tutorial ends it
 	if not skipped then
 		skip.Text = "Skip tutorial"
 		skip.Size = UDim2.fromOffset(150, 40)
+		showAgain("chat")
+		for _, l in { title, sub, story, glow } do
+			l.Visible = false
+		end
 		local card = UI.new("Frame", {
 			Parent = root,
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 0.89, -12),
+			Position = UDim2.new(0.5, 0, 1, -28),
 			Size = UDim2.new(0, 640, 0, 150),
 			BackgroundColor3 = UI.C.Night,
 			BackgroundTransparency = 0.08,
+			ZIndex = 5,
 		}, { UI.corner(14), UI.stroke(UI.C.Gold, 2), UI.pad(16) })
-		local head = UI.text({ Parent = card, Text = "", Font = UI.F.Title, TextSize = 24, TextColor3 = UI.C.Gold, Size = UDim2.new(1, 0, 0, 28) })
-		local body = UI.text({ Parent = card, Text = "", TextSize = 17, TextColor3 = UI.C.White, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, -120, 0, 80), TextYAlignment = Enum.TextYAlignment.Top })
+		local head = UI.text({ Parent = card, Text = "", Font = UI.F.Title, TextSize = 24, TextColor3 = UI.C.Gold, Size = UDim2.new(1, 0, 0, 28), ZIndex = 5 })
+		local body = UI.text({ Parent = card, Text = "", TextSize = 17, TextColor3 = UI.C.White, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, -120, 0, 80), TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 5 })
+		local unlocked = false
 		local nextPressed = false
-		UI.button("Next", UI.C.Gold, function()
-			nextPressed = true
-		end, { Parent = card, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1), Size = UDim2.fromOffset(100, 38), TextColor3 = UI.C.Night })
-		local function step(heading: string, text: string, where: string?)
+		local nextButton = UI.button("Next", UI.C.Gold, function()
+			if unlocked then
+				nextPressed = true
+			end
+		end, { Parent = card, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1), Size = UDim2.fromOffset(100, 38), TextColor3 = UI.C.Night, ZIndex = 5 })
+		local function step(kind: string, heading: string, text: string, where: string?)
 			if skipped then
 				return
 			end
 			head.Text, body.Text = heading, text
 			if where then
-				shot(camera, where, 2.2)
+				task.spawn(shot, camera, where, 2.2)
 			end
-			nextPressed = false
+			-- Next waits a beat, counting down, so each card gets read
+			unlocked, nextPressed = false, false
+			local opensAt = os.clock() + CinematicTiming.unlock(kind)
+			nextButton.BackgroundColor3 = Color3.fromRGB(90, 90, 105)
+			nextButton.TextColor3 = Color3.fromRGB(200, 200, 210)
+			while not skipped and os.clock() < opensAt do
+				nextButton.Text = "Next " .. math.ceil(opensAt - os.clock())
+				task.wait(0.1)
+			end
+			unlocked = true
+			nextButton.Text = "Next"
+			nextButton.BackgroundColor3 = UI.C.Gold
+			nextButton.TextColor3 = UI.C.Night
 			while not nextPressed and not skipped do
 				task.wait(0.05)
 			end
 		end
-		step("Your school", "This plot is yours. Build your academy piece by piece from the Build menu. Your first build is free, but every build takes time to finish.", "plot")
-		step("Answer to build faster", "While something is building, open Build and answer revision questions from your own subjects. Every right answer cuts the build timer, up to half of it.", "plot")
+		-- the first card's shot is already on screen (the cut at BarsOutAt)
+		step("School", "Your school", "This plot is yours. Build your academy piece by piece from the Build menu. Your first build is free, but every build takes time to finish.", nil)
+		step("Build", "Answer to build faster", "While something is building, open Build and answer revision questions from your own subjects. Every right answer cuts the build timer, up to half of it.", "plot")
 		for i, g in Catalog.List do
-			step(string.format("Mini-game %d of %d: %s", i, #Catalog.List, g.label), g.blurb .. " Each game starts with a question round: right answers win you better gear.", g.id)
+			step("Game", string.format("Mini-game %d of %d: %s", i, #Catalog.List, g.label), g.blurb .. " Each game starts with a question round: right answers win you better gear.", g.id)
 		end
-		step("The 1v1 pad", "Step on the 1v1 pad in the plaza, choose your subjects or even chapters, and duel someone who picked the same.", "pad")
-		step("Ready?", "That's everything. Your story starts here: good luck!", nil)
+		step("Pad", "The 1v1 pad", "Step on the 1v1 pad in the plaza, choose your subjects or even chapters, and duel someone who picked the same.", "pad")
+		step("Ready", "Ready?", "That's everything. Your story starts here: good luck!", nil)
 		tween(card, 0.4, { BackgroundTransparency = 1 })
 	end
 
-	-- back to the game
+	-- back to the game: the intro music fades into the day/night music
+	Audio.cinematic(false, if skipped then 0.8 else C.FadeSeconds)
 	tween(top, 0.8, { Size = UDim2.new(1, 0, 0, 0) })
 	tween(bottom, 0.8, { Size = UDim2.new(1, 0, 0, 0) })
+	tween(black, 0.4, { BackgroundTransparency = 1 })
 	task.wait(0.8)
 	root:Destroy()
-	Audio.cinematic(false)
 	camera.CameraType = if oldType == Enum.CameraType.Scriptable then Enum.CameraType.Custom else oldType
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if hum then
 		camera.CameraSubject = hum
 	end
 	controls(true)
-	if mainGui then
-		mainGui.Enabled = true
-	end
+	showAgain("chat")
+	showAgain("rest")
 	ClientState.invoke("IntroDone")
 end
 

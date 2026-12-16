@@ -213,8 +213,8 @@ Every sound ID is in **`Config.Sounds`** (`src/shared/Config.luau`) with its vol
 calm, normal Roblox feel: soft clicks, quiet gains, no pitch tricks, nothing that repeats fast.
 - **Music** follows the day and night cycle: `Music.Day` (one calm track) by day, `Music.Night` (softer, quieter)
   once it is more than half dark (`NightFrom`), `Music.MiniGame` during a match; slow cross-fades (`FadeSeconds`).
-  `Music.Intro` (set: `rbxassetid://128100561912476`) plays once in the first-join cinematic, with the background
-  music hushed; the cinematic is timed to it (see First join).
+  `Music.Intro` (set: `rbxassetid://128100561912476`, 1:52.86) plays through the first-join cinematic and tutorial
+  (looped, a little quieter in the tutorial), with the background music hushed until the tutorial ends (see First join).
 - **Footsteps**: Roblox's own (they speed up when you sprint), on the Effects volume. `Effects.Step` / `SprintStep`
   replace them only if you give them an id. Riding a pet keeps Roblox's footsteps unless `PetStep` has an id.
 - **Pets** are off (`PetsEnabled = false`); turned on, a pet makes its sound only every 45-90 seconds.
@@ -249,20 +249,25 @@ still says CC0 before you upload. Then paste `"rbxassetid://<number>"` into the 
 | `Effects.Victory` / `Defeat` | Kenney "UI Audio" or "Interface Sounds": a short rising / falling tone | kenney.nl/assets/ui-audio | CC0 |
 
 ### First join: cinematic and tutorial
-- Once per player (saved in the `Settings_v1` DataStore as `intro`; skipping counts as seen). Black bars, the camera
-  drops slowly from the sky onto the academy, "Welcome to Bloxy's Academy" / "The comeback starts now", then
-  "Your story starts here..." typed out, over `Config.Sounds.Music.Intro` (background music hushes). Skip any time.
-- **Timed to the music** (`Shared/CinematicTiming.luau`, tested; numbers in `Config.Cinematic`): the client waits
-  up to `LoadWait` seconds for the track, then fits the timeline to its `TimeLength` (16-90 s). The slow drop runs
-  until the big reveal; the reveal (camera swoop + title) lands on the first hit inside the reveal window (25%-60%
-  of the track) that is at least as loud as anything heard so far (`PlaybackLoudness`), or at the window's end. The
-  titles, then "Your story starts here...", then the words and the music fade out together and end with the track.
-  The shots follow the track's own position, so buffering can't put them out of step.
-- To pin the reveal to a moment you picked by ear, set `Config.Cinematic.RevealAt` (seconds into the track).
-- If the track doesn't load (no permission, moderation, offline), Output says `[Intro] The intro music didn't
-  load: using the fallback timing (24 s).` and the same steps run silently on `FallbackSeconds`.
-- Then a short tutorial, one card each with a camera shot: your plot ("your first build is free but takes time"),
-  how right answers cut build time, each mini-game with a look at its arena, and the 1v1 pad. "Skip tutorial" any time.
+- Once per player (saved in the `Settings_v1` DataStore as `intro`; skipping counts as seen). Skip any time (during
+  the cinematic it skips the tutorial too).
+- **A fixed timeline written for the 1:52.86 intro track** (`Config.Cinematic`, `Shared/CinematicTiming.luau`,
+  tested), driven every frame from the track's own position so buffering can't put it out of step:
+  0-3 bars in, fade up from black; 3-12 wide aerial, slow drift; 12-24 descend over the buildings and layout;
+  24-34 toward the plaza, speeding up; 34-42 swoop onto the plaza; 42 the gold "Welcome to Bloxy's Academy" pops
+  (scale-up, glow, a soft flash); 43.5 "The comeback starts now"; 44-62 hold on the plaza; 62-68 the titles fade;
+  68-84 wide plaza; 84 "Your story starts here..." typed; 100-106 to black; 106-112.86 the bars open onto the
+  tutorial's first shot. The camera path is the `Camera` keys (angle, distance, height round the plaza).
+- The track keeps playing (looped, at `TutorialVolume`) through the tutorial, then fades (`FadeSeconds`) into the
+  day/night music. If it doesn't load (no permission, moderation, offline), Output says `[Intro] The intro music
+  didn't load: running the cinematic without it.` and the same timeline runs silently, `FallbackSpeed` times faster.
+  A loaded track of another length gets a warning (the marks are fixed seconds).
+- While the cinematic plays, the HUD and toasts, the chat (window, input bar, bubbles), player list, backpack and
+  proximity prompts (the book's prompt sits over the spawn) are hidden. The chat comes back for the tutorial, the
+  rest when it ends.
+- Then the tutorial, one card each with a camera shot: your plot ("your first build is free but takes time"), how
+  right answers cut build time, each mini-game with a look at its arena, the 1v1 pad, and "Ready?". Each card's
+  Next unlocks after a beat, counting down (`Config.Cinematic.Unlock`: 10, 8, 7 per game, 8, 5 seconds).
 - The arenas it shows are still copies far up in the sky (`World/ArenaGallery.luau`, nobody can reach them,
   always streamed in).
 - **The first tycoon build is free** (`Config.Tycoon.FirstBuildFree`): only a student's very first build, decided

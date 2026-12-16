@@ -173,23 +173,52 @@ Config.DuelPad = {
 	DefaultSubjects = { "accounting", "biology", "business", "computer-science", "economics" },
 }
 
--- The first-join cinematic, timed to Music.Intro (Shared/CinematicTiming, client/Intro.luau).
+-- The first-join cinematic and tutorial (Shared/CinematicTiming, client/Intro.luau): a fixed timeline written for
+-- the intro track (Music.Intro, 1:52.86), in seconds into the track. The camera tours the academy, the titles land
+-- on their marks, and the track keeps playing (looped, a little quieter) through the tutorial, then fades into the
+-- day/night music. If the track doesn't load, the same timeline runs in silence, FallbackSpeed times as fast.
 Config.Cinematic = {
-	MinSeconds = 16, -- a shorter (or unloaded) track uses the fallback timing (drop + titles + story + fade need 15.5 s)
-	MaxSeconds = 90, -- a longer track is faded out here, together with the cinematic
-	FallbackSeconds = 24, -- the whole cinematic when the track can't be used
-	LoadWait = 6, -- seconds to wait for the track to load before falling back
-	FadeSeconds = 2.5, -- the last part: bars open and the music fades out
-	StorySeconds = 5, -- "Your story starts here..." (typed, then held) before the fade
-	TitleHold = 4, -- the titles stay at least this long before the story line
-	SubtitleAfter = 1.5, -- "The comeback starts now", this long after the big title
-	MinDrop = 4, -- the camera drops at least this long before the reveal
-	WindowFrom = 0.25, -- the reveal looks for the loudest hit between these shares of the track
-	WindowTo = 0.6,
-	PeakShare = 0.92, -- a hit counts when it is at least this share of the loudest heard so far
-	PeakFloor = 60, -- and at least this loud (PlaybackLoudness runs 0..1000 and drops with the volume)
-	RevealAt = nil :: number?, -- set (seconds into the track) to pin the reveal to a moment you picked by ear
-	SwoopSeconds = 2.2, -- the camera's swoop in at the reveal
+	TrackSeconds = 112.86, -- the track the timeline was written for (Output warns if the loaded one differs)
+	LoadWait = 6, -- seconds to wait (on black) for the track to load before running without it
+	FallbackSpeed = 2, -- no track: the silent cinematic runs this many times faster
+	-- the timeline
+	FadeIn = 3, -- 0..3 the bars slide in and the picture fades up from black
+	-- 3..12 wide aerial, slow drift, no text; 12..24 descend over the buildings and the layout;
+	-- 24..34 toward the plaza, speeding up; 34..42 swoop onto the plaza (the Camera keys below)
+	TitleAt = 42, -- the gold "Welcome to Bloxy's Academy" pops: scale-up and glow
+	SubtitleAt = 43.5, -- "The comeback starts now"
+	TitlesOutAt = 62, -- 44..62 hold on the plaza, subtle movement; 62..68 the titles fade
+	TitlesOutSeconds = 6,
+	StoryAt = 84, -- 68..84 wide plaza, no text; 84 "Your story starts here..." is typed out
+	TypeSeconds = 2.5,
+	BlackAt = 100, -- 100..106 the words fade and the scene goes to black
+	BarsOutAt = 106, -- 106..End the bars open and the picture fades up on the tutorial's first shot
+	End = 112.86, -- the tutorial starts
+	-- the camera's path round the plaza: a = angle in degrees (0 = the +Z side, where plot 1 is), r = distance from
+	-- the plaza centre, h = height, y = the height it looks at (always at the centre). Each key's ease shapes the
+	-- move that ends there: sine (smooth), linear (steady drift), in (speeding up), out (landing).
+	Camera = {
+		{ t = 0, a = -30, r = 1000, h = 820, y = 0 },
+		{ t = 3, a = -28, r = 995, h = 815, y = 0, ease = "linear" },
+		{ t = 12, a = -14, r = 960, h = 790, y = 0, ease = "linear" },
+		{ t = 24, a = 15, r = 700, h = 230, y = 10, ease = "sine" },
+		{ t = 34, a = 32, r = 260, h = 95, y = 8, ease = "in" },
+		{ t = 42, a = 0, r = 92, h = 34, y = 6, ease = "out" },
+		{ t = 62, a = 8, r = 87, h = 31, y = 7, ease = "sine" },
+		{ t = 68, a = 10, r = 86, h = 30, y = 7, ease = "sine" },
+		{ t = 84, a = 40, r = 175, h = 70, y = 6, ease = "sine" },
+		{ t = 106, a = 60, r = 190, h = 78, y = 6, ease = "linear" },
+	} :: { { t: number, a: number, r: number, h: number, y: number, ease: string? } },
+	-- the tutorial
+	TutorialVolume = 0.7, -- share of the intro track's volume while the tutorial is on
+	FadeSeconds = 2.5, -- the track fades out into the day/night music when the tutorial ends (0.8 s on Skip)
+	Unlock = { -- seconds each tutorial card stays before Next unlocks
+		School = 10,
+		Build = 8,
+		Game = 7, -- each mini-game
+		Pad = 8,
+		Ready = 5,
+	},
 }
 
 Config.Sprint = {

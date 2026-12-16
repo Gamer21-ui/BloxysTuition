@@ -1,7 +1,7 @@
 --!strict
 -- Everything the player hears (all sound IDs are in Config.Sounds; SoundKit plays them):
 --   * music: a calm Day track and a softer Night track following the day and night cycle, MiniGame during a
---     match; slow cross-fades (Intro is played once by the first-join cinematic)
+--     match; slow cross-fades (Intro plays through the first-join cinematic and tutorial)
 --   * footsteps for every character nearby: Roblox's own (faster when sprinting) on the Effects volume, or a step
 --     sound of your own (Config.Sounds.Effects.Step); with a PetStep id, riding plays the pet's steps instead
 --   * pets now and then make their sound (off unless Config.Sounds.PetsEnabled)
@@ -89,8 +89,9 @@ local function fadeTo(zone: string)
 	end
 end
 
--- the first-join cinematic: hush the background music and play the Intro track once (false = back to normal)
--- on: hush the background music and start the Intro track from the top (returns it, nil if there is none).
+-- the first-join cinematic and tutorial (false = back to normal)
+-- on: hush the background music and start the Intro track from the top, looped so it carries on through the
+-- tutorial (returns it, nil if there is none).
 -- off: fade the Intro out over `fade` seconds (default FadeSeconds) and let the background music come back.
 function Audio.cinematic(on: boolean, fade: number?): Sound?
 	held = on
@@ -99,7 +100,7 @@ function Audio.cinematic(on: boolean, fade: number?): Sound?
 		return nil
 	end
 	if on then
-		intro.Looped = false
+		intro.Looped = true
 		intro.TimePosition = 0
 		intro.Volume = S.Music.Intro.volume
 		intro:Play()
@@ -115,7 +116,15 @@ function Audio.cinematic(on: boolean, fade: number?): Sound?
 	return intro
 end
 
--- the Intro track (for the cinematic to read its length and loudness), nil if it has no id
+-- while the cinematic holds the music: bring the Intro to `share` of its volume over `seconds` (the tutorial)
+function Audio.introLevel(share: number, seconds: number)
+	local intro = music.Intro
+	if intro and held then
+		TweenService:Create(intro, TweenInfo.new(seconds, Enum.EasingStyle.Sine), { Volume = S.Music.Intro.volume * share }):Play()
+	end
+end
+
+-- the Intro track (for the cinematic to read its length and follow its position), nil if it has no id
 function Audio.introSound(): Sound?
 	return music.Intro
 end

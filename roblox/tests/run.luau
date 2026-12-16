@@ -424,37 +424,53 @@ check(qs[1].course == "O Level Business" and qs[1].number == "4", "bank question
 
 -- ---------------------------------------------------------------- first-join cinematic timing (CinematicTiming)
 eq(Config.Sounds.Music.Intro.id, "rbxassetid://128100561912476", "the intro track is set")
-local fb = Cine.plan(nil)
-check(not fb.fromTrack and fb.length == Config.Cinematic.FallbackSeconds, "no track: fallback timing")
-check(not Cine.plan(0).fromTrack and not Cine.plan(12).fromTrack, "an unloaded or too short track falls back")
-for _, len in { 16, 24, 45, 60, 90, 200 } do
-	local p = Cine.plan(len)
-	local ok = p.fromTrack and p.length == math.min(len, Config.Cinematic.MaxSeconds)
-		and p.winStart >= Config.Cinematic.MinDrop and p.winStart <= p.winEnd
-		and p.winEnd + Config.Cinematic.TitleHold <= p.storyAt + 1e-9
-		and p.storyAt < p.fadeAt and math.abs(p.fadeAt + Config.Cinematic.FadeSeconds - p.length) < 1e-9
-	check(ok, "a " .. len .. " s track: reveal window, titles, story and fade fit in order and end with it")
+local CC = Config.Cinematic
+check(Cine.problem() == nil, "the cinematic's marks and camera keys are in order: " .. tostring(Cine.problem()))
+check(CC.TrackSeconds == 112.86 and CC.End == 112.86, "the timeline is written for the 1:52.86 track")
+check(CC.FadeIn == 3 and CC.TitleAt == 42 and CC.SubtitleAt == 43.5 and CC.TitlesOutAt == 62 and CC.StoryAt == 84
+	and CC.BlackAt == 100 and CC.BarsOutAt == 106, "the marks match the agreed timeline")
+-- the camera: a wide aerial high up, down over the buildings, onto the plaza by the title, no jumps on the way
+local function camAt(t: number): (number, number)
+	local x, y, z = Cine.camera(t)
+	return math.sqrt(x * x + z * z), y
 end
--- the reveal lands on a loud hit inside the window
-local p60 = Cine.plan(60)
-local d = Cine.detector(p60)
-check(not Cine.feed(d, 5, 900), "a loud hit before the window doesn't reveal")
-check(not Cine.feed(d, p60.winStart + 1, 300), "a quieter moment in the window doesn't")
-check(Cine.feed(d, p60.winStart + 3, 950), "a new loudest hit in the window reveals")
-check(not Cine.feed(d, p60.winStart + 4, 1000), "only once")
-local quiet = Cine.detector(p60)
-for t = 0, 35, 0.5 do
-	Cine.feed(quiet, t, 0)
+local r0, h0 = camAt(0)
+local r24, h24 = camAt(24)
+local r42, h42 = camAt(42)
+check(h0 > 600 and r0 > 800, "it starts as a wide aerial")
+check(h24 < h0 and r24 < r0 and r24 > 550, "by 24 s it is down over the buildings, outside the plot ring")
+check(r42 < 120 and h42 < 50, "by the title it is at the plaza")
+local px, py, pz = Cine.camera(0)
+local jump = 0
+for t = 0.1, CC.BarsOutAt, 0.1 do
+	local x, y, z = Cine.camera(t)
+	jump = math.max(jump, math.sqrt((x - px) ^ 2 + (y - py) ^ 2 + (z - pz) ^ 2))
+	px, py, pz = x, y, z
 end
-check(Cine.feed(quiet, p60.winEnd, 0), "silence: the reveal comes at the end of the window")
-local fbd = Cine.detector(fb)
-check(not Cine.feed(fbd, fb.winStart + 1, 999) and Cine.feed(fbd, fb.winEnd, 0), "fallback: no listening, reveal at the window end")
-Config.Cinematic.RevealAt = 20
-local pinned = Cine.plan(60)
-local pd = Cine.detector(pinned)
-check(pinned.revealAt == 20 and not Cine.feed(pd, 19, 1000) and Cine.feed(pd, 20, 0), "RevealAt pins the reveal by ear")
-check(Cine.plan(24).revealAt == nil, "a RevealAt that doesn't fit the track is ignored")
-Config.Cinematic.RevealAt = nil
+check(jump < 15, "the camera never jumps more than 15 studs in a tenth of a second (" .. string.format("%.1f", jump) .. ")")
+local x1, y1, z1 = Cine.camera(-5)
+local x2, y2, z2 = Cine.camera(0)
+check(x1 == x2 and y1 == y2 and z1 == z2, "before the first key it holds the first pose")
+eq(Cine.ramp(5, 0, 10), 0.5, "ramp halfway")
+check(Cine.ramp(-1, 0, 10) == 0 and Cine.ramp(11, 0, 10) == 1, "ramp clamps")
+-- the clock follows the track, survives the loop, falls back to the wall clock
+local ck = Cine.clock(112.86)
+eq(Cine.tick(ck, 0.1, 10), 10, "the clock follows the track position")
+eq(Cine.tick(ck, 0.1, 9.9), 10, "and never runs backwards")
+Cine.tick(ck, 0.1, 112.5)
+check(math.abs(Cine.tick(ck, 0.1, 0.5) - 113.36) < 1e-6, "the looped track starting over keeps the clock counting")
+local stall = Cine.tick(ck, 0.5, nil)
+check(math.abs(stall - 113.86) < 1e-6, "a stalled track: the wall clock carries it")
+local silent = Cine.clock(nil)
+eq(Cine.tick(silent, 1, nil), CC.FallbackSpeed, "no track: the timeline runs FallbackSpeed fast")
+check(not Cine.clock(0).fromTrack, "an unloaded track counts as none")
+-- each tutorial card waits a beat before Next
+eq(Cine.unlock("School"), 10, "Your school: 10 s")
+eq(Cine.unlock("Build"), 8, "build faster: 8 s")
+eq(Cine.unlock("Game"), 7, "each mini-game: 7 s")
+eq(Cine.unlock("Pad"), 8, "1v1 pad: 8 s")
+eq(Cine.unlock("Ready"), 5, "Ready: 5 s")
+eq(Cine.unlock("Unknown"), 5, "an unknown card: 5 s")
 
 -- ---------------------------------------------------------------- format
 eq(Format.duration(93784), "1d 2h", "duration days")
