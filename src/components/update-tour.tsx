@@ -1,10 +1,13 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
-import { Check, ChevronLeft, ExternalLink, Gamepad2, Link2, Loader2, Minus, Sparkles, Ticket, X } from "lucide-react";
+import { Check, ChevronLeft, ExternalLink, Gamepad2, Link2, Loader2, Minus, ShoppingBag, Sparkles, Ticket, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { Confetti } from "@/components/confetti";
 import { UPDATE_TOUR_ID, UPDATE_TOUR_STEPS } from "@/lib/update-tour";
+import type { BlockyConfig } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -16,6 +19,8 @@ type Props = {
   gameUrl?: string | null;
   /** the site tour is showing first: wait until it closes */
   afterTutorial?: boolean;
+  /** their avatar, dressed up as Doomsday heroes on the last screen */
+  blocky?: BlockyConfig | null;
 };
 type Wallet = { balance: number; convert_rate: number; convert_step: number; convert_max: number };
 
@@ -26,12 +31,16 @@ const spots = (preview: boolean): Record<number, { href: string; id: string }> =
   ({ 3: { href: preview ? "/me#game-link" : "/profile#game-link", id: "game-link" }, 6: { href: "/shop#token-wallet", id: "token-wallet" } });
 const TITLES = ["What's new", "Join the game", "Get your link code", "Link your account", "Starter tokens", "Tokens into coins"];
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `t${Date.now()}${Math.random().toString(36).slice(2)}`);
+const FINAL = UPDATE_TOUR_STEPS + 1;  // after the last step: the Doomsday Heroes screen
+// that screen's hero art is fetched only near the end of the tour, not with every page
+const HeroLineup = dynamic(() => import("@/components/hero-lineup"), { ssr: false, loading: () => <div className="mt-4 h-[150px]" aria-hidden="true" /> });
 
 /**
- * The update tour: once per student after the Roblox game + Doomsday Heroes update. Six steps, skippable,
- * resumes where they left off (saved in update_tours) and never shows again once finished or skipped.
+ * The update tour: once per student after the Roblox game + Doomsday Heroes update. Six steps, then a
+ * Doomsday Heroes screen to celebrate. Skippable, resumes where they left off (saved in update_tours)
+ * and never shows again once finished (that last screen closed) or skipped.
  */
-export function UpdateTour({ mode, userId, startStep = 1, linked: linkedAtStart = false, gameUrl, afterTutorial = false }: Props) {
+export function UpdateTour({ mode, userId, startStep = 1, linked: linkedAtStart = false, gameUrl, afterTutorial = false, blocky }: Props) {
   const preview = mode === "preview";
   const router = useRouter();
   const path = usePathname();
@@ -39,7 +48,7 @@ export function UpdateTour({ mode, userId, startStep = 1, linked: linkedAtStart 
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(!preview && !afterTutorial);
   const [min, setMin] = useState(false);
-  const [step, setStep] = useState(Math.min(Math.max(1, startStep), UPDATE_TOUR_STEPS));
+  const [step, setStep] = useState(Math.min(Math.max(1, startStep), FINAL));
   const [linked, setLinked] = useState(linkedAtStart);
   const [claim, setClaim] = useState<{ tokens: number; balance: number; already: boolean } | null>(null);
   const [wallet, setWallet] = useState<Wallet | null>(null);
@@ -104,6 +113,9 @@ export function UpdateTour({ mode, userId, startStep = 1, linked: linkedAtStart 
     return () => window.removeEventListener("fb:converted", done);
   }, [open, step, preview, sb]);
 
+  // on the last step, fetch the Doomsday Heroes screen's art so it's ready when they finish
+  useEffect(() => { if (open && step >= UPDATE_TOUR_STEPS) void import("@/components/hero-lineup"); }, [open, step]);
+
   function amount(w: Wallet | null) {
     const s = Math.max(1, w?.convert_step || 1);
     return Math.ceil(WANT / s) * s;          // 4, or the nearest amount the convert step allows
@@ -139,8 +151,15 @@ export function UpdateTour({ mode, userId, startStep = 1, linked: linkedAtStart 
     router.refresh();
   }
 
-  function finish() { save(UPDATE_TOUR_STEPS, true); over.current = !preview; setOpen(false); }
+  // Finish opens the Doomsday Heroes screen; the tour counts as done once that's closed (or they open the Shop)
+  function finish() { go(FINAL); }
+  function close() { save(FINAL, true); over.current = !preview; setOpen(false); }
   function skip() { save(step, false, true); over.current = !preview; setOpen(false); }
+  function openShop() {
+    close();
+    if (path === "/shop") document.getElementById("doomsday-heroes")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    else router.push("/shop#doomsday-heroes");
+  }
 
   if (!mounted || !open) return null;
 
@@ -218,6 +237,31 @@ export function UpdateTour({ mode, userId, startStep = 1, linked: linkedAtStart 
       <div className="mt-2 flex gap-2"><button className="btn btn-danger btn-sm" onClick={skip}>Skip tour</button><button className="btn btn-ghost btn-sm" onClick={() => setAskSkip(false)}>Keep going</button></div>
     </div>
   );
+
+  // ---------------------------------------------------------------- the end: the Doomsday Heroes pack, with confetti
+  if (step === FINAL) {
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    return createPortal(
+      <div className="fixed inset-0 z-[65] grid place-items-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="tour-end-title">
+        <div className="relative max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-2xl border-2 border-[#431407] p-5 text-white shadow-2xl"
+          style={{ background: "radial-gradient(120% 90% at 50% 0%, #9a3412 0%, #431407 50%, #1c1917 92%)" }}>
+          <button className="absolute right-3 top-3 p-1 text-[#fdba74] hover:text-white" aria-label="Close" onClick={close}><X size={20} /></button>
+          <div className="pr-8 font-mono text-xs font-bold uppercase tracking-[0.2em] text-[#fdba74]">[ update · tour complete{preview && " · preview"} ]</div>
+          <p className="mt-1 font-bold">Nice work, you&apos;re all set. Now the fun part:</p>
+          <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#f97316] px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider"><Sparkles size={12} aria-hidden="true" /> New in the Shop</span>
+          <h2 id="tour-end-title" className="mt-2 font-display text-4xl leading-none">Doomsday Heroes</h2>
+          <HeroLineup blocky={blocky} />
+          <p className="mt-4 text-sm leading-relaxed text-[#fed7aa]">Eight original heroes, each with a mask and a suit for your avatar, and capes for the strongest four. The Doomsday Warden leads the pack.</p>
+          <div className="mt-5 flex items-center gap-2">
+            <button className="btn btn-sm border-white/25 bg-white/10 text-white hover:bg-white/20" onClick={close}>Close</button>
+            <button className="btn btn-primary ml-auto" onClick={openShop}><ShoppingBag size={16} aria-hidden="true" /> Open the Shop &gt;&gt;</button>
+          </div>
+        </div>
+        {!calm && <Confetti count={80} />}
+      </div>,
+      document.body,
+    );
+  }
 
   // ---------------------------------------------------------------- step 1: what's new (a proper pop-up)
   if (step === 1 && !min) {

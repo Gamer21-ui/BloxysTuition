@@ -47,7 +47,7 @@ export function DoomsdayPack({ items, owned, me }: { items: Item[]; owned: strin
   const warden = HEROES[0];
 
   return (
-    <section className="mt-5" aria-labelledby="doomsday-title">
+    <section id="doomsday-heroes" className="mt-5 scroll-mt-24" aria-labelledby="doomsday-title">
       <div className="relative overflow-hidden rounded-2xl border-2 border-[#431407] p-4 text-white shadow-chunky sm:p-5"
         style={{ background: "radial-gradient(120% 140% at 85% 20%, #9a3412 0%, #431407 38%, #1c1917 75%)" }}>
         <div className="flex items-center gap-4">

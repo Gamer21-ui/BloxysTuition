@@ -22,7 +22,7 @@ export function TourControl({ gameUrl, stats }: { gameUrl: string | null; stats:
     <Card className="space-y-3">
       <div>
         <h2 className="text-lg">Update tour</h2>
-        <p className="text-sm text-muted">Each student sees it once: what&apos;s new, join the game, get a link code, link, 14 starter tokens, then convert 4 into coins. They can skip it, and it never comes back once finished or skipped.</p>
+        <p className="text-sm text-muted">Each student sees it once: what&apos;s new, join the game, get a link code, link, 14 starter tokens, convert 4 into coins, then a Doomsday Heroes screen with confetti and a button to the Shop. They can skip it, and it never comes back once finished or skipped.</p>
       </div>
       {stats === null ? <p className="text-sm font-bold text-bad">Run the heroes + tour SQL update first.</p> : (<>
         <p className="text-sm"><b>{stats.done}</b> finished · <b>{stats.skipped}</b> skipped · <b>{stats.going}</b> part way · <b>{stats.notYet}</b> not opened yet</p>

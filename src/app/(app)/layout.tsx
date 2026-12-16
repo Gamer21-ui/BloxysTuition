@@ -113,10 +113,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       )}
       {/* update tour, once per student (resumes where they left off); the tutor gets a dry run from Tutor HQ */}
       {tour && (
-        <UpdateTour mode="student" userId={me.id} startStep={tour.step} linked={!!me.game_roblox_id} afterTutorial={tutorialDue}
+        <UpdateTour mode="student" userId={me.id} startStep={tour.step} linked={!!me.game_roblox_id} afterTutorial={tutorialDue} blocky={me.blocky}
           gameUrl={(gameUrl?.data as { roblox_game_url?: string | null } | null)?.roblox_game_url ?? null} />
       )}
-      {tutor && <UpdateTour mode="preview" gameUrl={(gameUrl?.data as { roblox_game_url?: string | null } | null)?.roblox_game_url ?? null} />}
+      {tutor && <UpdateTour mode="preview" blocky={me.blocky} gameUrl={(gameUrl?.data as { roblox_game_url?: string | null } | null)?.roblox_game_url ?? null} />}
     </div>
   );
 }

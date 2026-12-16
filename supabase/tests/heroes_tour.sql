@@ -80,12 +80,14 @@ select pg_temp.check(tour_save('game-heroes-2026-12', 2) ->> 'step' = '4' and (t
 reset role;
 select pg_temp.check((select done_at is not null and skipped and step = 4 from update_tours where user_id = :'ned'), 'tour: skipped at step 4');
 set role authenticated; select pg_temp.as_user(:'mo');
-select tour_save('game-heroes-2026-12', 6, true);
+-- as the site does it: Finish on step 6 opens the Doomsday Heroes screen (step 7); closing that screen ends the tour
+select pg_temp.check(tour_save('game-heroes-2026-12', 7) ->> 'done' = 'false', 'tour: the Doomsday Heroes screen saves as step 7');
+select tour_save('game-heroes-2026-12', 7, true);
 reset role;
 set role authenticated; select pg_temp.as_user(:'tutor');
 select pg_temp.check((select count(*) from update_tours where tour = 'game-heroes-2026-12') = 2, 'tour: the tutor sees everyone''s progress');
 reset role;
-select pg_temp.check((select done_at is not null and not skipped and step = 6 from update_tours where user_id = :'mo'), 'tour: finished');
+select pg_temp.check((select done_at is not null and not skipped and step = 7 from update_tours where user_id = :'mo'), 'tour: finished');
 
 -- ---------------------------------------------------------------- starter tokens
 set role authenticated; select pg_temp.as_user(:'ned');
