@@ -173,6 +173,25 @@ Config.DuelPad = {
 	DefaultSubjects = { "accounting", "biology", "business", "computer-science", "economics" },
 }
 
+-- The first-join cinematic, timed to Music.Intro (Shared/CinematicTiming, client/Intro.luau).
+Config.Cinematic = {
+	MinSeconds = 16, -- a shorter (or unloaded) track uses the fallback timing (drop + titles + story + fade need 15.5 s)
+	MaxSeconds = 90, -- a longer track is faded out here, together with the cinematic
+	FallbackSeconds = 24, -- the whole cinematic when the track can't be used
+	LoadWait = 6, -- seconds to wait for the track to load before falling back
+	FadeSeconds = 2.5, -- the last part: bars open and the music fades out
+	StorySeconds = 5, -- "Your story starts here..." (typed, then held) before the fade
+	TitleHold = 4, -- the titles stay at least this long before the story line
+	SubtitleAfter = 1.5, -- "The comeback starts now", this long after the big title
+	MinDrop = 4, -- the camera drops at least this long before the reveal
+	WindowFrom = 0.25, -- the reveal looks for the loudest hit between these shares of the track
+	WindowTo = 0.6,
+	PeakShare = 0.92, -- a hit counts when it is at least this share of the loudest heard so far
+	PeakFloor = 60, -- and at least this loud (PlaybackLoudness runs 0..1000 and drops with the volume)
+	RevealAt = nil :: number?, -- set (seconds into the track) to pin the reveal to a moment you picked by ear
+	SwoopSeconds = 2.2, -- the camera's swoop in at the reveal
+}
+
 Config.Sprint = {
 	Enabled = true,
 	WalkSpeed = 16, -- Roblox's normal speed
@@ -251,7 +270,7 @@ Config.Sounds = {
 		Day = { id = "", volume = 0.25 }, -- [SILENT] one calm, chill loop for the daytime
 		Night = { id = "", volume = 0.18 }, -- [SILENT] a softer, quieter loop for the night
 		MiniGame = { id = "", volume = 0.25 }, -- [SILENT] a light, a bit livelier loop during a match
-		Intro = { id = "", volume = 0.5 }, -- [SILENT] the first-join cinematic (epic, plays once, not looped)
+		Intro = { id = "rbxassetid://128100561912476", volume = 0.5 }, -- [UPLOADED] the first-join cinematic (plays once; Config.Cinematic times it)
 	} :: { [string]: SoundEntry },
 
 	Effects = {

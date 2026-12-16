@@ -90,11 +90,13 @@ local function fadeTo(zone: string)
 end
 
 -- the first-join cinematic: hush the background music and play the Intro track once (false = back to normal)
-function Audio.cinematic(on: boolean)
+-- on: hush the background music and start the Intro track from the top (returns it, nil if there is none).
+-- off: fade the Intro out over `fade` seconds (default FadeSeconds) and let the background music come back.
+function Audio.cinematic(on: boolean, fade: number?): Sound?
 	held = on
 	local intro = music.Intro
 	if not intro then
-		return
+		return nil
 	end
 	if on then
 		intro.Looped = false
@@ -102,8 +104,20 @@ function Audio.cinematic(on: boolean)
 		intro.Volume = S.Music.Intro.volume
 		intro:Play()
 	else
-		TweenService:Create(intro, TweenInfo.new(S.FadeSeconds), { Volume = 0 }):Play()
+		local t = TweenService:Create(intro, TweenInfo.new(fade or S.FadeSeconds, Enum.EasingStyle.Sine), { Volume = 0 })
+		t.Completed:Once(function()
+			if not held then
+				intro:Stop()
+			end
+		end)
+		t:Play()
 	end
+	return intro
+end
+
+-- the Intro track (for the cinematic to read its length and loudness), nil if it has no id
+function Audio.introSound(): Sound?
+	return music.Intro
 end
 
 local function startMusic()

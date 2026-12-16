@@ -24,6 +24,7 @@ local IsoTime = load("IsoTime")
 local SoundKit = load("SoundKit")
 local Owner = load("Owner")
 local Scope = load("Scope")
+local Cine = load("CinematicTiming")
 local fs = require("@lune/fs")
 
 local passed, failed = 0, 0
@@ -420,6 +421,40 @@ local api = Scope.toApi({ business = true, ["computer-science"] = { "12" } })
 check(#api.subjects == 1 and api.subjects[1] == "business" and #api.chapters == 1 and api.chapters[1].number == "12", "scope for the website")
 local qs = QuestionPick.fromBank({ { id = "a", prompt = "p", options = { "x", "y" }, correct = 0, course = "O Level Business", chapter = "Ops", number = 4 } })
 check(qs[1].course == "O Level Business" and qs[1].number == "4", "bank questions keep their course and chapter number")
+
+-- ---------------------------------------------------------------- first-join cinematic timing (CinematicTiming)
+eq(Config.Sounds.Music.Intro.id, "rbxassetid://128100561912476", "the intro track is set")
+local fb = Cine.plan(nil)
+check(not fb.fromTrack and fb.length == Config.Cinematic.FallbackSeconds, "no track: fallback timing")
+check(not Cine.plan(0).fromTrack and not Cine.plan(12).fromTrack, "an unloaded or too short track falls back")
+for _, len in { 16, 24, 45, 60, 90, 200 } do
+	local p = Cine.plan(len)
+	local ok = p.fromTrack and p.length == math.min(len, Config.Cinematic.MaxSeconds)
+		and p.winStart >= Config.Cinematic.MinDrop and p.winStart <= p.winEnd
+		and p.winEnd + Config.Cinematic.TitleHold <= p.storyAt + 1e-9
+		and p.storyAt < p.fadeAt and math.abs(p.fadeAt + Config.Cinematic.FadeSeconds - p.length) < 1e-9
+	check(ok, "a " .. len .. " s track: reveal window, titles, story and fade fit in order and end with it")
+end
+-- the reveal lands on a loud hit inside the window
+local p60 = Cine.plan(60)
+local d = Cine.detector(p60)
+check(not Cine.feed(d, 5, 900), "a loud hit before the window doesn't reveal")
+check(not Cine.feed(d, p60.winStart + 1, 300), "a quieter moment in the window doesn't")
+check(Cine.feed(d, p60.winStart + 3, 950), "a new loudest hit in the window reveals")
+check(not Cine.feed(d, p60.winStart + 4, 1000), "only once")
+local quiet = Cine.detector(p60)
+for t = 0, 35, 0.5 do
+	Cine.feed(quiet, t, 0)
+end
+check(Cine.feed(quiet, p60.winEnd, 0), "silence: the reveal comes at the end of the window")
+local fbd = Cine.detector(fb)
+check(not Cine.feed(fbd, fb.winStart + 1, 999) and Cine.feed(fbd, fb.winEnd, 0), "fallback: no listening, reveal at the window end")
+Config.Cinematic.RevealAt = 20
+local pinned = Cine.plan(60)
+local pd = Cine.detector(pinned)
+check(pinned.revealAt == 20 and not Cine.feed(pd, 19, 1000) and Cine.feed(pd, 20, 0), "RevealAt pins the reveal by ear")
+check(Cine.plan(24).revealAt == nil, "a RevealAt that doesn't fit the track is ignored")
+Config.Cinematic.RevealAt = nil
 
 -- ---------------------------------------------------------------- format
 eq(Format.duration(93784), "1d 2h", "duration days")

@@ -213,7 +213,8 @@ Every sound ID is in **`Config.Sounds`** (`src/shared/Config.luau`) with its vol
 calm, normal Roblox feel: soft clicks, quiet gains, no pitch tricks, nothing that repeats fast.
 - **Music** follows the day and night cycle: `Music.Day` (one calm track) by day, `Music.Night` (softer, quieter)
   once it is more than half dark (`NightFrom`), `Music.MiniGame` during a match; slow cross-fades (`FadeSeconds`).
-  `Music.Intro` plays once in the first-join cinematic, with the background music hushed.
+  `Music.Intro` (set: `rbxassetid://128100561912476`) plays once in the first-join cinematic, with the background
+  music hushed; the cinematic is timed to it (see First join).
 - **Footsteps**: Roblox's own (they speed up when you sprint), on the Effects volume. `Effects.Step` / `SprintStep`
   replace them only if you give them an id. Riding a pet keeps Roblox's footsteps unless `PetStep` has an id.
 - **Pets** are off (`PetsEnabled = false`); turned on, a pet makes its sound only every 45-90 seconds.
@@ -225,7 +226,7 @@ calm, normal Roblox feel: soft clicks, quiet gains, no pitch tricks, nothing tha
 - **Volume**: Menu > Theme has Music and Effects (0-100%, steps of 10), saved per player. Every sound plays through
   the `Music` or `Effects` SoundGroup, and each player's client sets its own copy, so it also covers server sounds.
 - Tags in Config: `[ROBLOX]` = a sound file inside every Roblox client, works as it is. `[SILENT]` = `""`, plays
-  nothing until you paste an id. Silent now: Music Day / Night / MiniGame / Intro, Effects Buy / Coins / Tokens /
+  nothing until you paste an id. Silent now: Music Day / Night / MiniGame, Effects Buy / Coins / Tokens /
   Victory / Defeat, Click, MenuOpen, all pets (and Step / SprintStep / PetStep, which keeps Roblox's footsteps).
 
 #### Audio to upload (free, licence-clear)
@@ -239,7 +240,7 @@ still says CC0 before you upload. Then paste `"rbxassetid://<number>"` into the 
 | `Music.Day` | "Town Theme RPG" (cynicmusic), or a track from "JRPG Pack 4 Calm" | opengameart.org/content/town-theme-rpg, opengameart.org/content/jrpg-pack-4-calm | CC0 |
 | `Music.Night` | "Ambient Relaxing Loop" (isaiah658), or "calm track" | opengameart.org/content/ambient-relaxing-loop, opengameart.org/content/calm-track | CC0 |
 | `Music.MiniGame` | a livelier loop from "JRPG Pack 4 Calm" (SubspaceAudio) | opengameart.org/content/jrpg-pack-4-calm | CC0 |
-| `Music.Intro` | "Production Theme Intro [Epic Orchestra]" (nene), or "Fantasy Orchestral Theme" (Joth) | opengameart.org/content/production-theme-intro-epic-orchestra, opengameart.org/content/fantasy-orchestral-theme | CC0 |
+| `Music.Intro` | already set (`rbxassetid://128100561912476`) | | |
 | `Click` | Kenney "Interface Sounds": a soft click (e.g. click_001) | kenney.nl/assets/interface-sounds | CC0 |
 | `MenuOpen` | Kenney "Interface Sounds": a soft open / switch sound | kenney.nl/assets/interface-sounds | CC0 |
 | `Effects.Coins` | one soft coin from "12 Coin Sound Effects" (StarNinjas) | opengameart.org/node/123368 | CC0 |
@@ -251,6 +252,15 @@ still says CC0 before you upload. Then paste `"rbxassetid://<number>"` into the 
 - Once per player (saved in the `Settings_v1` DataStore as `intro`; skipping counts as seen). Black bars, the camera
   drops slowly from the sky onto the academy, "Welcome to Bloxy's Academy" / "The comeback starts now", then
   "Your story starts here..." typed out, over `Config.Sounds.Music.Intro` (background music hushes). Skip any time.
+- **Timed to the music** (`Shared/CinematicTiming.luau`, tested; numbers in `Config.Cinematic`): the client waits
+  up to `LoadWait` seconds for the track, then fits the timeline to its `TimeLength` (16-90 s). The slow drop runs
+  until the big reveal; the reveal (camera swoop + title) lands on the first hit inside the reveal window (25%-60%
+  of the track) that is at least as loud as anything heard so far (`PlaybackLoudness`), or at the window's end. The
+  titles, then "Your story starts here...", then the words and the music fade out together and end with the track.
+  The shots follow the track's own position, so buffering can't put them out of step.
+- To pin the reveal to a moment you picked by ear, set `Config.Cinematic.RevealAt` (seconds into the track).
+- If the track doesn't load (no permission, moderation, offline), Output says `[Intro] The intro music didn't
+  load: using the fallback timing (24 s).` and the same steps run silently on `FallbackSeconds`.
 - Then a short tutorial, one card each with a camera shot: your plot ("your first build is free but takes time"),
   how right answers cut build time, each mini-game with a look at its arena, and the 1v1 pad. "Skip tutorial" any time.
 - The arenas it shows are still copies far up in the sky (`World/ArenaGallery.luau`, nobody can reach them,

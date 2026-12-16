@@ -2,7 +2,9 @@
 -- The first-join experience, once per player (the server saves it: settings.introSeen / "IntroDone"):
 --   1. Cinematic: black bars, the camera drops slowly from the sky onto the academy, the big title
 --      "Welcome to Bloxy's Academy" with "The comeback starts now", then "Your story starts here...",
---      over the Intro music (Config.Sounds.Music.Intro; the background music hushes).
+--      over the Intro music (Config.Sounds.Music.Intro; the background music hushes). Timed to the track: its
+--      length sets the timeline, its loudest hit (PlaybackLoudness) sets the big reveal, and the words and the
+--      music fade out together (Shared/CinematicTiming, Config.Cinematic). Fallback timing if it doesn't load.
 --   2. A short tutorial, card by card, each with a camera shot: your school (the first build is free but takes
 --      time), how right answers cut build time, then every mini-game with a look at its arena (the still copies in
 --      the sky, World/ArenaGallery), and the 1v1 pad.
@@ -13,6 +15,8 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Catalog = require(ReplicatedStorage.Shared.MiniGameCatalog)
+local CinematicTiming = require(ReplicatedStorage.Shared.CinematicTiming)
+local Config = require(ReplicatedStorage.Shared.Config)
 local ClientState = require(script.Parent.ClientState)
 local Audio = require(script.Parent.Audio)
 local UI = require(script.Parent.UI.Kit)
@@ -27,14 +31,6 @@ local function tween(obj: Instance, seconds: number, props: { [string]: any }, s
 	local t = TweenService:Create(obj, TweenInfo.new(seconds, style or Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), props)
 	t:Play()
 	return t
-end
-
--- wait, but stop early when skipped
-local function hold(seconds: number)
-	local t0 = os.clock()
-	while os.clock() - t0 < seconds and not skipped do
-		task.wait(0.05)
-	end
 end
 
 local function controls(on: boolean)
@@ -79,7 +75,6 @@ local function play(gui: ScreenGui)
 	end
 	controls(false)
 	camera.CameraType = Enum.CameraType.Scriptable
-	Audio.cinematic(true)
 
 	-- the black bars and the words
 	local root = UI.new("Frame", { Parent = gui, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
@@ -99,33 +94,94 @@ local function play(gui: ScreenGui)
 		skipped = true
 	end, { Parent = root, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -24, 1, -24), Size = UDim2.fromOffset(110, 40), ZIndex = 5 })
 
-	-- 1. the drop from the sky onto the academy
+	-- 1. the cinematic, timed to the intro music (Shared/CinematicTiming). Wait a moment for the track to load:
+	-- with it, the timeline fits its length and the big reveal lands on its loudest hit; without it, the same
+	-- steps run on the fallback timing (Config.Cinematic.FallbackSeconds), in silence.
+	local C = Config.Cinematic
+	local track = Audio.introSound()
+	local length: number? = nil
+	if track then
+		local waited = os.clock()
+		while not track.IsLoaded and os.clock() - waited < C.LoadWait and not skipped do
+			task.wait(0.1)
+		end
+		if track.IsLoaded and track.TimeLength > 0 then
+			length = track.TimeLength
+		end
+	end
+	local plan = CinematicTiming.plan(length)
+	local detector = CinematicTiming.detector(plan)
+	if not plan.fromTrack then
+		warn("[Intro] The intro music didn't load: using the fallback timing (" .. plan.length .. " s).")
+	end
+	Audio.cinematic(true) -- hush the background music, start the track from the top
+	-- the cinematic's clock: the track's own position while it plays (a stall while it buffers can't put the
+	-- shots out of step with the music), the wall clock otherwise; never runs backwards
+	local t0 = os.clock()
+	local last = 0
+	local function now(): number
+		local t = os.clock() - t0
+		if plan.fromTrack and track and track.IsPlaying and track.TimePosition > 0 then
+			t = track.TimePosition
+		end
+		last = math.max(last, t)
+		return last
+	end
+	local function loudness(): number
+		return if plan.fromTrack and track and track.IsPlaying then track.PlaybackLoudness else 0
+	end
+	local function untilT(target: number)
+		while now() < target and not skipped do
+			task.wait()
+		end
+	end
+
 	local look = Vector3.new(0, 6, 0)
 	camera.CFrame = CFrame.lookAt(Vector3.new(0, 700, 320), look)
 	tween(top, 1.2, { Size = UDim2.new(1, 0, 0.11, 0) })
 	tween(bottom, 1.2, { Size = UDim2.new(1, 0, 0.11, 0) })
-	tween(camera, 11, { CFrame = CFrame.lookAt(Vector3.new(0, 34, 92), look) }, Enum.EasingStyle.Quint)
-	hold(2.5)
-	tween(title, 1.6, { TextTransparency = 0 })
-	hold(1.4)
-	tween(sub, 1.4, { TextTransparency = 0 })
-	hold(4)
+	-- the slow drop: still coming down when the window ends, so the reveal's swoop always has somewhere to go
+	local drop = tween(camera, plan.winEnd, { CFrame = CFrame.lookAt(Vector3.new(0, 110, 210), look) }, Enum.EasingStyle.Quad)
+	-- wait for the big moment, listening to the music
+	while not skipped do
+		if CinematicTiming.feed(detector, now(), loudness()) then
+			break
+		end
+		task.wait()
+	end
+	local revealT = now()
+	-- the reveal: the camera swoops onto the plaza, the title lands with a punch
+	drop:Cancel()
+	if not skipped then
+		tween(camera, C.SwoopSeconds, { CFrame = CFrame.lookAt(Vector3.new(0, 34, 92), look) }, Enum.EasingStyle.Quint)
+		local pop = UI.new("UIScale", { Parent = title, Scale = 1.35 })
+		TweenService:Create(pop, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		tween(title, 0.4, { TextTransparency = 0 })
+	end
+	untilT(revealT + plan.subAfter)
+	if not skipped then
+		tween(sub, 1, { TextTransparency = 0 })
+	end
+	untilT(plan.storyAt - 1)
 	tween(title, 1, { TextTransparency = 1 })
 	tween(sub, 1, { TextTransparency = 1 })
-	hold(1.2)
-	-- "Your story starts here..." typed out
+	untilT(plan.storyAt)
+	-- "Your story starts here..." typed out, then held until the fade
 	local line = "Your story starts here..."
+	local per = math.min(0.06, (C.StorySeconds * 0.4) / #line)
 	for i = 1, #line do
 		if skipped then
 			break
 		end
 		story.Text = string.sub(line, 1, i)
-		task.wait(0.06)
+		task.wait(per)
 	end
-	hold(2.2)
-	tween(story, 0.8, { TextTransparency = 1 })
-	hold(0.8)
-	Audio.cinematic(false)
+	untilT(plan.fadeAt)
+	-- the end: the words and the music fade out together and finish with the track
+	local fadeLeft = math.max(0.5, plan.length - now())
+	tween(story, fadeLeft, { TextTransparency = 1 })
+	Audio.cinematic(false, if skipped then 0.8 else fadeLeft)
+	untilT(plan.length)
 
 	-- 2. the tutorial: one card per step, Next / Skip tutorial
 	if not skipped then
