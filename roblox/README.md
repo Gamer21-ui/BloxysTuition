@@ -253,11 +253,14 @@ still says CC0 before you upload. Then paste `"rbxassetid://<number>"` into the 
   the cinematic it skips the tutorial too).
 - **A fixed timeline written for the 1:52.86 intro track** (`Config.Cinematic`, `Shared/CinematicTiming.luau`,
   tested), driven every frame from the track's own position so buffering can't put it out of step:
-  0-3 bars in, fade up from black; 3-12 wide aerial, slow drift; 12-24 descend over the buildings and layout;
-  24-34 toward the plaza, speeding up; 34-42 swoop onto the plaza; 42 the gold "Welcome to Bloxy's Academy" pops
+  0-3 bars in, fade up from black; 3-12 wide aerial, slow drift; 12-31 a fly-past of what the tutorial explains:
+  a glide down onto the player's own plot (plot 1 as a sample if they have none), a tracking shot along the arena
+  row in the sky, then round the 1v1 pad, with a quick dip to black at each cut (`Config.Cinematic.Tour`; the server
+  sends the spots, IntroLook "tour"); 31-34 on toward the plaza, speeding up; 34-42 swoop onto the plaza; 42 the gold "Welcome to Bloxy's Academy" pops
   (scale-up, glow, a soft flash); 43.5 "The comeback starts now"; 44-62 hold on the plaza; 62-68 the titles fade;
   68-84 wide plaza; 84 "Your story starts here..." typed; 100-106 to black; 106-112.86 the bars open onto the
-  tutorial's first shot. The camera path is the `Camera` keys (angle, distance, height round the plaza).
+  tutorial's first shot. The rest of the camera path is the `Camera` keys (angle, distance, height round the plaza); without
+  fly-past spots they run a general descent instead.
 - The track keeps playing (looped, at `TutorialVolume`) through the tutorial, then fades (`FadeSeconds`) into the
   day/night music. If it doesn't load (no permission, moderation, offline), Output says `[Intro] The intro music
   didn't load: running the cinematic without it.` and the same timeline runs silently, `FallbackSpeed` times faster.

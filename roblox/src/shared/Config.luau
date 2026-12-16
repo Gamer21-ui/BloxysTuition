@@ -183,8 +183,8 @@ Config.Cinematic = {
 	FallbackSpeed = 2, -- no track: the silent cinematic runs this many times faster
 	-- the timeline
 	FadeIn = 3, -- 0..3 the bars slide in and the picture fades up from black
-	-- 3..12 wide aerial, slow drift, no text; 12..24 descend over the buildings and the layout;
-	-- 24..34 toward the plaza, speeding up; 34..42 swoop onto the plaza (the Camera keys below)
+	-- 3..12 wide aerial, slow drift, no text; 12..31 fly past what the tutorial will explain (Tour below);
+	-- 31..34 on toward the plaza, speeding up; 34..42 swoop onto the plaza (the Camera keys below)
 	TitleAt = 42, -- the gold "Welcome to Bloxy's Academy" pops: scale-up and glow
 	SubtitleAt = 43.5, -- "The comeback starts now"
 	TitlesOutAt = 62, -- 44..62 hold on the plaza, subtle movement; 62..68 the titles fade
@@ -194,7 +194,21 @@ Config.Cinematic = {
 	BlackAt = 100, -- 100..106 the words fade and the scene goes to black
 	BarsOutAt = 106, -- 106..End the bars open and the picture fades up on the tutorial's first shot
 	End = 112.86, -- the tutorial starts
-	-- the camera's path round the plaza: a = angle in degrees (0 = the +Z side, where plot 1 is), r = distance from
+	-- 12..31 the fly-past: the player's plot (a sample plot if they have none), the mini-game arenas (the gallery
+	-- row in the sky), the 1v1 pad. The server says where they are (IntroLook "tour"). Each stretch: face = which
+	-- way the camera looks ("out" from the plaza, "in" toward it, "+z" along +Z), sweep = degrees it turns round
+	-- the spot, dist / height = times the spot's size. The first glides down from the aerial over `glide` seconds;
+	-- between stretches the picture dips to black for DipSeconds either side of the cut; after the last one the
+	-- camera speeds on to the Camera key at TourOutTo. A spot the server doesn't send is left out (its neighbours
+	-- take its time); with none, the Camera keys alone run (a general descent).
+	Tour = {
+		{ spot = "plot", from = 12, to = 18.5, face = "out", sweep = 30, dist = 0.95, height = 0.42, glide = 4.5 },
+		{ spot = "arenas", from = 18.5, to = 26.5, face = "+z", sweep = 0, dist = 1.05, height = 0.42, glide = 0 },
+		{ spot = "pad", from = 26.5, to = 31, face = "in", sweep = 50, dist = 2.4, height = 2, glide = 0 },
+	} :: { { spot: string, from: number, to: number, face: string, sweep: number, dist: number, height: number, glide: number } },
+	TourOutTo = 34,
+	DipSeconds = 0.45,
+	-- the camera's path round the plaza (12..34 is only used when the fly-past has no spots): a = angle in degrees (0 = the +Z side, where plot 1 is), r = distance from
 	-- the plaza centre, h = height, y = the height it looks at (always at the centre). Each key's ease shapes the
 	-- move that ends there: sine (smooth), linear (steady drift), in (speeding up), out (landing).
 	Camera = {

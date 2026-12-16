@@ -27,7 +27,7 @@ Net.Functions = {
 	"SetVolume", -- (kind "music" | "effects", 0..1) -> { ok }
 	"PadJoin", -- (scope: Scope, see Shared/Scope) -> { ok, message } wait on the 1v1 pad for an overlapping opponent
 	"PadLeave", -- () -> { ok }
-	"IntroLook", -- ("plot" | "pad" | gameId) -> { ok, focus: CFrame, size } where the tutorial camera looks
+	"IntroLook", -- ("plot" | "pad" | gameId) -> { ok, focus: CFrame, size } where the tutorial camera looks; ("tour") -> the cinematic's fly-past spots
 	"IntroDone", -- () -> { ok } the first-join cinematic and tutorial were seen (or skipped): not shown again
 }
 

@@ -1,10 +1,11 @@
 --!strict
 -- The first-join experience, once per player (the server saves it: settings.introSeen / "IntroDone"):
 --   1. Cinematic over the intro track (Config.Sounds.Music.Intro, 1:52.86), on a fixed timeline
---      (Config.Cinematic, Shared/CinematicTiming): fade up from black, a tour of the academy from the air down onto
---      the plaza, the gold "Welcome to Bloxy's Academy" popping in with "The comeback starts now", a wide look at
---      the plaza, "Your story starts here...", then to black and the bars open onto the tutorial. Everything is
---      driven every frame from the track's own position, so it stays on the music.
+--      (Config.Cinematic, Shared/CinematicTiming): fade up from black, a wide aerial, then a fly-past of what the
+--      tutorial will explain (the player's plot, the mini-game arenas, the 1v1 pad), on into a swoop onto the
+--      plaza, the gold "Welcome to Bloxy's Academy" popping in with "The comeback starts now", a wide look at the
+--      plaza, "Your story starts here...", then to black and the bars open onto the tutorial. Everything is driven
+--      every frame from the track's own position, so it stays on the music.
 --   2. A tutorial, card by card, each with a camera shot: your school (the first build is free but takes time), how
 --      right answers cut build time, every mini-game with a look at its arena (the still copies in the sky,
 --      World/ArenaGallery), and the 1v1 pad. Each card's Next unlocks after a short beat (Config.Cinematic.Unlock).
@@ -208,6 +209,19 @@ local function play(gui: ScreenGui)
 	elseif math.abs((length :: number) - C.TrackSeconds) > 1 then
 		warn(string.format("[Intro] The intro track is %.2f s but Config.Cinematic was timed for %.2f s.", length :: number, C.TrackSeconds))
 	end
+	-- the fly-past spots (12-31 s): the player's plot (or a sample one), the arena row, the 1v1 pad
+	local spots: { [string]: CinematicTiming.Spot? } = {}
+	local r = ClientState.invoke("IntroLook", "tour")
+	if r.ok then
+		for _, name in { "plot", "arenas", "pad" } do
+			local d = r[name]
+			if type(d) == "table" and typeof(d.from) == "Vector3" and typeof(d.to) == "Vector3" and tonumber(d.size) then
+				local a, b = d.from :: Vector3, d.to :: Vector3
+				spots[name] = { from = { x = a.X, y = a.Y, z = a.Z }, to = { x = b.X, y = b.Y, z = b.Z }, size = tonumber(d.size) :: number }
+			end
+		end
+	end
+	local tour = CinematicTiming.tour(spots)
 	local clock = CinematicTiming.clock(length)
 	Audio.cinematic(true) -- hush the background music, start the track from the top (looped)
 
@@ -219,15 +233,15 @@ local function play(gui: ScreenGui)
 	local function frame(t: number)
 		-- the camera tours until the scene is black, then cuts to the tutorial's first shot
 		if t < C.BarsOutAt then
-			local x, y, z, lookY = CinematicTiming.camera(t)
-			camera.CFrame = CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(0, lookY, 0))
+			local x, y, z, lx, ly, lz = CinematicTiming.camera(t, tour)
+			camera.CFrame = CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(lx, ly, lz))
 		elseif nextShot then
 			camera.CFrame = nextShot
 			nextShot = nil
 		end
 		-- black: up from it at the start, down into it at BlackAt, up again on the tutorial
 		local dark = if t < C.BlackAt then 1 - ramp(t, 0, C.FadeIn) elseif t < C.BarsOutAt then ramp(t, C.BlackAt, C.BarsOutAt) else 1 - ramp(t, C.BarsOutAt, C.End)
-		black.BackgroundTransparency = 1 - dark
+		black.BackgroundTransparency = 1 - math.max(dark, CinematicTiming.dip(t, tour)) -- and quick dips between fly-past spots
 		-- the bars: in over the fade-in, out from BarsOutAt
 		local bars = 0.11 * ramp(t, 0, C.FadeIn) * (1 - ramp(t, C.BarsOutAt, C.End))
 		top.Size = UDim2.new(1, 0, bars, 0)
