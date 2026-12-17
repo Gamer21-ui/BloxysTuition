@@ -149,7 +149,7 @@ local function questionRound(ctx: Common.Context, entry: Catalog.Game): { [numbe
 	for _, p in players do
 		Common.freeze(p, true)
 	end
-	ctx.status(if ctx.scope then "Question round: " .. Scope.label(ctx.scope :: any) .. "!" else "Question round! Fastest right answer gets the best gear.")
+	ctx.status(if ctx.scope then "Question round: " .. Scope.label(ctx.scope :: any) .. "!" else "Question round! The most right answers, fastest, get the best gear.")
 	local qs = Questions.forPlayers(players, entry.questions, ctx.scope :: any)
 	local right: { [number]: number } = {}
 	local ms: { [number]: number } = {}

@@ -898,7 +898,7 @@ do
 		local edges = Config.Edges[g.edges]
 		check(edges ~= nil and #edges == 3, g.id .. ": three gear tiers")
 		eq(#g.edgeText, 3, g.id .. ": three tier texts")
-		check(g.questions >= 1, g.id .. ": asks at least one question")
+		check(g.questions >= 2, g.id .. ": asks more than one question before the gear")
 		eq(GameCatalog.key(g.id, "1v1"), g.id .. "/1v1", g.id .. ": queue key")
 		local gid, mode = GameCatalog.parse(GameCatalog.key(g.id, "team"))
 		eq(gid, g.id, g.id .. ": key parses back")

@@ -133,7 +133,13 @@ local Game: Common.Game = {
 			isIn = function(p: Player): boolean
 				return running and Common.present(p)
 			end,
+			inHand = false, -- the answers strike; the glove is extra, in the hotbar
 		})
+		for _, p in players do
+			if p then
+				ctx.toast(p, "Your push glove is in your hotbar (key 1): push them off the ring for extra damage.")
+			end
+		end
 		for _, p in players do
 			if p then
 				Common.freeze(p, false)

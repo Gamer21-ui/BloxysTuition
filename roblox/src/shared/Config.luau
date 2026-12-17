@@ -89,9 +89,10 @@ Config.QuizBattle = {
 --   tier 3, overpowered: the fastest player with the right answer (only one per match)
 --   tier 2, a bit better: right, but not the fastest
 --   tier 1, normal gear: wrong, or no answer in time
--- With more than one question (Quiz Battle asks 3), "right" means more than half right, and "fastest" is the
--- most right, then the least time. Tiers are only an edge inside the game: never tokens, coins or XP.
+-- Every game's round asks Questions questions (more than one), so "right" means more than half right, and
+-- "fastest" is the most right, then the least time. Tiers are only an edge inside the game: never tokens, coins or XP.
 Config.QuestionRound = {
+	Questions = 3, -- questions before the gear is given, in every mini-game (keep it 2 or more)
 	AnswerSeconds = 12, -- time for each question
 	ShowAnswerSeconds = 2, -- the right answer stays on screen this long
 }
@@ -123,7 +124,7 @@ Config.Edges = {
 		{ Name = "Mega Magnet", Speed = 19, Magnet = 15, Points = 1.5 },
 	},
 	-- the push glove (Push Off, Falling Tiles, Duel Arena): how hard it pushes (x Config.Push.Speed), seconds between
-	-- pushes and how far it reaches. A fast right answer gives the strongest push, a wrong one the weakest.
+	-- pushes and how far it reaches. The best question round gives the strongest push, the worst the weakest.
 	push = {
 		{ Name = "Push Glove", Power = 1, Cooldown = 1.3, Reach = 7 },
 		{ Name = "Big Push Glove", Power = 1.35, Cooldown = 1.1, Reach = 8 },

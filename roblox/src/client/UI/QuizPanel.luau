@@ -91,7 +91,7 @@ function QuizPanel.mount(gui: ScreenGui, toast: (string, string?) -> ())
 			prompt.Text = tostring(data.prompt)
 			feedback.Text = if data.again then "You missed this one a few days ago. Get it right and it's done."
 				elseif type(data.hint) == "string" then data.hint
-				else "Fastest right answer gets the best gear!"
+				else "Most right answers, fastest, get the best gear!"
 			setButtons(data.options or {})
 			card.Visible = true
 			timerFill.Size = UDim2.fromScale(1, 1)

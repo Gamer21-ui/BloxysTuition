@@ -57,32 +57,32 @@ end
 
 Catalog.List = {
 	{
-		id = "falling_tiles", label = "Falling Tiles", questions = 1, edges = "falling_tiles", edgeText = tilesText(),
+		id = "falling_tiles", label = "Falling Tiles", questions = Config.QuestionRound.Questions, edges = "falling_tiles", edgeText = tilesText(),
 		blurb = "Tiles drop away. Keep moving. Last one standing wins.",
 		modes = { ["1v1"] = true, team = true, ffa = true },
 	},
 	{
-		id = "orb_rush", label = "Orb Rush", questions = 1, edges = "orb_rush", edgeText = orbText(),
+		id = "orb_rush", label = "Orb Rush", questions = Config.QuestionRound.Questions, edges = "orb_rush", edgeText = orbText(),
 		blurb = "Grab as many orbs as you can in 60 seconds. Gold ones are worth 3.",
 		modes = { ["1v1"] = true, team = true, ffa = true },
 	},
 	{
-		id = "quiz_battle", label = "Quiz Battle", questions = 3, edges = "fight", edgeText = fightText(),
-		blurb = "Three questions, then battle with your book on a floating stage. Knock them off!",
+		id = "quiz_battle", label = "Quiz Battle", questions = Config.QuestionRound.Questions, edges = "fight", edgeText = fightText(),
+		blurb = "Answer the questions, then battle with your book on a floating stage. Knock them off!",
 		modes = { ["1v1"] = true, team = true, ffa = true },
 	},
 	{
-		id = "obby", label = "Obby of Knowledge", questions = 1, edges = "obby", edgeText = obbyText(),
+		id = "obby", label = "Obby of Knowledge", questions = Config.QuestionRound.Questions, edges = "obby", edgeText = obbyText(),
 		blurb = "A sky course with question gates: answer right to pass. First to the finish wins.",
 		modes = { ["1v1"] = true, team = true, ffa = true },
 	},
 	{
-		id = "push_off", label = "Push Off", questions = 1, edges = "push", edgeText = pushText(),
-		blurb = "Push everyone off a shrinking platform. A fast right answer gives the strongest push. Last one standing wins.",
+		id = "push_off", label = "Push Off", questions = Config.QuestionRound.Questions, edges = "push", edgeText = pushText(),
+		blurb = "Push everyone off a shrinking platform. The most right answers, fastest, give the strongest push. Last one standing wins.",
 		modes = { ["1v1"] = true, team = true, ffa = true },
 	},
 	{
-		id = "duel", label = "Duel Arena", questions = 1, edges = "fight", edgeText = fightText(),
+		id = "duel", label = "Duel Arena", questions = Config.QuestionRound.Questions, edges = "fight", edgeText = fightText(),
 		blurb = "A revision duel: each round, the first right answer strikes. Push them off the ring too. Last one with health wins. 1v1 only.",
 		modes = { ["1v1"] = true },
 	},

@@ -434,14 +434,14 @@ showing how many are waiting. Games: `src/shared/MiniGameCatalog.luau`.
 **Before every game, a question round** (`MiniGameService.questionRound`): every player answers at the same time,
 each from their **own** O/AS/A Level subjects (`speedup_questions`, the tutor's own first, then `questions`), or
 general questions (`MiniGames/QuizFallback.luau`) if the website has none or is slow (`MiniGames/Questions.luau`:
-general ones are ready at once, the website's replace them if it answers within 5 seconds). Falling Tiles and Orb
-Rush, Obby and Duel ask 1 question, Quiz Battle 3. 12 seconds each. Right answers stay on the server.
+general ones are ready at once, the website's replace them if it answers within 5 seconds). Every game asks
+`Config.QuestionRound.Questions` (3) questions before the gear is given, 12 seconds each. Right answers stay on the
+server.
 
 The answers give each player a **gear tier** for that game (`MiniGameRules.tiers`, tested):
-- **[3] overpowered**: the fastest player with the right answer (only one per match; with 3 questions: the most
-  right, then the least time)
-- **[2] a bit better**: right, but not the fastest (with 3 questions: 2 or 3 right)
-- **[1] normal gear**: wrong, or no answer in time
+- **[3] overpowered**: the most right answers, then the least time (only one per match)
+- **[2] a bit better**: more than half right (2 or 3 of 3), but not the top
+- **[1] normal gear**: half or fewer right, or no answers in time
 
 | Game | [1] normal | [2] better | [3] overpowered |
 |---|---|---|---|
@@ -463,7 +463,7 @@ player, how many questions came from the website.
 A question you answer wrong in any question round (mini-game rounds, Duel Arena, Obby gates, the live quiz) comes back
 in a later question round `Config.Mistakes.ReturnAfterDays` (3) days later, before your other questions, until you
 get it right; wrong again = it comes back 3 days after that. The card says "BACK FROM A PAST MISTAKE" (and plays
-`MistakeBack`). At most 2 come back in one round, and at most half of it (a one-question round can be one); the 1v1
+`MistakeBack`). At most 2 come back in one round, and at most half of it; the 1v1
 pad's subjects and chapters still apply. No answer in time isn't counted as a mistake. Kept per student in the
 DataStore `Mistakes_v1` (at most 40, the oldest go first), whole questions included, so they come back even when the
 website is slow; saved a few seconds after the last answer and when you leave. `MistakeService.luau`, rules
@@ -473,8 +473,10 @@ website's questions still report their answers there as before.
 ### The push glove and Push Off
 Click to push (`MiniGames/Push.luau`, all on the server; rules `Shared/PushRules.luau`, tested; numbers
 `Config.Push`). A lunge, a small ring of air, and the nearest player in front within reach is pushed away. Its
-strength follows the question round's tier (`Config.Edges.push`): the fastest right answer pushes 1.8x, a right one
-1.35x, a wrong one 1x.
+strength follows the question round's tier (`Config.Edges.push`): tier 3 pushes 1.8x, tier 2 1.35x, tier 1 1x. The
+glove is a boxing glove on the right hand (red; team colour in team games; gold and glowing for tier 3). In Push Off
+and Falling Tiles it is put in your hand; in Duel Arena the answers are the main weapon, so the glove waits in the
+hotbar (key 1) and a message says so.
 - **Floats**: 15% of pushes make the target sit in the air for 1.2 seconds, then fall (not twice within 8 seconds).
 - **Chains**: a pushed player who bumps into another pushes them too, with 60% of the force, at most 2 bumps deep.
 - **Caps**: nothing ever moves faster than `MaxSpeed` (95); the force lasts 0.2 seconds, then it's just falling; a

@@ -29,6 +29,7 @@ export type Options = {
 	teams: { [number]: number }?, -- userId -> team (team mode)
 	isIn: (Player) -> boolean, -- still in the game: may push and be pushed
 	onPushed: ((target: Player, by: Player) -> ())?, -- e.g. who pushed whom last, for messages
+	inHand: boolean?, -- false: the glove waits in the hotbar (Duel Arena: the answers are the main weapon)
 }
 
 export type Handle = {
@@ -37,37 +38,50 @@ export type Handle = {
 	lastPusher: (Player) -> Player?,
 }
 
--- the glove: a padded mitt in the team colour; the best one is gold and glows
+-- the glove: a boxing glove on the right hand (a rounded fist pushed forward, a thumb, a white cuff with a stripe),
+-- red, or the team colour in team games; the best one is gold and glows. In a tool, -Z points where the fist
+-- punches and +Z back up the arm.
+local GLOVE_RED = Color3.fromRGB(205, 45, 45)
+
 local function makeGlove(tier: number, color: Color3, name: string): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = Push.ToolName
 	tool.ToolTip = name .. ": click to push"
 	tool.CanBeDropped = false
 	tool.RequiresHandle = true
-	tool.GripPos = Vector3.new(0, 0, -0.4)
-	local grow = if tier == 3 then 1.35 elseif tier == 2 then 1.15 else 1
-	local h = Instance.new("Part")
-	h.Name = "Handle"
-	h.Shape = Enum.PartType.Ball
-	h.Size = Vector3.new(1.5, 1.5, 1.5) * grow
-	h.Color = if tier == 3 then Theme.Color.Gold else color
-	h.Material = if tier == 3 then Enum.Material.Neon else Enum.Material.SmoothPlastic
-	h.CanCollide = false
-	h.Massless = true
-	h.Parent = tool
-	local cuff = Instance.new("Part")
-	cuff.Name = "Cuff"
-	cuff.Shape = Enum.PartType.Cylinder
-	cuff.Size = Vector3.new(0.5, 1.1, 1.1) * grow
-	cuff.Color = Theme.Color.White
-	cuff.CanCollide = false
-	cuff.Massless = true
-	cuff.CFrame = h.CFrame * CFrame.new(0, 0, 0.75 * grow) * CFrame.Angles(0, math.rad(90), 0)
-	cuff.Parent = tool
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = h
-	weld.Part1 = cuff
-	weld.Parent = h
+	local g = if tier == 3 then 1.3 elseif tier == 2 then 1.15 else 1
+	tool.GripPos = Vector3.new(0, 0, 0.2 * g)
+	local main = if tier == 3 then Theme.Color.Gold else color
+	local look = if tier == 3 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	local function piece(name: string, shape: Enum.PartType, size: Vector3, at: CFrame, c: Color3, m: Enum.Material): Part
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Shape = shape
+		part.Size = size * g
+		part.CFrame = at
+		part.Color = c
+		part.Material = m
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Massless = true
+		part.Parent = tool
+		return part
+	end
+	local h = piece("Handle", Enum.PartType.Ball, Vector3.new(1.6, 1.6, 1.6), CFrame.new(), main, look)
+	local turn = CFrame.Angles(0, math.rad(90), 0) -- a cylinder's length is its X: turn it along the arm
+	local parts = {
+		piece("Knuckles", Enum.PartType.Ball, Vector3.new(1.35, 1.35, 1.35), CFrame.new(0, 0.1 * g, -0.5 * g), main, look),
+		piece("Thumb", Enum.PartType.Ball, Vector3.new(0.7, 0.7, 0.7), CFrame.new(-0.62 * g, 0.3 * g, -0.1 * g), main, look),
+		piece("Cuff", Enum.PartType.Cylinder, Vector3.new(0.75, 1.25, 1.25), CFrame.new(0, 0, 0.95 * g) * turn, Theme.Color.White, Enum.Material.SmoothPlastic),
+		piece("Stripe", Enum.PartType.Cylinder, Vector3.new(0.18, 1.3, 1.3), CFrame.new(0, 0, 0.75 * g) * turn, main, look),
+	}
+	for _, part in parts do
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = h
+		weld.Part1 = part
+		weld.Parent = h
+	end
 	if tier == 3 then
 		local light = Instance.new("PointLight")
 		light.Color = Theme.Color.Gold
@@ -249,7 +263,8 @@ function Push.arm(o: Options): Handle
 		if not tool or not tool.Parent then
 			local tier = math.clamp(o.tiers[p.UserId] or 1, 1, 3)
 			local team = o.teams and o.teams[p.UserId]
-			tool = makeGlove(tier, if team == 2 then Theme.Color.TeamB else Theme.Color.TeamA, PushRules.glove(tier).Name)
+			local color = if team == 2 then Theme.Color.TeamB elseif team == 1 then Theme.Color.TeamA else GLOVE_RED
+			tool = makeGlove(tier, color, PushRules.glove(tier).Name)
 			tools[p] = tool;
 			(tool :: Tool).Activated:Connect(function()
 				tryPush(p)
@@ -260,7 +275,7 @@ function Push.arm(o: Options): Handle
 		if (tool :: Tool).Parent ~= p.Character and backpack then
 			(tool :: Tool).Parent = backpack
 		end
-		if h and h.Health > 0 then
+		if h and h.Health > 0 and o.inHand ~= false then
 			h:EquipTool(tool :: Tool)
 		end
 	end
