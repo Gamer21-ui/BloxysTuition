@@ -23,6 +23,8 @@ local DuelPadService = require(script.Parent.Services.DuelPadService)
 local IntroService = require(script.Parent.Services.IntroService)
 local MistakeService = require(script.Parent.Services.MistakeService)
 local EventService = require(script.Parent.Services.EventService)
+local StudyService = require(script.Parent.Services.StudyService)
+local HomeService = require(script.Parent.Services.HomeService)
 
 local Api = require(script.Parent.Services.Api)
 
@@ -53,6 +55,8 @@ DuelPadService.start(hub.duelPad, hub.duelBoard)
 IntroService.start()
 MistakeService.start()
 EventService.start()
+StudyService.start()
+HomeService.start() -- the study flat outside each school (after TycoonService: it waits for the plot)
 
 -- world prompts open the matching panel on that player's screen
 hub.linkPrompt.Triggered:Connect(function(player)

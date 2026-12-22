@@ -573,6 +573,26 @@ that's out: it grows to about 2.6 studs tall, is welded under you and you sit on
 ride 30, ride + sprint 38** (`Config.Ride`, `Config.moveSpeed`). Both are off during mini-games: joining a match
 takes you off your pet. Sitting down, dying or changing pet also ends the ride; press R again to get off.
 
+### The study flat and study desk
+Every player with a school plot also gets a small flat just outside its gate (left of the road, with a path to it):
+the Home layout is `src/shared/HomeCatalog.luau`, prices and buying rules `HomeRules.luau`, the study screen's rules
+`StudyRules.luau`, the server `Services/HomeService.luau` and `Services/StudyService.luau`, the models
+`Builders/Home/` (one module per item), the screens `client/UI/HomePanel.luau` (menu > My Home) and `StudyPanel.luau`.
+- **Free for everyone (the comeback rule):** the flat and a study desk (desk, books, notebook, chair) from the first
+  visit, no week gates, linked or not. The rest is a shop of its own (My Home): desk lamp 40, revision wall 60,
+  rug 30, plant 30, bookshelf 80, sofa 100, bed 120, study PC 150 coins; the A Level fast track pays its usual
+  share. Bought once each through `spend` (`home:<id>`, request id `home-<userId>-<id>`: charged once ever).
+  Owned items are kept in the DataStore `Home_v1`. Nothing here gives coins, tokens or Robux.
+- **Sitting at the study desk or the study PC** opens the study screen; standing up closes it.
+  - Notes: the student's notes and their tutor's (`notes`, through Roblox's text filter), by subject.
+  - Questions: a calm round of `Config.Study.Questions` (5) questions on one subject or all of them, 25 seconds
+    each, then a 20-second rest. Same questions as the mini-games (mistakes come back too); answers go to
+    `quiz_answers` with `game: "study_desk"` (XP within the daily cap, wrong ones on the Mistakes page). Not linked:
+    general questions, still works. Standing up stops the round.
+  - Homework: what's still to hand in, soonest first, late ones in red with "hand it in when you can" (API v8,
+    requested in `docs/website-requests/0049_game_study_desk.sql`; until then the tab says it isn't connected).
+- While a study round runs the player can't join a mini-game queue (and the other way round).
+
 ### Sitting
 Chairs, stools and benches in the buildings have a **Sit** prompt (E). Sitting is always a choice: the seats never
 grab someone who walks into them. Jump to get up. The prompt hides while a seat is taken; no sitting in a match.
@@ -602,7 +622,8 @@ API version 6 (the contract is `docs/ROBLOX-API.md` on the website branch). Ever
 | `boost` | tycoon stages and best pet, on join / stage done / pet bought | `Api.setBoost` |
 | `speedup_questions`, `speedup` | revision questions that cut a build's timer (v4) | `Api.speedupQuestions`, `Api.speedup` |
 | `leaderboard` | the all-time and weekly boards | `Api.leaderboard` |
-| `notes` | the Book of Knowledge pages (v6) | `Api.notes` |
+| `notes` | the Book of Knowledge pages and the study desk's Notes tab (v6; `subject` in v8) | `Api.notes` |
+| `homework` | the study desk's Homework tab (v8, requested in `docs/website-requests/`) | `Api.homework` |
 | `milestone` | `tycoon_complete`, `as_one_year` (v6) | `Api.milestone` |
 | `quiz_answers` | every question round's answers, with `game` (v6) | `Api.quizAnswers` |
 | `duel_result` | a Duel Arena result (v6) | `Api.duelResult` |
@@ -615,7 +636,8 @@ charges nothing and still answers ok, so the item is given whenever `ok` is true
 website: if it answers api or db below 6 (or `sql_update_needed`), the flags go off for that server with a warning
 in the Output, and the game carries on without those calls. The v5 `track` and `tycoon_complete` actions are gone
 (now `profile.track` and `milestone`); the game uses neither. Nothing more is needed from the website for the game
-as built.
+as built. The v7 and v8 actions (question scope; the study desk's homework and note subjects) wait for the
+website requests in `docs/website-requests/` and switch on by themselves when the ping says api and db 7 / 8.
 
 ---
 
@@ -644,6 +666,7 @@ src/shared/                 ReplicatedStorage.Shared (server + client)
   MistakeRules.luau         mistakes come back: saving, due dates, clearing (tested)
   EventRules.luau           tutor events: reading `events`, the live quiz's timing and scoreboard (tested)
   Places.luau               the walk-in buildings and their interaction spots
+  HomeCatalog.luau, HomeRules.luau, StudyRules.luau  the study flat, its shop, the study screen (tested)
 src/server/                 ServerScriptService.Server (never visible to players)
   Main.server.luau          starts everything
   Services/Api.luau         the only door to the website
@@ -656,6 +679,7 @@ src/server/                 ServerScriptService.Server (never visible to players
   Builders/Tycoon/*.luau    one module per tycoon model (26), swap any for a custom mesh later
   Builders/Kit.luau         part helpers (blocks, wedges, cylinders, unions), Shell.luau walls, Scaffold.luau
   Builders/Pets/*.luau      one module per pet model (5)
+  Builders/Home/*.luau      one module per study flat item (10): Flat, HomeDesk, DeskLamp, StudyPC, ...
   Builders/Arena/           mini-game arenas
   MiniGames/                FallingTiles, OrbRush, QuizBattle, ObbyOfKnowledge, DuelArena, PushOff (+ QuizRound,
                             QuizFallback), Push (the glove), Questions, Common
@@ -663,7 +687,7 @@ src/server/                 ServerScriptService.Server (never visible to players
 src/client/                 StarterPlayerScripts.Client: HUD, link screen, build menu, converter, mini-games, pets,
                             awards, the Quiz Battle card, sprinting and riding (Sprint.luau), confetti,
                             music and sound (Audio.luau)
-tests/run.luau              986 checks of the rules and the campus layout (run with Lune)
+tests/run.luau              1083 checks of the rules and the campus layout (run with Lune)
 docs/FUTURE-IDEAS.md        later ideas: interactables in each room, base customisation (not built)
 tools/preview/              renders builder output to images outside Roblox
 ```

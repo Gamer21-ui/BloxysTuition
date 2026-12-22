@@ -29,6 +29,10 @@ Net.Functions = {
 	"PadLeave", -- () -> { ok }
 	"IntroLook", -- ("plot" | "pad" | gameId) -> { ok, focus: CFrame, size } where the tutorial camera looks; ("tour") -> the cinematic's fly-past spots
 	"IntroDone", -- () -> { ok } the first-join cinematic and tutorial were seen (or skipped): not shown again
+	"HomeBuy", -- (itemId: HomeCatalog) -> { ok, message } furniture for your study flat
+	"GoHome", -- () -> { ok, message } to your study flat
+	"StudyInfo", -- () -> { ok, linked, subjects, notes, homework = { live, list }, wait } (seated at a study desk)
+	"StudyStart", -- (subject key or nil = all) -> { ok, message } a round of questions at your study desk
 }
 
 -- Refused while the player is in a mini-game (the menus are locked until it ends).
@@ -36,6 +40,7 @@ Net.LockedInMatch = {
 	Link = true, Build = true, Convert = true, GoToPlot = true, BuyPet = true, EquipPet = true,
 	SetTheme = true, SpeedupQuestions = true, SpeedupAnswer = true, TestBuildAll = true,
 	Vote = true, ClaimVoted = true, Equip = true, Ride = true,
+	HomeBuy = true, GoHome = true, StudyStart = true,
 } :: { [string]: boolean }
 
 Net.Events = {

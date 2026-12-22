@@ -48,6 +48,8 @@ Api.Actions = {
 	milestone = true, -- { roblox_id, milestone, request_id } -> { ok, duplicate, xp, coins, title, items } or not_yet / not_eligible
 	duel_result = true, -- { match_id, players = { { roblox_id, right, health_left, won } } } -> { ok, duplicate, players = { { roblox_id, linked, result, counted, xp } } }
 	quiz_answers = true, -- { roblox_id, match_id, game?, answers (max 60) } -> { linked, right, wrong, ignored, duplicate, xp }
+	-- v8 (asked for in docs/website-requests/0049_game_study_desk.sql; off until the website says api 8):
+	homework = true, -- { roblox_id } -> { linked, homework = { { id, title, kind, subject, course, due_at, xp } } } (still to hand in)
 	-- gone in v6: "track" (now profile.track) and "tycoon_complete" (now milestone "tycoon_complete")
 }
 Api.Version = 6 -- the API and database version these actions need (ping: { api, db })
@@ -62,6 +64,11 @@ Api.Live = {
 	-- v7 (not on the website yet: docs/website-requests/0046_game_question_scope.sql): questions takes an optional
 	-- scope { subjects, chapters = { { subject, number } } }. Turned on by checkVersion once the website says api 7.
 	question_scope = false,
+	-- v8 (docs/website-requests/0049_game_study_desk.sql): the study screen's homework list, and notes that say their
+	-- subject. Turned on by checkVersion once the website says api 8; until then the study screen says homework
+	-- isn't connected yet and sorts notes by their topic.
+	homework = false,
+	notes_subject = false,
 }
 
 -- may the game call this action now? (always in test mode)
@@ -422,6 +429,8 @@ function Api.checkVersion()
 	elseif api and db then
 		local live = Api.Live :: { [string]: boolean }
 		live.question_scope = api >= 7 and db >= 7
+		live.homework = api >= 8 and db >= 8
+		live.notes_subject = api >= 8 and db >= 8
 		print(string.format("[Api] Website api %d / db %d: everything is on%s.", api, db,
 			if live.question_scope then ", questions filtered by subject and chapter on the website" else " (subject and chapter choices are filtered by the game)"))
 	end
@@ -566,22 +575,37 @@ function Api.speedupQuestions(userId: number, count: number, quick: boolean?): (
 	return r, list
 end
 
-export type Note = { topic: string?, text: string, fromTutor: boolean }
+export type Note = { topic: string?, text: string, fromTutor: boolean, subject: string? }
 
 -- Study notes for the book's flipping pages: the student's own notes and their tutor's (v6). Typed by people:
 -- run topic and text through Roblox's text filter before showing them (BookService does).
-function Api.notes(userId: number, count: number): (Result, { Note }?)
-	local r = Api.request("notes", { roblox_id = userId, count = math.clamp(math.floor(count), 1, 20) })
+function Api.notes(userId: number, count: number, subject: string?): (Result, { Note }?)
+	local body: { [string]: any } = { roblox_id = userId, count = math.clamp(math.floor(count), 1, 20) }
+	if subject and Api.canUse("notes_subject") then
+		body.subject = subject -- v8: only notes about this subject
+	end
+	local r = Api.request("notes", body)
 	if not r.ok or type(r.data) ~= "table" or r.data.linked == false then
 		return r, nil
 	end
 	local list: { Note } = {}
 	for _, n in (if type(r.data.notes) == "table" then r.data.notes else {}) do
 		if type(n) == "table" and type(n.text) == "string" and n.text ~= "" then
-			table.insert(list, { topic = if type(n.topic) == "string" and n.topic ~= "" then n.topic else nil, text = n.text, fromTutor = n.from_tutor == true })
+			table.insert(list, {
+				topic = if type(n.topic) == "string" and n.topic ~= "" then n.topic else nil,
+				text = n.text,
+				fromTutor = n.from_tutor == true,
+				subject = if type(n.subject) == "string" and n.subject ~= "" then n.subject else nil, -- v8
+			})
 		end
 	end
 	return r, list
+end
+
+-- v8: the homework this student still has to hand in (the study screen). The raw answer: Shared/StudyRules
+-- parseHomework makes it safe. { linked = false } when not linked.
+function Api.homework(userId: number): Result
+	return Api.request("homework", { roblox_id = userId }, true)
 end
 
 -- Answers for one build. buildId = the purchase id ("ty-<userId>-<upgradeId>"), buildSeconds = the build's full

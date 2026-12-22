@@ -36,6 +36,8 @@ local function filtered(player: Player, text: string): string?
 	return nil
 end
 
+BookService.filter = filtered -- also used by the study screen (StudyService)
+
 local function notesFor(player: Player): { string }
 	if not Api.canUse("notes") then
 		return {}
@@ -45,7 +47,7 @@ local function notesFor(player: Player): { string }
 		return c.list
 	end
 	local list = {}
-	local ok, r, notes = pcall(Api.notes, player.UserId, 12)
+	local ok, r, notes = pcall(Api.notes, player.UserId, 12, nil)
 	if ok and r.ok and notes then
 		for _, n in notes do
 			local raw = string.sub(n.text, 1, Motivation.NoteMax)

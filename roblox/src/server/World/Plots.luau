@@ -15,6 +15,7 @@ export type Plot = {
 	model: Model,
 	built: Folder, -- finished upgrades go here
 	sites: Folder, -- construction sites go here
+	home: Folder, -- the owner's study flat and its furniture (HomeService), outside the gate
 	sign: TextLabel,
 	owner: Player?,
 }
@@ -88,7 +89,10 @@ local function makePlot(index: number, parent: Instance): Plot
 	local sites = Instance.new("Folder")
 	sites.Name = "Sites"
 	sites.Parent = m
-	return { index = index, origin = origin, model = m, built = built, sites = sites, sign = label, owner = nil }
+	local home = Instance.new("Folder")
+	home.Name = "Home"
+	home.Parent = m
+	return { index = index, origin = origin, model = m, built = built, sites = sites, home = home, sign = label, owner = nil }
 end
 
 function Plots.build(parent: Instance)
@@ -131,6 +135,7 @@ function Plots.release(player: Player)
 			p.model:SetAttribute("OwnerId", nil)
 			p.built:ClearAllChildren()
 			p.sites:ClearAllChildren()
+			p.home:ClearAllChildren()
 		end
 	end
 end

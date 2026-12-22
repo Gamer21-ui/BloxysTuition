@@ -493,13 +493,34 @@ function MockBackend.handle(action: string, body: { [string]: any }): (boolean, 
 			{ topic = "Maths", text = "Gradient = rise / run" },
 			{ topic = nil, text = "Do past papers under timed conditions", from_tutor = true },
 			{ topic = "Computer Science", text = "Binary 1010 = 10 in denary" },
+			{ topic = "Business", text = "Profit = revenue - total costs" },
+			{ topic = "Computer Science", text = "An algorithm is a step-by-step set of instructions.", from_tutor = true },
+			{ topic = "Business", text = "Break-even: where total revenue equals total costs." },
 		}
+		-- like the website after v8: each note says its subject when its course is known, and `subject` filters
+		local subjectOf = { ["Computer Science"] = "computer-science", Business = "business", Biology = "biology" }
 		local list = {}
-		for i = 1, math.min(#fake, math.clamp(tonumber(body.count) or 8, 1, 20)) do
-			local n = fake[i]
-			table.insert(list, { id = "note-" .. i, topic = n.topic, text = n.text, from_tutor = n.from_tutor == true })
+		local want = math.clamp(tonumber(body.count) or 8, 1, 20)
+		for i, n in fake do
+			local subject = if n.topic then subjectOf[n.topic] else nil
+			if #list < want and (type(body.subject) ~= "string" or body.subject == subject) then
+				table.insert(list, { id = "note-" .. i, topic = n.topic, text = n.text, from_tutor = n.from_tutor == true, subject = subject })
+			end
 		end
 		return true, 200, { linked = true, notes = list }
+	elseif action == "homework" then
+		-- v8 (asked for in docs/website-requests): what this student still has to hand in, soonest first
+		local now = os.time()
+		return true, 200, { linked = true, homework = {
+			{ id = "hw-1", title = "Binary and hexadecimal worksheet", kind = "worksheet", subject = "computer-science",
+				course = "O Level Computer Science", due_at = isoUtc(now + 2 * DAY), xp = 80 },
+			{ id = "hw-2", title = "Break-even questions 1-6", kind = "homework", subject = "business",
+				course = "O Level Business", due_at = isoUtc(now - DAY), xp = 80 },
+			{ id = "hw-3", title = "Past paper 2, section A", kind = "paper", subject = "computer-science",
+				course = "O Level Computer Science", due_at = isoUtc(now + 9 * DAY), xp = 120 },
+			{ id = "hw-4", title = "Read chapter 5 and make notes", kind = "homework", subject = "business",
+				course = "O Level Business", due_at = nil, xp = 40 },
+		} }
 	elseif action == "speedup" then
 		local bid, secs = body.build_id, body.build_seconds
 		if type(bid) ~= "string" or #bid < 1 or #bid > 100 then

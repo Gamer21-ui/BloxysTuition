@@ -1112,6 +1112,111 @@ do
 	check(Config.DayNight.Stars > 0 and #Config.DayNight.AuroraColors >= 2, "a night sky with stars and an aurora")
 end
 
+-- ---------------------------------------------------------------- the study apartment
+do
+	local HomeCatalog = load("HomeCatalog")
+	local HomeRules = load("HomeRules")
+	local StudyRules = load("StudyRules")
+	local IsoTime = load("IsoTime")
+
+	-- the catalog: the flat and a study desk are free for everyone (nobody locked out); prices are sensible
+	check(HomeCatalog.ById.flat and HomeCatalog.ById.flat.starter and HomeCatalog.ById.flat.cost == 0, "the flat is free from the start")
+	check(HomeCatalog.ById.desk and HomeCatalog.ById.desk.starter and HomeCatalog.ById.desk.study, "a free study desk opens the study screen")
+	local studySpots, builders = 0, {}
+	for _, item in HomeCatalog.List do
+		check(item.cost >= 0 and item.cost <= 5000, item.id .. ": a price the website can charge")
+		check((item.cost == 0) == (item.starter == true), item.id .. ": free exactly when it's a starter")
+		check(type(item.builder) == "string" and not builders[item.builder], item.id .. ": its own builder")
+		builders[item.builder] = true
+		check(math.abs(item.at.x) <= HomeCatalog.Inside.w / 2 and math.abs(item.at.z) <= HomeCatalog.Inside.d / 2, item.id .. ": inside the flat")
+		check(#("home:" .. item.id) <= 60, item.id .. ": a valid spend item name")
+		if item.study then
+			studySpots += 1
+		end
+	end
+	check(studySpots >= 2, "a desk and a PC to study at")
+	check(HomeCatalog.totalCost() > 0 and HomeCatalog.totalCost() < Catalog.totalCost() / 5, "the furniture costs far less than the school")
+	-- the lot sits outside the plot (beyond its front curb) and clear of the hub road
+	local L = HomeCatalog.Lot
+	check(L.z + L.d / 2 < -Catalog.PlotSize / 2, "the flat is outside the school's plot")
+	check(L.x + L.w / 2 < -7, "the flat is clear of the hub road")
+	eq(L.x + HomeCatalog.RoadEdge, -7, "the garden path ends at the road's edge")
+
+	-- prices and buying
+	eq(HomeRules.cost("bed"), HomeCatalog.ById.bed.cost, "normal price")
+	eq(HomeRules.cost("bed", { costPercent = 40 }), 50, "the A Level fast track pays 40% (rounded to 5)")
+	eq(HomeRules.cost("desk", { costPercent = 40 }), 0, "free stays free")
+	eq(HomeRules.prices().pc, HomeCatalog.ById.pc.cost, "the menu's prices")
+	local owned = {}
+	check(HomeRules.owns(owned, "flat") and HomeRules.owns(owned, "desk"), "everyone owns the starters")
+	check(not HomeRules.owns(owned, "bed"), "furniture is bought")
+	local ok, why = HomeRules.canBuy(owned, "bed", true, 500)
+	check(ok and why == nil, "enough coins: can buy")
+	ok, why = HomeRules.canBuy(owned, "bed", true, 10)
+	check(not ok and string.find(why or "", "120", 1, true) ~= nil, "not enough coins: says the price")
+	ok = HomeRules.canBuy(owned, "bed", false, 500)
+	check(not ok, "not linked: can't spend coins")
+	ok = HomeRules.canBuy(owned, "desk", true, 500)
+	check(not ok, "a starter can't be bought")
+	ok = HomeRules.canBuy({ bed = 1 }, "bed", true, 500)
+	check(not ok, "bought once only")
+	ok = HomeRules.canBuy(owned, "throne", true, 500)
+	check(not ok, "unknown items are refused")
+	ok = HomeRules.canBuy(owned, 42, true, 500)
+	check(not ok, "a client's junk is refused")
+	local clean = HomeRules.sanitize({ owned = { bed = 5, flat = 1, throne = 2, rug = "x" } })
+	check(clean.bed == 5 and clean.flat == nil and clean.throne == nil and clean.rug == nil, "saved furniture is cleaned")
+	eq(next(HomeRules.sanitize(nil)), nil, "nothing saved: nothing owned")
+	eq(HomeRules.requestId(42, "bed"), "home-42-bed", "one request id per item: charged once ever")
+
+	-- the study screen's subjects and notes
+	local subs = StudyRules.subjects({ "computer-science", "business", "business" })
+	check(#subs == 2 and subs[1].name == "Computer Science", "the student's own subjects, named, no repeats")
+	eq(#StudyRules.subjects(nil), #StudyRules.AllSubjects, "no subjects chosen: all of them")
+	local keys = { "computer-science", "business" }
+	eq(StudyRules.noteSubject("Computer Science", keys), "computer-science", "a note's topic names its subject")
+	eq(StudyRules.noteSubject("O Level Business", keys), "business", "a course name too")
+	eq(StudyRules.noteSubject("computer science", keys), "computer-science", "any case")
+	eq(StudyRules.noteSubject("Algebra", keys), nil, "a topic of its own: Other")
+	eq(StudyRules.noteSubject(nil, keys), nil, "no topic: Other")
+	eq(StudyRules.noteSubject("Algebra", keys, "business"), "business", "the website's subject wins (v8)")
+	eq(StudyRules.noteSubject("Algebra", keys, "biology"), nil, "a subject they don't take: Other")
+
+	-- homework from the website
+	local hw = StudyRules.parseHomework({ homework = {
+		{ id = "a", title = "Later", due_at = "2026-12-30T10:00:00Z", course = "O Level Business", xp = 80 },
+		{ id = "b", title = "No date", kind = "worksheet", subject = "computer-science" },
+		{ id = "c", title = "Soon", due_at = "2026-12-23T10:00:00Z", subject = "business", xp = 40.7 },
+		{ title = "no id" }, "junk",
+	} })
+	eq(#hw, 3, "bad rows are skipped")
+	check(hw[1].id == "c" and hw[2].id == "a" and hw[3].id == "b", "soonest first, no deadline last")
+	eq(hw[2].subject, "business", "the subject from the course when not given")
+	eq(hw[3].kind, "worksheet", "kind kept")
+	eq(hw[1].xp, 40, "whole XP")
+	eq(hw[3].dueAt, nil, "no deadline")
+	eq(#StudyRules.parseHomework(nil), 0, "no answer: no homework")
+	eq(StudyRules.parseHomework({ homework = { { id = "x", title = "T", due_at = "2026-12-21T06:49:11.938729+00:00" } } })[1].dueAt,
+		IsoTime.parse("2026-12-21T06:49:11Z"), "the website's date format (fractions, +00:00)")
+	local many = {}
+	for i = 1, 30 do
+		table.insert(many, { id = "h" .. i, title = "Task " .. i })
+	end
+	eq(#StudyRules.parseHomework({ homework = many }), StudyRules.MaxHomework, "at most 20")
+	local now = IsoTime.parse("2026-12-22T10:00:00Z") :: number
+	local text, tone = StudyRules.dueText(nil, now)
+	check(text == "No deadline" and tone == "good", "no deadline")
+	text, tone = StudyRules.dueText(now + 5 * 3600, now)
+	check(text == "Due in 5 hours" and tone == "warn", "due today")
+	text, tone = StudyRules.dueText(now + 2 * 86400, now)
+	check(text == "Due in 2 days" and tone == "warn", "due soon")
+	text, tone = StudyRules.dueText(now + 9 * 86400, now)
+	check(text == "Due in 9 days" and tone == "good", "plenty of time")
+	text, tone = StudyRules.dueText(now - 86400, now)
+	check(tone == "late" and string.find(text, "hand it in when you can", 1, true) ~= nil, "late: the comeback wording, never locked out")
+	check(Config.Study.Questions >= 3 and Config.Study.RestSeconds <= 60, "study rounds: a few questions, a short rest")
+end
+
 print(string.format("%s %d passed, %d failed", if failed == 0 then "[OK]" else "[!]", passed, failed))
 if failed > 0 then
 	error("tests failed")

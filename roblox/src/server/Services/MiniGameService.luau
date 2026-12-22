@@ -503,6 +503,7 @@ end
 -- in a match, waiting in a queue or on the 1v1 pad (the hub's live quiz leaves them out)
 function MiniGameService.busy(player: Player): boolean
 	return inMatch[player] ~= nil or queueOf(player) ~= nil or (MiniGameService.onPad ~= nil and MiniGameService.onPad(player))
+		or player:GetAttribute("Studying") == true -- answering questions at their study desk
 end
 
 -- start a match for players chosen elsewhere (the 1v1 pad), with a scope for its questions
@@ -531,6 +532,9 @@ function MiniGameService.join(player: Player, gameId: any, mode: any): (boolean,
 	end
 	if player:GetAttribute("InLiveQuiz") then
 		return false, "The live quiz is on. Join a game when it's over."
+	end
+	if player:GetAttribute("Studying") then
+		return false, "Finish your study questions first."
 	end
 	if queueOf(player) == key then
 		return true, "You're already in this queue."

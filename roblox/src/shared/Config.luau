@@ -196,6 +196,16 @@ Config.Mistakes = {
 	Keep = 40, -- at most this many saved per student (the oldest go first)
 }
 
+-- The study apartment (Shared/HomeCatalog): sitting at your flat's study desk or study PC opens the study screen.
+Config.Study = {
+	Questions = 5, -- questions in one round started from the study screen
+	AnswerSeconds = 25, -- time for each (a calm practice round, longer than a mini-game's)
+	RestSeconds = 20, -- after a round, before the next one can start
+	Notes = 20, -- notes asked for at a time (the website gives at most 20, a random mix)
+	NotesKeepSeconds = 300, -- a player's notes are kept this long before asking again
+	HomeworkKeepSeconds = 120, -- the homework list is kept this long before asking again
+}
+
 -- Tutor events, switched on in the website's Tutor HQ and read with the game API's `events` action
 -- ({ double_xp, live_quiz_at }, for the whole game); missing, or the call failing, = off. Every server asks every
 -- PollSeconds (the website allows 120 calls a minute from all servers together).

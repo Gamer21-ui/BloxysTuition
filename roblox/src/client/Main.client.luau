@@ -11,6 +11,8 @@ local BuildPanel = require(script.Parent.UI.BuildPanel)
 local ConvertPanel = require(script.Parent.UI.ConvertPanel)
 local GamesPanel = require(script.Parent.UI.GamesPanel)
 local PetsPanel = require(script.Parent.UI.PetsPanel)
+local HomePanel = require(script.Parent.UI.HomePanel)
+local StudyPanel = require(script.Parent.UI.StudyPanel)
 local SpeedupPanel = require(script.Parent.UI.SpeedupPanel)
 local ThemePanel = require(script.Parent.UI.ThemePanel)
 local AwardsPanel = require(script.Parent.UI.AwardsPanel)
@@ -45,6 +47,8 @@ local panels: { [string]: Panel } = {
 	Convert = ConvertPanel :: any,
 	Games = GamesPanel :: any,
 	Pets = PetsPanel :: any,
+	Home = HomePanel :: any,
+	Study = StudyPanel :: any,
 	Speedup = SpeedupPanel :: any,
 	Theme = ThemePanel :: any,
 	Awards = AwardsPanel :: any,
@@ -82,6 +86,8 @@ BuildPanel.mount(gui, closeAll, Toasts.show)
 ConvertPanel.mount(gui, closeAll, Toasts.show)
 GamesPanel.mount(gui, closeAll, Toasts.show)
 PetsPanel.mount(gui, closeAll, Toasts.show)
+HomePanel.mount(gui, closeAll, Toasts.show)
+StudyPanel.mount(gui, closeAll, Toasts.show)
 SpeedupPanel.mount(gui, closeAll, Toasts.show)
 ThemePanel.mount(gui, closeAll, Toasts.show)
 AwardsPanel.mount(gui, closeAll, Toasts.show)
@@ -154,6 +160,9 @@ end)
 ClientState.event("Open").OnClientEvent:Connect(function(name: string)
 	if name == "DuelClose" then
 		DuelPanel.close() -- stepped off the 1v1 pad
+		return
+	elseif name == "StudyClose" then
+		StudyPanel.close() -- stood up from the study desk
 		return
 	end
 	open(name)

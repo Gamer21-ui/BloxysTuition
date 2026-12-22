@@ -83,9 +83,9 @@ end
 
 -- Ask one player one question and wait for their answer (or the time). Shows it on their question card with
 -- `label` as the title; shows right or wrong after. Returns the answer, nil if they left.
-function Questions.ask(send: (Player, string, any) -> (), player: Player, q: QuestionPick.Question, seconds: number, label: string, index: number, of: number): QuizRound.Answer?
+function Questions.ask(send: (Player, string, any) -> (), player: Player, q: QuestionPick.Question, seconds: number, label: string, index: number, of: number, hint: string?): QuizRound.Answer?
 	QuizRound.ask(player, q)
-	send(player, "quiz", Questions.card(q, index, of, seconds, label))
+	send(player, "quiz", Questions.card(q, index, of, seconds, label, hint))
 	local started = os.clock()
 	while os.clock() - started < seconds and player.Parent ~= nil and not QuizRound.answered(player) do
 		task.wait(0.1)

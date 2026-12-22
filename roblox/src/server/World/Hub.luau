@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Catalog = require(ReplicatedStorage.Shared.TycoonCatalog)
+local HomeCatalog = require(ReplicatedStorage.Shared.HomeCatalog)
 local Motivation = require(ReplicatedStorage.Shared.Motivation)
 local Kit = require(script.Parent.Parent.Builders.Kit)
 local DuelPad = require(script.Parent.Parent.Builders.DuelPad)
@@ -346,6 +347,11 @@ function Hub.build(): Built
 		for i = 1, Hub.PlotCount do
 			local p = Hub.plotCFrame(i):PointToObjectSpace(pos)
 			if math.abs(p.X) < Hub.PlotSize / 2 + 8 and math.abs(p.Z) < Hub.PlotSize / 2 + 12 then
+				return true
+			end
+			-- the study flat outside the gate (HomeCatalog.Lot) and its path to the road
+			local L = HomeCatalog.Lot
+			if p.X > L.x - L.w / 2 - 8 and p.X < 12 and math.abs(p.Z - L.z) < L.d / 2 + 8 then
 				return true
 			end
 		end
