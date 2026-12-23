@@ -1,14 +1,16 @@
-# Roblox game API (contract, version 6)
+# Roblox game API (contract, version 8)
 
 The Roblox game talks to the website **only** through this API: never to Supabase directly. Built in phase 3;
 the Roblox side (phase 4 onwards) is built against this page. Code: `src/lib/game-api.ts` (route
-`src/app/api/game/route.ts`), database functions in `supabase/migrations/0036`, `0039`, `0041` to `0045` and `0048`.
+`src/app/api/game/route.ts`), database functions in `supabase/migrations/0036`, `0039`, `0041` to `0045` and `0048` to `0050`.
 Version 3 added `boost`, `convert` and `spend` (and `convert` in `wallet`); version 4 added `speedup_questions` and
 `speedup` (phase 8); version 5 added `leaderboard` and an optional `game` name on `minigame_start` (phase 9).
 Version 6 matches the game as built: `quiz_answers`, `duel_result`, `milestone` and `notes`; more `profile` fields
 (`days_enrolled`, `alltime_xp`, `week_xp`, `track`, `milestones`, `theme`); and leaderboard rows without website
 names. v5's `track` and `tycoon_complete` actions are gone (now `profile.track` and `milestone`, see section 4).
 Added later in version 6, without a version bump: `events` (the tutor's exam week double XP and live quiz, 0048).
+Version 7 (0049) added an optional `scope` on `questions` (subjects and chapters), and chapters the student has done
+a quiz on come first. Version 8 (0050) added `homework` and a `subject` on `notes` (the study desk in the study flat).
 
 Rules for the Roblox side (from the plan): no site name or links in-game, never sell tokens, no Robux rewards.
 
@@ -68,8 +70,9 @@ Students who haven't linked their Roblox account get `{"linked": false}` from `p
 ## 4. Actions
 
 ### `ping`: is everything set up?
-Request `{"action": "ping"}` → `{"ok": true, "api": 6, "db": 6, "time": "2026-12-15T05:30:00.000Z"}`.
-`db` is the version the database is ready for; a 503 means the SQL update isn't installed.
+Request `{"action": "ping"}` → `{"ok": true, "api": 8, "db": 8, "time": "2026-12-23T05:30:00.000Z"}`.
+`api` is the website's code, `db` the version the database is ready for; a 503 means the SQL update isn't installed.
+Use a newer action or field only when both say its version (the website's SQL is run before the code goes live).
 
 ### `link`: connect a Roblox account to a student
 The student makes a code on the website (the Me page: 6 characters, valid 10 minutes, single use) and types it in-game.
@@ -142,9 +145,17 @@ Request `{"action": "questions", "roblox_id": 123456, "count": 5}` (`count` 1-20
   "options": ["Actual output − break-even output", "Total revenue − profit for the year", "...", "..."],
   "correct": 0, "course": "O Level Business", "chapter": "Operations management", "number": "4"}]
 ```
-- From the student's level and subjects (any course if not linked), 2-6 options each, random order.
+- From the student's level and subjects (any course if not linked), 2-6 options each, random order, except that
+  chapters the student has finished a quiz on come first (v7).
 - `correct` (0-based) is for the **server only**: never send it to a client. Send the client `prompt` and `options`,
   and check answers on the server or let `result` check them.
+- `scope` (v7, optional): `{"subjects": ["business"], "chapters": [{"subject": "computer-science", "number": "12"}]}`
+  keeps only questions in those subjects, or in those chapters, still at the student's level (any level if not
+  linked), and may be a subject they don't take. Subject keys are the website's (`computer-science`,
+  `microsoft-office`: lowercase letters, digits and `-`, 2-40 characters), at most 8; `number` is the chapter's number
+  as in each question's `number` (`"12"`, `"4.2"`: letters, digits and `.`, 1-8 characters), at most 320. Both lists
+  default to `[]`; both empty (or no `scope`, or `null`) means the student's own subjects. Nothing fits → `[]`: fill
+  up with general questions in the game. A bad key or number: 400.
 
 ### `result`: a match's answers (XP and mistakes)
 Request:
@@ -406,13 +417,17 @@ Request `{"action": "milestone", "roblox_id": 123456, "milestone": "tycoon_compl
   and the coins don't count toward the 175-a-week cap.
 - Refusals: 200 `not_yet`, `not_eligible`, `not_linked` (show `message`); 400 for any other `milestone` value.
 
-### `notes`: pages for the Book of Knowledge (v6)
-Request `{"action": "notes", "roblox_id": 123456, "count": 12}` (`count` 1-20, default 12) →
+### `notes`: pages for the Book of Knowledge (v6, `subject` v8)
+Request `{"action": "notes", "roblox_id": 123456, "count": 12}` (`count` 1-20, default 12; optional `"subject":
+"computer-science"` keeps only that subject's notes, v8) →
 ```json
 {"linked": true, "notes": [
-  {"id": "3f2a...", "topic": "Physics", "text": "Speed = distance ÷ time. Units: m/s.", "from_tutor": false},
-  {"id": "9b10...", "topic": "Computer Science", "text": "Binary search needs a sorted list.", "from_tutor": true}]}
+  {"id": "3f2a...", "topic": "Physics", "text": "Speed = distance ÷ time. Units: m/s.", "from_tutor": false, "subject": null},
+  {"id": "9b10...", "topic": "Computer Science", "text": "Binary search needs a sorted list.", "from_tutor": true,
+   "subject": "computer-science"}]}
 ```
+- `subject` (v8): the subject key of the note's course, or `null` for a note with no course (a student's own note
+  can have none: sort those under Other). With `subject` in the request, notes with no course are left out.
 - The student's own notes (written on their Me page, at most 50) and the tutor's: notes for this student, and notes
   for everyone taking one of their courses. A random mix each call, so cache it for a few minutes.
 - `text`: plain text on one line, at most 140 characters. `topic`: at most 40 characters, or the course (e.g.
@@ -438,8 +453,26 @@ Request `{"action": "events"}` →
   again while one runs keeps the same time, so one press is one quiz. Questions come from `questions` and the
   answers go to `quiz_answers` as usual (for example `"game": "live_quiz"`).
 - Treat both as off when a field is missing or the call fails: a website without this answers 400 `bad_request`
-  (unknown action), and 503 `sql_update_needed` before its SQL update. `ping` still says 6: version 7 stays
-  free for the question scope request.
+  (unknown action), and 503 `sql_update_needed` before its SQL update. It came without a version bump (version 7
+  is the question scope).
+
+### `homework`: what the student still has to hand in (v8)
+Request `{"action": "homework", "roblox_id": 123456}` →
+```json
+{"linked": true, "homework": [
+  {"id": "5c1e...", "title": "Past paper 2 (Q1-4)", "kind": "paper", "subject": "business", "course": "O Level Business",
+   "due_at": "2026-12-24T16:00:00+00:00", "xp": 80},
+  {"id": "8d02...", "title": "Binary worksheet", "kind": "worksheet", "subject": "computer-science",
+   "course": "O Level Computer Science", "due_at": null, "xp": 80}]}
+```
+- As on the student's Homework page: live work for their level (O Level, or AS and A Level together) and their
+  subjects (all if they haven't chosen), not handed in and not skipped by the tutor, late work included.
+- `due_at`: the student's own deadline, with any Homework Extension added, or `null` (no deadline). Soonest first,
+  late work at the top, no deadline last; at most 20.
+- `kind`: `homework`, `worksheet`, `mock` or `paper`. `xp`: the XP for handing it in on the website. `title` is typed
+  by the tutor. No instructions, files, marks or names: handing in happens on the website.
+- Not linked → `{"linked": false}`. The list only changes when the tutor sets work or the student hands some in,
+  so caching it for a minute or two is fine.
 
 ### Gone in v6: `track` and `tycoon_complete`
 Both answer 400 now. `track` is `profile.track` plus `days_enrolled` and `milestones`; `tycoon_complete` is
@@ -447,9 +480,9 @@ Both answer 400 now. `track` is `profile.track` plus `days_enrolled` and `milest
 
 ## 5. Rate limits
 
-Per server instance of the website: 60 calls a minute per player (`roblox_id`), 60 a minute per `match_id` for the
-mini-game calls and `duel_result`, 30 pings and 120 `events` calls a minute (every game server together), and 5 `link`
-tries a minute per player. A normal game stays far below these.
+Per server instance of the website: 60 calls a minute per player (`roblox_id`, `homework` and `notes` included), 60
+a minute per `match_id` for the mini-game calls and `duel_result`, 30 pings and 120 `events` calls a minute (every
+game server together), and 5 `link` tries a minute per player. A normal game stays far below these.
 
 ## 6. Example (Luau, server script)
 
@@ -484,6 +517,7 @@ call({ action = "minigame_finish", match_id = match, winners = { winner.UserId }
 
 ## 7. Not in the API yet
 
-Phase 9 is the last phase in the plan; version 6 brought the website in line with the game as built. Monthly shop
+Phase 9 is the last phase in the plan; version 6 brought the website in line with the game as built, and versions 7
+and 8 added what the game asked for next (question scope, study desk). Monthly shop
 votes happen on the website only. The game must not take coins or tokens any other way than
 `minigame_start` (tokens) and `spend` (coins).

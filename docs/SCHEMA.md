@@ -22,7 +22,7 @@ Source of truth: `supabase/migrations/`. 0001 = tables, 0002 = game logic functi
 | `quizzes` | Exams also have `closes_at` and `max_attempts`; attempts record `focus_lost` (times the student left the exam screen). Kinds: `quiz` (per chapter), `speedrun`, `exam` (timed, draws `question_count` from released chapters) or `review` (mistakes deck), the last three per course |
 | `questions` | Prompt + options (no answer!) |
 | `question_keys` | The correct option index. Tutor-only. |
-| `quiz_attempts` | One per play: questions served, answers, score, time, XP, flagged |
+| `quiz_attempts` | One per play: questions served, answers, score, time, XP, flagged. The game's questions (`game_questions`, API `questions`) put chapters with a finished quiz first, and take a scope of subjects and chapters (0049) |
 | `review_items` | Mistakes deck: a question a student got wrong (quiz, exam, battle or Roblox game), its box (0/1/2) and when it's next due |
 
 ## Game
@@ -44,7 +44,7 @@ Source of truth: `supabase/migrations/`. 0001 = tables, 0002 = game logic functi
 | `shop_vote_items` / `shop_votes` / `shop_vote_results` | Phase 9 (0044): the monthly vote. The tutor puts items that aren't in the shop yet up for the month (`month` = 1st, Mauritius time). Each student has one changeable vote (`shop_vote`). After the month, `shop_vote_tick` (daily cron and the shop page) puts the most-voted item in the shop and records the result |
 | `game_answers`, `game_matches` | Roblox game: every answer (checked on the website) and one reward row per student per match. API `quiz_answers` (0045) counts each question once per student per match, so a match can report its answers in several calls |
 | `game_duels` / `game_duel_players` | Roblox Duel Arena results (0045, API `duel_result`): one row per match and per player (linked student or not, right answers, health left, win/loss/draw). `counted` duels (5 a day, 3 a day against the same player) pay XP and add to the Battle wins board. Students read their own rows |
-| `study_notes` | Notes for the Roblox game's Book of Knowledge (0045): a student's own (at most 50, from the Me page), the tutor's for one student, or the tutor's for everyone taking a course (`student_id` null). At most 140 characters, no links or @names. Written only by `note_add` / `note_delete` |
+| `study_notes` | Notes for the Roblox game's Book of Knowledge (0045): a student's own (at most 50, from the Me page), the tutor's for one student, or the tutor's for everyone taking a course (`student_id` null). At most 140 characters, no links or @names. Written only by `note_add` / `note_delete`. The game reads them with `game_notes` (API `notes`), each with its course's subject key since 0050 |
 | `update_tours` | 0046: how far each student got through an update tour (`tour` = e.g. `game-heroes-2026-12`, `step`, `done_at` once finished or skipped, `skipped`). Read your own (the tutor reads all); written only by `tour_save`, and a finished row never changes. The Roblox game link the tour opens is `site_settings.roblox_game_url` (set on Tutor HQ) |
 | `game_link_codes` | 10-minute codes that link a Roblox account (`profiles.game_roblox_id`); server-only |
 | `minigame_matches`, `minigame_players` | Roblox mini-games (0039): one row per match (mode, status, entry, pot) and per player (team, entry paid or why not, won, payout, refund). Written only by the game server through /api/game; students can read their own |
@@ -64,7 +64,7 @@ Source of truth: `supabase/migrations/`. 0001 = tables, 0002 = game logic functi
 | Table | Purpose |
 |---|---|
 | `class_sessions` / `attendance` | Classes and present/late/absent/excused marks |
-| `assignments` / `submissions` | Homework, hand-ins, marks, feedback, released solutions |
+| `assignments` / `submissions` | Homework, hand-ins, marks, feedback, released solutions. The Roblox game's study desk lists what a student still has to hand in with `game_homework` (0050, API `homework`): their level and subjects, not handed in or skipped, their own due date with any extension, at most 20 |
 | `announcements` / `notifications` | Broadcasts and per-user bell notifications |
 
 ## Key functions (callable from the app)
