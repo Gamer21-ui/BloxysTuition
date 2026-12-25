@@ -1,10 +1,11 @@
 import "server-only";
+import { HINTS_W1 } from "./hints-week1";
 
 // Hints for the practice problems. Server only: a hint reaches the browser only after the database has recorded
 // that it was opened (curtin_reveal_hint), so the "no hints" bonus can't be faked by reading the page's code.
 // Each list goes from a nudge to nearly there, never the answer itself.
 
-export const HINTS: Record<string, string[]> = {
+const BASE: Record<string, string[]> = {
   "os-fcfs": [
     "Waiting time = the time a process starts running minus the time it arrived (with no preemption, it runs once).",
     "FCFS runs them in arrival order with no gaps here: P1 starts at 0, so P2 starts when P1 finishes, at 8.",
@@ -428,6 +429,8 @@ export const HINTS: Record<string, string[]> = {
     "sudo journalctl -u ssh (or sshd) shows the refused password attempts; sudo fail2ban-client status sshd shows bans.",
   ],
 };
+
+export const HINTS: Record<string, string[]> = { ...BASE, ...HINTS_W1 };
 
 /** hints 1..n for a problem (n already checked by the database) */
 export const hintsUpTo = (key: string, n: number) => (HINTS[key] || []).slice(0, Math.max(0, n));

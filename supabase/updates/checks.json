@@ -22,5 +22,6 @@
   "2026-12-23-game-study-desk": "to_regprocedure('game_homework(bigint)') is not null and to_regprocedure('game_notes(bigint,integer,text)') is not null and to_regprocedure('game_notes(bigint,integer)') is null and game_api_version() >= 8 and coalesce(not has_function_privilege('authenticated', to_regprocedure('game_homework(bigint)')::oid, 'execute'), false)",
   "2026-12-25-christmas-present": "exists (select 1 from token_ledger where request_id = 'tutor-grant:christmas-present-2026')",
   "2026-12-25-curtin": "to_regclass('public.curtin_xp_events') is not null and exists(select 1 from pg_proc where proname = 'curtin_stats')",
-  "2026-12-25-curtin-practice": "to_regclass('public.curtin_practice') is not null and to_regprocedure('curtin_assignment_submit(text,text,text,integer[])') is not null"
+  "2026-12-25-curtin-practice": "to_regclass('public.curtin_practice') is not null and to_regprocedure('curtin_assignment_submit(text,text,text,integer[])') is not null",
+  "2026-12-25-curtin-week1": "case when to_regclass('public.curtin_problem_keys') is null then false else (xpath('/row/n/text()', query_to_xml('select count(*) as n from curtin_problem_keys where problem_key = ''m1-solve''', false, true, '')))[1]::text = '1' end"
 }

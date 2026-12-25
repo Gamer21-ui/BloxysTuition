@@ -27,7 +27,7 @@ export const UNITS: Record<string, UnitContent> = {
     project: "shell",
     topics: [
       T("c-ansi", "Strict ANSI C"), T("c-pointers", "Pointers, arrays and sizeof"), T("c-memory", "malloc, free and valgrind"),
-      T("c-structs", "Structs and function pointers"), T("c-files", "Files in C"), T("c-tools", "Makefiles, gdb and valgrind"),
+      T("c-structs", "Structs and function pointers"), T("c-files", "Files in C"), T("c-tools", "Makefiles, gdb and valgrind"), T("c-strings", "Strings by hand"), T("c-week1", "Break week 1: day by day"),
       T("usp-processes", "Processes: fork, exec, wait"), T("usp-fds", "File descriptors and redirection"),
       T("usp-pipes", "Pipes"), T("usp-signals", "Signals"),
     ],
@@ -118,7 +118,7 @@ export const UNITS: Record<string, UnitContent> = {
     summary: "Teaching computers to learn from data: the ML workflow, regression and gradient descent, classification and how to measure it, and neural networks. The daily maths in the break plan builds toward this.",
     uncertain: "Built from standard ML material; the unit likely uses Python (NumPy, pandas, scikit-learn). Check the outline for tools and the maths level.",
     project: "mlproj",
-    topics: [T("ml-intro", "What machine learning is"), T("ml-regression", "Regression and gradient descent"), T("ml-classify", "Classification and evaluation"), T("ml-nn", "Neural networks")],
+    topics: [T("ml-intro", "What machine learning is"), T("ml-regression", "Regression and gradient descent"), T("ml-classify", "Classification and evaluation"), T("ml-nn", "Neural networks"), T("maths-logs", "Break maths: indices and logs")],
   },
 
   // ---------------------------------------------------------------- Year 3 Semester 2

@@ -1,4 +1,5 @@
 import type { Problem } from "./types";
+import { PROBLEMS_W1 } from "./problems-week1";
 
 // Practice problems. Answer problems are checked by the database (curtin_check_answer); build problems are
 // programs you write and hand in with a note. Hints are in hints.ts (server only), opened one at a time.
@@ -6,7 +7,7 @@ import type { Problem } from "./types";
 
 const P = (p: Omit<Problem, "hints"> & { hints?: number }): Problem => ({ hints: 3, ...p });
 
-export const PROBLEMS: Problem[] = [
+const BASE: Problem[] = [
   // ---------------------------------------------------------------- COMP2006 Operating Systems
   P({
     key: "os-fcfs", unit: "COMP2006", topic: "scheduling", kind: "answer", xp: 30, format: "a number, e.g. 6.5",
@@ -672,6 +673,8 @@ Then: update it, set up SSH keys and turn off password and root logins, enable a
 In your note: what was open before and after, and what the failed password login looked like in the logs.`,
   }),
 ];
+
+export const PROBLEMS: Problem[] = [...BASE, ...PROBLEMS_W1];
 
 export const problemByKey = (k: string) => PROBLEMS.find((p) => p.key === k);
 export const problemsForUnit = (code: string) => PROBLEMS.filter((p) => p.unit === code);

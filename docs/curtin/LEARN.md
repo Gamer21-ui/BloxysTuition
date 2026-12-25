@@ -295,3 +295,45 @@ server action asks the database to record the reveal and only then returns the t
 1. Why does `curtin_assignment_submit` work out the percentage itself instead of taking it from the browser?
 2. The written attempt locks after the reveal. Which column and which check make that true?
 3. Design a fairer way to mark written answers. (Idea: a classmate marks yours, and you theirs.) What tables would it need?
+
+---
+
+## 10. Break plan week 1, made fully ready (migration 0053)
+
+Week 1 (Mon 28 Dec 2026 to Sat 2 Jan 2027, Sunday rest) already had its 6 sessions and 4 problems from 0051. This
+batch adds:
+
+- **19 problems**: 11 C problems (7 answer, 4 build) and 8 maths problems, so every day has its own. Text in
+  `src/lib/curtin/problems-week1.ts`, hints in `hints-week1.ts` (server only), keys and XP in `0053_curtin_week1.sql`.
+- **3 notes**: `c-week1` (the day-by-day guide with a timetable for each 2 hours), `c-strings` and, under COMP3010,
+  `maths-logs`. They show on the unit pages like the others.
+- Week 1's sessions in `plan.ts` now link every day's problems, maths included.
+
+Nothing new was invented for XP: the new problems go through the same `curtin_check_answer` and `curtin_submit_build`,
+so they get the same limits (6 tries a day, hints and wrong tries cost XP, paid once). Session XP is unchanged, so
+0053 only inserts rows. That's why it's small and has no new functions.
+
+### How the content is split
+
+`problems.ts` keeps its original list as `BASE` and exports `PROBLEMS = [...BASE, ...PROBLEMS_W1]`. Hints work the
+same way. Adding a week is then: a problems file, a hints file, one migration with the keys, and the plan's `problems`
+lists. `curtin-check` fails if any of those disagree with the database (a key with no row, an XP that differs, a
+session linking a problem that doesn't exist).
+
+### Answer keys are stored normalised
+
+`curtin_norm` lower-cases and strips spaces, commas, quotes, brackets and hyphens before comparing, so the key for
+"line 7" is stored as `line7`, and "x = 8" as `x=8`. Number answers use `num` and `tol` instead, which also accept a
+unit after the number ("64 bytes"). Notice there are no negative answers: the hyphen is stripped, so -3 would match 3.
+That's a real limit of this design.
+
+### The install check
+
+The check for this update can't just say `exists(select ... from curtin_problem_keys ...)`: if the table doesn't
+exist, Postgres refuses the whole query before running it. So it runs the inner query as a string with
+`query_to_xml`, inside a `case` that tests `to_regclass` first.
+
+### Your turn
+1. Why does 0053 not need to touch `curtin_plan_sessions` at all?
+2. Change the design so negative answers work. Which one function would you change, and what could break?
+3. Write week 2's problems file yourself (structs and files). What's the smallest set of files you'd touch?

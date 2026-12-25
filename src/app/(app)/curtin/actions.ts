@@ -13,7 +13,12 @@ export type Result = { ok: true; xp?: number; already?: boolean; text?: string; 
   | { ok: false; error: string };
 
 const key = z.string().regex(/^[a-z0-9-]{2,40}$/);
-const clean = (msg: string) => msg.replace(/^curtin:\s*/, "");
+const clean = (msg: string) => {
+  const m = msg.replace(/^curtin:\s*/, "");
+  // a problem the site knows but the database doesn't yet: its update hasn't been run
+  if (/^unknown (answer |build )?problem/.test(m)) return "This problem isn't in your database yet. Run the newest Curtin file in supabase/updates in Supabase, then try again.";
+  return m;
+};
 
 async function rpc(fn: string, args: Record<string, unknown>) {
   await requireTutor();
