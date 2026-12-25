@@ -103,3 +103,73 @@ export async function saveUnit(input: z.infer<typeof unitSchema>): Promise<Resul
   done();
   return { ok: true };
 }
+
+// ---------------------------------------------------------------- practice tracks (0052)
+// Same pattern: the browser says what it did; the database checks the timers, limits and answers and decides the XP.
+
+export async function startAssignment(assignmentKey: string): Promise<Result & { startedAt?: string }> {
+  const p = key.safeParse(assignmentKey);
+  if (!p.success) return { ok: false, error: "That isn't an assignment." };
+  const { data, error } = await rpc("curtin_assignment_start", { p_key: p.data });
+  if (error) return { ok: false, error };
+  done();
+  return { ok: true, startedAt: data as string };
+}
+
+export async function submitAssignment(assignmentKey: string, url: string, reflection: string, scores: number[]): Promise<Result & { pct?: number }> {
+  const p = z.object({
+    k: key, u: z.string().trim().url().startsWith("https://").max(300), r: z.string().trim().min(150).max(4000),
+    s: z.array(z.number().int().min(0).max(4)).min(1).max(10),
+  }).safeParse({ k: assignmentKey, u: url, r: reflection, s: scores });
+  if (!p.success) return { ok: false, error: "Add an https:// link, at least 150 characters of reflection, and a mark for every criterion." };
+  const { data, error } = await rpc("curtin_assignment_submit", { p_key: p.data.k, p_url: p.data.u, p_reflection: p.data.r, p_scores: p.data.s });
+  if (error) return { ok: false, error };
+  done();
+  return { ok: true, xp: data.xp, pct: data.pct };
+}
+
+export async function examCheck(questionKey: string, answer: string): Promise<Result> {
+  const p = z.object({ k: key, a: z.string().trim().min(1).max(120) }).safeParse({ k: questionKey, a: answer });
+  if (!p.success) return { ok: false, error: "Type an answer first." };
+  const { data, error } = await rpc("curtin_exam_check", { p_key: p.data.k, p_answer: p.data.a });
+  if (error) return { ok: false, error };
+  if (data.correct) done();
+  return { ok: true, correct: data.correct, xp: data.xp, already: data.already, triesLeft: data.tries_left };
+}
+
+export async function examAttempt(questionKey: string, attempt: string): Promise<Result> {
+  const p = z.object({ k: key, a: z.string().trim().min(30).max(4000) }).safeParse({ k: questionKey, a: attempt });
+  if (!p.success) return { ok: false, error: "Write at least 30 characters before you look." };
+  const { error } = await rpc("curtin_exam_attempt", { p_key: p.data.k, p_attempt: p.data.a });
+  if (error) return { ok: false, error };
+  return { ok: true };
+}
+
+/** records the reveal in the database first, then sends the model answer */
+export async function examReveal(questionKey: string): Promise<Result> {
+  const p = key.safeParse(questionKey);
+  if (!p.success) return { ok: false, error: "That isn't a question." };
+  const { error } = await rpc("curtin_exam_reveal", { p_key: p.data });
+  if (error) return { ok: false, error };
+  const { modelAnswer } = await import("@/lib/curtin/practice/keys");
+  done();
+  return { ok: true, text: modelAnswer(p.data) };
+}
+
+export async function examSelfMark(questionKey: string, mark: "full" | "part" | "none"): Promise<Result> {
+  const p = z.object({ k: key, m: z.enum(["full", "part", "none"]) }).safeParse({ k: questionKey, m: mark });
+  if (!p.success) return { ok: false, error: "Pick full, part or none." };
+  const { data, error } = await rpc("curtin_exam_selfmark", { p_key: p.data.k, p_mark: p.data.m });
+  if (error) return { ok: false, error };
+  done();
+  return { ok: true, xp: data.xp, already: data.already };
+}
+
+export async function submitLab(labKey: string, output: string): Promise<Result> {
+  const p = z.object({ k: key, o: z.string().trim().min(60).max(4000) }).safeParse({ k: labKey, o: output });
+  if (!p.success) return { ok: false, error: "Paste the self-check output and a line on what you did (60+ characters)." };
+  const { data, error } = await rpc("curtin_lab_submit", { p_key: p.data.k, p_output: p.data.o });
+  if (error) return { ok: false, error };
+  done();
+  return { ok: true, xp: data.xp, already: data.already };
+}

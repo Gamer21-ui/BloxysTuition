@@ -8,6 +8,9 @@ const TABS = [
   { href: "/curtin/plan", label: "Break plan" },
   { href: "/curtin/map", label: "Course map" },
   { href: "/curtin/projects", label: "Projects" },
+  { href: "/curtin/assignments", label: "Assignments" },
+  { href: "/curtin/exams", label: "Exam prep" },
+  { href: "/curtin/rhcsa", label: "Red Hat" },
 ];
 
 export function CurtinTabs() {

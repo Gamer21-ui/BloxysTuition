@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "seed:sql": "node scripts/build-seed.mjs",
     "sql:bundle": "node scripts/build-seed.mjs && node scripts/bundle-sql.mjs",
-    "curtin:notes": "node scripts/curtin-notes.mjs"
+    "curtin:notes": "node scripts/curtin-notes.mjs",
+    "curtin:practice": "npx --yes esbuild scripts/curtin-practice-seed.ts --bundle --platform=node --conditions=react-server --outfile=/tmp/curtin-practice-seed.js --log-level=error && node /tmp/curtin-practice-seed.js"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

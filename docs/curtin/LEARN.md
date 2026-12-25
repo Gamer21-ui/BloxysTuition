@@ -251,3 +251,41 @@ notes. Stretch is bigger than the unit asks for: great for your portfolio, fine 
 1. Pick one Year 3 unit and write one new problem for it, all five steps from section 5.
 2. A project milestone has no real deadline. Would a due date (a new column) make you more likely to finish? Where would
    it go in the schema, and what would the anti-cheat rule be?
+
+---
+
+## 9. Practice tracks: mock assignments, exam prep, Red Hat labs (migration 0052)
+
+Three tracks share **one catalogue table and one progress table**:
+
+| Table | One row is |
+|---|---|
+| `curtin_practice` | an assignment, exam question or lab: its track, kind, unit, XP, minimum hours and rubric weights |
+| `curtin_practice_keys` | accepted answers for "check" exam questions (no grants at all, like `curtin_problem_keys`) |
+| `curtin_practice_progress` | your start time, submissions, best rubric score, exam attempt, reveal time, self-mark |
+
+**Why one table for three tracks?** They share most columns and all the rules about who can see what. The `track` and
+`kind` columns plus CHECK constraints keep each row consistent. The trade-off (worth discussing in ISYS2014): some
+columns are null for some tracks (`weights` only matters for assignments). Three separate tables would avoid the nulls
+but repeat the security and the functions three times.
+
+**The seed is generated.** The text lives in `src/lib/curtin/practice/*.ts`; `npm run curtin:practice` writes the
+insert statements between `SEED-START` and `SEED-END` in 0052, and `test.sh` fails if you forget. That fixes the
+"two copies drift apart" problem from section 5 for good.
+
+### Anti-cheat for things that can't be auto-marked
+
+| Track | What the database enforces | What it can't know |
+|---|---|---|
+| Assignments | Start time stamped by the server; no submit before `min_hours`; a link and a 150-character reflection; a 0-4 mark per criterion; XP = xp x rubric %, computed **in the database from its own weights**; resubmit after 24 h pays only the improvement; 1 submission a day | whether your marks are honest |
+| Exam (check) | answers checked against hidden keys; 6 tries a day; -25% per wrong try; opening the model answer first gives up the XP; 150 exam XP a day | nothing important |
+| Exam (written) | you must save an attempt before the model answer is sent; the attempt then **locks**; one self-mark, final | whether your self-mark is honest |
+| Labs | self-check output and a note (60+ characters); once each; 3 a day | whether the output came from your VM |
+
+The model answers are in `keys.ts`, which imports `server-only`, so they never ship in the page's JavaScript. The
+server action asks the database to record the reveal and only then returns the text. Same pattern as hints.
+
+### Your turn
+1. Why does `curtin_assignment_submit` work out the percentage itself instead of taking it from the browser?
+2. The written attempt locks after the reveal. Which column and which check make that true?
+3. Design a fairer way to mark written answers. (Idea: a classmate marks yours, and you theirs.) What tables would it need?

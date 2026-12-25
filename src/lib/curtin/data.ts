@@ -47,3 +47,17 @@ export async function milestonesDone() {
   const { data } = await sb.from("curtin_milestone_done").select("milestone_key, url, note, done_at");
   return (data || []) as { milestone_key: string; url: string; note: string; done_at: string }[];
 }
+
+export type PracticeProgress = {
+  practice_key: string; started_at: string | null; submitted_at: string | null; attempts: number; best_pct: number;
+  scores: number[] | null; url: string | null; attempt: string | null; revealed_at: string | null;
+  self_mark: "full" | "part" | "none" | null; solved: boolean; xp: number;
+};
+
+/** [] when the practice update (0052) hasn't been run yet; ok tells the page which */
+export async function practiceProgress(): Promise<{ ok: boolean; rows: PracticeProgress[] }> {
+  const sb = await createClient();
+  const { data, error } = await sb.from("curtin_practice_progress")
+    .select("practice_key, started_at, submitted_at, attempts, best_pct, scores, url, attempt, revealed_at, self_mark, solved, xp");
+  return { ok: !error, rows: (data || []) as PracticeProgress[] };
+}

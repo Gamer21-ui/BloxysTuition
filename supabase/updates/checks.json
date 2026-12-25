@@ -21,5 +21,6 @@
   "2026-12-23-game-question-scope": "to_regprocedure('game_questions(bigint,integer,jsonb)') is not null and to_regprocedure('game_questions(bigint,integer)') is null and game_api_version() >= 7 and coalesce(not has_function_privilege('authenticated', to_regprocedure('game_questions(bigint,integer,jsonb)')::oid, 'execute'), false)",
   "2026-12-23-game-study-desk": "to_regprocedure('game_homework(bigint)') is not null and to_regprocedure('game_notes(bigint,integer,text)') is not null and to_regprocedure('game_notes(bigint,integer)') is null and game_api_version() >= 8 and coalesce(not has_function_privilege('authenticated', to_regprocedure('game_homework(bigint)')::oid, 'execute'), false)",
   "2026-12-25-christmas-present": "exists (select 1 from token_ledger where request_id = 'tutor-grant:christmas-present-2026')",
-  "2026-12-25-curtin": "to_regclass('public.curtin_xp_events') is not null and exists(select 1 from pg_proc where proname = 'curtin_stats')"
+  "2026-12-25-curtin": "to_regclass('public.curtin_xp_events') is not null and exists(select 1 from pg_proc where proname = 'curtin_stats')",
+  "2026-12-25-curtin-practice": "to_regclass('public.curtin_practice') is not null and to_regprocedure('curtin_assignment_submit(text,text,text,integer[])') is not null"
 }

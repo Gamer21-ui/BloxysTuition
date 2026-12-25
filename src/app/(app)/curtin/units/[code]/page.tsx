@@ -7,6 +7,7 @@ import { STATUS, mastery } from "@/lib/curtin/levels";
 import { PROBLEMS } from "@/lib/curtin/problems";
 import { PROJECTS } from "@/lib/curtin/projects";
 import { UNITS, fences, problemsForTopic, topicBody } from "@/lib/curtin/units";
+import { assignmentsForUnit, examsForUnit } from "@/lib/curtin/practice";
 import { renderMarkdown } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
 import { ProblemCard, type ProblemState } from "../../problem-card";
@@ -54,6 +55,13 @@ export default async function UnitPage({ params }: { params: Promise<{ code: str
           </div>
         )}
       </Card>
+
+      {(assignmentsForUnit(code).length > 0 || examsForUnit(code).length > 0) && (
+        <div className="flex flex-wrap gap-2">
+          {assignmentsForUnit(code).map((a) => <Link key={a.key} href={`/curtin/assignments/${a.key}`} className="btn btn-ghost btn-sm">Assignment: {a.title}</Link>)}
+          {examsForUnit(code).length > 0 && <Link href={`/curtin/exams/${code}`} className="btn btn-accent btn-sm">Exam questions ({examsForUnit(code).length})</Link>}
+        </div>
+      )}
 
       {!!c?.expect?.length && (
         <Card>
