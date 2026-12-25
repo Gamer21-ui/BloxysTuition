@@ -41,7 +41,7 @@ export default async function TutorHome({ searchParams }: { searchParams: Promis
     admin.from("update_tours").select("user_id, done_at, skipped").eq("tour", UPDATE_TOUR_ID),
     admin.from("site_settings").select("roblox_game_url").maybeSingle(),
   ]);
-  // exam week double XP and the live quiz: null until the tutor events SQL update is run (the columns don't exist yet)
+  // double XP and the live quiz: null until the tutor events SQL update is run (the columns don't exist yet)
   const [{ data: ev }, { data: quizRule }] = await Promise.all([
     admin.from("site_settings").select("double_xp, live_quiz_at").maybeSingle(),
     admin.from("economy_rules").select("value").eq("key", "live_quiz_minutes").maybeSingle(),

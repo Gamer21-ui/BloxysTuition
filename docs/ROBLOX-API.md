@@ -8,7 +8,7 @@ Version 3 added `boost`, `convert` and `spend` (and `convert` in `wallet`); vers
 Version 6 matches the game as built: `quiz_answers`, `duel_result`, `milestone` and `notes`; more `profile` fields
 (`days_enrolled`, `alltime_xp`, `week_xp`, `track`, `milestones`, `theme`); and leaderboard rows without website
 names. v5's `track` and `tycoon_complete` actions are gone (now `profile.track` and `milestone`, see section 4).
-Added later in version 6, without a version bump: `events` (the tutor's exam week double XP and live quiz, 0048).
+Added later in version 6, without a version bump: `events` (the tutor's double XP switch and live quiz, 0048).
 Version 7 (0049) added an optional `scope` on `questions` (subjects and chapters), and chapters the student has done
 a quiz on come first. Version 8 (0050) added `homework` and a `subject` on `notes` (the study desk in the study flat).
 
@@ -436,13 +436,13 @@ Request `{"action": "notes", "roblox_id": 123456, "count": 12}` (`count` 1-20, d
   Roblox's text filter before showing them (`TextService:FilterStringAsync(text, player.UserId)`, then
   `GetNonChatStringForUserAsync(player.UserId)`), like any user text. Not linked → `{"linked": false}`.
 
-### `events`: exam week double XP and the live quiz (v6, added later)
+### `events`: double XP and the live quiz (v6, added later)
 Request `{"action": "events"}` →
 ```json
 {"ok": true, "events": {"double_xp": true, "live_quiz_at": "2026-12-16T11:20:00+00:00"}, "time": "2026-12-16T11:20:04.512Z"}
 ```
 - For the whole game, not one player: poll it from each server every 15-30 seconds. `time` is the website's clock.
-- `double_xp`: the tutor's Exam week double XP switch (Tutor HQ). The website does the doubling itself:
+- `double_xp`: the tutor's Double XP switch (Tutor HQ; for exam weeks, holidays and so on). The website does the doubling itself:
   `quiz_answers`, `duel_result` and `result` already answer with the doubled `xp` (still under the daily game XP
   cap in `today`), and study XP on the website doubles too. Don't double anything in the game; just show it
   (a hub banner, "2x" next to XP gains).
