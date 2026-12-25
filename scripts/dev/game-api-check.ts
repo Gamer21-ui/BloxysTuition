@@ -59,7 +59,7 @@ async function main() {
   r = await call({ action: "ping" }, { key: NEXT, deps: { keys: [KEY, NEXT] } });
   check(r.status === 200, "the next key works while rotating");
   r = await call({ action: "ping" });
-  check(r.status === 200 && r.body.ok === true && r.body.api === 6 && r.body.db === 6, "ping: api 6, database ready", r.body);
+  check(r.status === 200 && r.body.ok === true && r.body.api === 8 && r.body.db === 8, "ping: api 8, database ready", r.body);
 
   // ---------------------------------------------------------------- validation
   r = await call(null, { raw: "{not json" });
@@ -87,6 +87,26 @@ async function main() {
   r = await call({ action: "questions", roblox_id: 7171, count: 3 });
   check(r.status === 200 && Array.isArray(r.body) && r.body.length === 3 && "correct" in r.body[0], "questions (with the answer, for the server only)");
   const q = r.body[0] as { id: string; correct: number };
+  // v7: a scope of subjects and chapters, only sent on when given
+  type Q = { course: string; number: string };
+  r = await call({ action: "questions", roblox_id: 7171, count: 5, scope: { subjects: ["business"] } });
+  check(r.status === 200 && r.body.length === 5 && (r.body as Q[]).every((x) => x.course === "O Level Business"), "questions: one subject", r.body);
+  r = await call({ action: "questions", roblox_id: 7171, count: 20, scope: { chapters: [{ subject: "computer-science", number: "3" }] } });
+  check(r.status === 200 && r.body.length === 15 && (r.body as Q[]).every((x) => x.course === "O Level Computer Science" && x.number === "3"),
+    "questions: one chapter (all 15 of its questions)", r.body.length);
+  r = await call({ action: "questions", roblox_id: 7171, count: 5, scope: { subjects: ["biology"] } });
+  check(r.status === 200 && Array.isArray(r.body) && r.body.length === 0, "questions: nothing fits the scope: []", r.body);
+  for (const scope of [{ subjects: ["Computer Science"] }, { chapters: [{ subject: "business", number: "1 2" }] }, { subjects: Array(9).fill("business") },
+                       { chapters: [{ subject: "business" }] }]) {
+    r = await call({ action: "questions", roblox_id: 7171, scope });
+    check(r.status === 400, `questions: a bad scope is refused (${JSON.stringify(scope).slice(0, 40)})`);
+  }
+  let sent: Record<string, unknown> = {};
+  const spy = { rpc: async (_fn: string, args: Record<string, unknown>) => { sent = args; return { data: [], error: null }; } };
+  await call({ action: "questions", roblox_id: 7171, count: 3, scope: null }, { deps: spy });
+  check(!("p_scope" in sent) && sent.p_count === 3, "questions: no scope (or null) is not sent on", sent);
+  await call({ action: "questions", roblox_id: 7171, scope: { subjects: ["economics"] } }, { deps: spy });
+  check(JSON.stringify(sent.p_scope) === '{"subjects":["economics"],"chapters":[]}', "questions: a scope is sent on with both lists", sent);
 
   // ---------------------------------------------------------------- a match result pays XP, no coins
   r = await call({ action: "result", roblox_id: 7171, match_id: "api-match-0001", mode: "pvp-1v1", won: true, answers: [{ question_id: q.id, choice: q.correct, ms: 1500 }] });
@@ -251,12 +271,43 @@ async function main() {
   type Note = { id: string; topic: string | null; text: string; from_tutor: boolean };
   const mine = (r.body.notes as Note[] | undefined)?.find((x) => x.text === "Speed = distance / time");
   check(r.status === 200 && r.body.linked === true && mine?.topic === "Physics" && mine.from_tutor === false
-    && (r.body.notes as Note[]).every((x) => x.id && x.text.length <= 140 && typeof x.from_tutor === "boolean" && Object.keys(x).length === 4),
-    "notes: the student's own and the tutor's shared ones, id/topic/text/from_tutor only", r.body);
+    && (r.body.notes as Note[]).every((x) => x.id && x.text.length <= 140 && typeof x.from_tutor === "boolean" && "subject" in x && Object.keys(x).length === 5),
+    "notes: the student's own and the tutor's shared ones, id/topic/text/from_tutor/subject only", r.body);
   r = await call({ action: "notes", roblox_id: 7171, count: 25 });
   check(r.status === 400, "notes: count 1-20");
   r = await call({ action: "notes", roblox_id: 7199 });
   check(r.status === 200 && r.body.linked === false, "notes: not linked");
+  // v8: each note says its subject, and a subject keeps only its notes
+  psql(`insert into study_notes(student_id, course_id, body, from_tutor) select '00000000-0000-0000-0000-000000000071', id, 'Profit = revenue - costs', false from courses where slug = 'o-business'`);
+  r = await call({ action: "notes", roblox_id: 7171, count: 20, subject: "business" });
+  check(r.status === 200 && r.body.notes?.length === 1 && r.body.notes[0].subject === "business" && r.body.notes[0].topic === "Business",
+    "notes: one subject's notes, with the subject", r.body);
+  r = await call({ action: "notes", roblox_id: 7171, count: 20 });
+  check(mine && (r.body.notes as (Note & { subject: string | null })[]).find((x) => x.text === "Speed = distance / time")?.subject === null,
+    "notes: a note with no course has subject null", r.body);
+  r = await call({ action: "notes", roblox_id: 7171, subject: "Business" });
+  check(r.status === 400, "notes: a bad subject key: 400");
+  await call({ action: "notes", roblox_id: 7171 }, { deps: spy });
+  check(!("p_subject" in sent), "notes: no subject is not sent on", sent);
+
+  // ---------------------------------------------------------------- v8: the study desk's homework list
+  psql(`insert into assignments(id, course_id, title, kind, due_at, xp_reward) select '00000000-0000-0000-0000-00000000a771', id, 'Api homework', 'worksheet', now() - interval '20 days', 90
+          from courses where slug = 'o-business' on conflict do nothing`);
+  r = await call({ action: "homework", roblox_id: 7171 });
+  type Hw = { id: string; title: string; kind: string; subject: string; course: string; due_at: string | null; xp: number };
+  const hw = r.body.homework as Hw[] | undefined;
+  const dues = (hw || []).map((x) => (x.due_at ? Date.parse(x.due_at) : Infinity));
+  check(r.status === 200 && r.body.linked === true && hw && hw.length >= 1 && hw.length <= 20
+    && hw.every((x) => Object.keys(x).sort().join() === "course,due_at,id,kind,subject,title,xp") && dues.every((d, i) => i === 0 || dues[i - 1] <= d)
+    && hw[0].title === "Api homework" && hw[0].kind === "worksheet" && hw[0].subject === "business" && hw[0].course === "O Level Business" && hw[0].xp === 90,
+    "homework: still to hand in, soonest first, at most 20, these fields only", r.body);
+  psql(`insert into submissions(assignment_id, user_id, text_answer) values ('00000000-0000-0000-0000-00000000a771', '00000000-0000-0000-0000-000000000071', 'done')`);
+  r = await call({ action: "homework", roblox_id: 7171 });
+  check(r.status === 200 && !(r.body.homework as Hw[]).some((x) => x.title === "Api homework"), "homework: handed in drops off the list", r.body);
+  r = await call({ action: "homework", roblox_id: 7199 });
+  check(r.status === 200 && r.body.linked === false, "homework: not linked");
+  r = await call({ action: "homework" });
+  check(r.status === 400, "homework: needs roblox_id");
 
   // ---------------------------------------------------------------- tutor events (0048): exam week double XP, the live quiz
   psql(`update site_settings set double_xp = false, live_quiz_at = null where id = 1`);

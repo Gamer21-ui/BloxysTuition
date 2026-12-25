@@ -13,7 +13,7 @@ export type TutorEvents = { doubleXp: boolean; quiz: Quiz | null; quizMinutes: n
 const hm = (iso: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "Indian/Mauritius", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 
 /**
- * Tutor HQ card: the exam week double XP switch and the live quiz button. The Roblox game reads both through the
+ * Tutor HQ card: the double XP switch and the live quiz button. The Roblox game reads both through the
  * API action "events" ({double_xp, live_quiz_at}); the website does the doubling itself (award_xp, 0048).
  */
 export function EventsControl({ events }: { events: TutorEvents | null }) {
@@ -26,7 +26,7 @@ export function EventsControl({ events }: { events: TutorEvents | null }) {
   if (!events) {
     return (
       <Card className="space-y-2">
-        <h2 className="text-lg">Exam week and live quiz</h2>
+        <h2 className="text-lg">Double XP and live quiz</h2>
         <p className="text-sm font-bold text-bad">Run the tutor events SQL update first.</p>
       </Card>
     );
@@ -54,15 +54,15 @@ export function EventsControl({ events }: { events: TutorEvents | null }) {
   return (
     <Card className="space-y-3">
       <div>
-        <h2 className="text-lg">Exam week and live quiz</h2>
+        <h2 className="text-lg">Double XP and live quiz</h2>
         <p className="text-sm text-muted">Both go to the Roblox game as well, for its hub.</p>
       </div>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <div className="font-bold">Exam week double XP <span className={on ? "text-good" : "text-muted"}>· {on ? "on" : "off"}</span></div>
-          <p className="text-sm text-muted">2x XP for studying on the website (quizzes, homework, attendance, games, battles, live lessons) and for XP from the game, on top of tycoon and pet boosts. The daily game XP limit still applies. Coins, tokens, bonuses and achievements stay the same.</p>
+          <div className="font-bold">Double XP <span className={on ? "text-good" : "text-muted"}>· {on ? "on" : "off"}</span></div>
+          <p className="text-sm text-muted">2x XP for studying on the website (quizzes, homework, attendance, games, battles, live lessons) and for XP from the game, on top of tycoon and pet boosts. The daily game XP limit still applies. Coins, tokens, bonuses and achievements stay the same. While it's on, students see a banner on every page (it says Christmas or New Year double XP over the holidays).</p>
         </div>
-        <button type="button" role="switch" aria-checked={on} aria-label="Exam week double XP" disabled={busy} onClick={toggle}
+        <button type="button" role="switch" aria-checked={on} aria-label="Double XP" disabled={busy} onClick={toggle}
           className={cn("relative mt-1 h-8 w-14 shrink-0 rounded-full border-2 transition-colors disabled:opacity-50", on ? "border-good bg-good" : "border-line bg-surface2")}>
           <span className={cn("absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-white shadow transition-all", on ? "left-7" : "left-1")} />
         </button>

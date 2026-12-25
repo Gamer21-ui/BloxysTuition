@@ -23,6 +23,8 @@ import { WhatsNew } from "@/components/whats-new";
 import { UpdateTour } from "@/components/update-tour";
 import { UPDATE_TOUR_ID } from "@/lib/update-tour";
 import type { NavStyle } from "@/components/nav";
+import { HolidayBanner } from "@/components/holiday-banner";
+import { holidayAt } from "@/lib/holiday";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -34,7 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const sb = await createClient();
   const tutor = me.role === "tutor";
   const now = new Date().toISOString();
-  const [{ data: site }, { count }, { data: asg }, { data: subs }, { count: due }, pending, toMark, { count: frReq }, { count: partyInv }, tourRow, gameUrl] = await Promise.all([
+  const [{ data: site }, { count }, { data: asg }, { data: subs }, { count: due }, pending, toMark, { count: frReq }, { count: partyInv }, tourRow, gameUrl, dxp] = await Promise.all([
     sb.from("site_settings").select("tutorial_version").maybeSingle(),
     sb.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
     sb.from("assignments").select("id, course:courses(slug)"),
@@ -47,7 +49,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // the update tour (game + Doomsday Heroes): errors until its database update is in, and then it just doesn't show
     tutor ? Promise.resolve(null) : sb.from("update_tours").select("step, done_at").eq("user_id", me.id).eq("tour", UPDATE_TOUR_ID).maybeSingle(),
     sb.from("site_settings").select("roblox_game_url").maybeSingle(),
+    // the tutor's double XP switch (0048), for the banner; an error (before that update) just means off
+    sb.from("site_settings").select("double_xp").maybeSingle(),
   ]);
+  const doubleXp = !dxp.error && !!(dxp.data as { double_xp?: boolean } | null)?.double_xp;
+  const holiday = holidayAt(Date.now());
   const tour = tourRow && !tourRow.error && !tourRow.data?.done_at ? { step: tourRow.data?.step ?? 1 } : null;
   const tutorialDue = !tutor && !!site && me.tutorial_version !== undefined && me.tutorial_version < site.tutorial_version;
   // menu style (new hubs by default; the tutor can switch everyone back to the classic menu)
@@ -98,7 +104,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </div>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+        <main className="mx-auto max-w-6xl px-4 py-6">
+          {/* Christmas / New Year strip with snow (24 Dec - 2 Jan, Mauritius time), and the double XP notice */}
+          {(holiday || doubleXp) && <HolidayBanner initial={holiday} doubleXp={doubleXp} />}
+          {children}
+        </main>
       </div>
       <MobileNav isTutor={tutor} me={avatar(28)} style={style} />
       <LiveBanner me={{ role: me.role, tier: me.tier, subjects: me.subjects }} />

@@ -8635,6 +8635,174 @@ do $$ declare f text; begin
 end $$;
 
 
+-- ===== 0049_game_question_scope.sql =====
+-- 0049: Roblox game API v7: questions by subject and chapter (the game's 1v1 pad and every question round).
+-- From the game branch's request roblox/docs/website-requests/0046_game_question_scope.sql.
+-- Safe to run twice. No UPDATE or DELETE.
+--
+-- game_questions(p_roblox, p_count, p_scope):
+--   no scope      -> as before (the student's level and subjects), but chapters the student has finished a quiz on
+--                    come first, then the rest of their subjects. A scope with no subjects and no chapters is the
+--                    same (in the game an empty scope means "all my subjects").
+--   p_scope given -> {"subjects": ["business"], "chapters": [{"subject": "computer-science", "number": "12"}]}:
+--                    only questions in those subjects, or in those chapters, still at the student's level.
+--                    [] when nothing fits: the game fills up with general questions itself.
+
+-- the 2-argument version must go, or a call with named arguments would match two functions
+drop function if exists game_questions(bigint, int);
+
+create or replace function game_questions(p_roblox bigint, p_count int default 5, p_scope jsonb default null) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  p profiles%rowtype;
+  n int := least(greatest(coalesce(p_count, 5), 1), 20);
+  res jsonb;
+  v_subjects text[] := '{}';
+  v_chapters text[] := '{}';   -- 'computer-science:12'
+  v_studied uuid[] := '{}';
+  scoped boolean;
+begin
+  select * into p from profiles where game_roblox_id = p_roblox and status = 'approved';
+  if jsonb_typeof(p_scope) = 'object' then
+    if jsonb_typeof(p_scope -> 'subjects') = 'array' then
+      select coalesce(array_agg(x), '{}') into v_subjects
+        from (select jsonb_array_elements_text(p_scope -> 'subjects') x limit 8) s;
+    end if;
+    if jsonb_typeof(p_scope -> 'chapters') = 'array' then
+      if jsonb_array_length(p_scope -> 'chapters') > 320 then raise exception 'too many chapters'; end if;
+      select coalesce(array_agg((e ->> 'subject') || ':' || (e ->> 'number')), '{}') into v_chapters
+        from jsonb_array_elements(p_scope -> 'chapters') e
+        where e ->> 'subject' is not null and e ->> 'number' is not null;
+    end if;
+  end if;
+  scoped := cardinality(v_subjects) > 0 or cardinality(v_chapters) > 0;
+  -- chapters the student has finished a quiz on come first
+  if p.id is not null then
+    select coalesce(array_agg(distinct z.chapter_id), '{}') into v_studied
+      from quiz_attempts a join quizzes z on z.id = a.quiz_id
+      where a.user_id = p.id and a.finished_at is not null and z.chapter_id is not null;
+  end if;
+
+  with pool as (
+    select q.id, q.prompt, q.options, k.correct, c.title as course, ch.title as chapter, ch.number,
+           ch.id = any(v_studied) as studied
+    from questions q join question_keys k on k.question_id = q.id join courses c on c.id = q.course_id
+    join chapters ch on ch.id = q.chapter_id
+    where q.source = 'quiz' and q.battle_ok and c.active and is_live(ch.status, ch.release_at)
+      and jsonb_array_length(q.options) between 2 and 6
+      and (p.id is null or c.tier = p.tier)
+      and case when scoped then subject_of(c.slug) = any(v_subjects) or subject_of(c.slug) || ':' || ch.number = any(v_chapters)
+               else p.id is null or p.subjects is null or cardinality(p.subjects) = 0 or subject_of(c.slug) = any(p.subjects) end
+  )
+  select coalesce(jsonb_agg(to_jsonb(x) - 'studied'), '[]'::jsonb) into res
+  from (select * from pool order by studied desc, random() limit n) x;
+
+  -- no scope: a student whose level/subjects have no questions yet still gets some (as before)
+  if not scoped and jsonb_array_length(res) = 0 and p.id is not null then
+    select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) into res from (
+      select q.id, q.prompt, q.options, k.correct, c.title as course, ch.title as chapter, ch.number
+      from questions q join question_keys k on k.question_id = q.id join courses c on c.id = q.course_id join chapters ch on ch.id = q.chapter_id
+      where q.source = 'quiz' and q.battle_ok and c.active and is_live(ch.status, ch.release_at) and jsonb_array_length(q.options) between 2 and 6
+      order by random() limit n) x;
+  end if;
+  return res;
+end $$;
+revoke execute on function game_questions(bigint, int, jsonb) from public, anon, authenticated;
+grant execute on function game_questions(bigint, int, jsonb) to service_role;
+
+-- version 7, unless a later update already set more (running this file again after v8 keeps v8 on)
+do $$ begin
+  if game_api_version() < 7 then
+    execute 'create or replace function game_api_version() returns int language sql immutable as $v$ select 7 $v$';
+  end if;
+end $$;
+
+
+-- ===== 0050_game_study_desk.sql =====
+-- 0050: Roblox game API v8: the study desk in the game's study flat (Notes, Questions and Homework tabs).
+-- From the game branch's request roblox/docs/website-requests/0049_game_study_desk.sql. Needs 0049 (v7) first:
+-- game_api_version() 8 tells the game both are in. Safe to run twice. No UPDATE or DELETE.
+--
+--   * game_homework(p_roblox): what the student still has to hand in, as on their Homework page: live assignments
+--     of courses at their level (O Level, or AS and A Level) and in their subjects, not submitted, not skipped, with
+--     their own due date (any extension added). Soonest first, no deadline last, at most 20. No names, no files,
+--     no marks.
+--   * game_notes(p_roblox, p_count, p_subject): each note says its subject (the subject key of its course, like
+--     'computer-science', or null for a note with no course), and p_subject keeps only that subject's notes.
+
+-- v8 says v7 is in too, so stop here (nothing changes) if the v7 update hasn't been run
+do $$ begin
+  if to_regprocedure('game_questions(bigint,integer,jsonb)') is null then
+    raise exception 'Run the game question scope update (0049, API v7) first, then this one';
+  end if;
+end $$;
+
+-- ================================================================ homework
+create or replace function game_homework(p_roblox bigint) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare p profiles%rowtype;
+begin
+  select * into p from profiles where game_roblox_id = p_roblox and status = 'approved';
+  if not found then return jsonb_build_object('linked', false); end if;
+  return jsonb_build_object('linked', true, 'homework', coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'id', x.id, 'title', x.title, 'kind', x.kind, 'subject', x.subject, 'course', x.course,
+             'due_at', x.due_at, 'xp', x.xp_reward)
+           order by x.due_at asc nulls last, x.title)
+    from (
+      select a.id, a.title, a.kind, subject_of(c.slug) as subject, c.title as course, a.xp_reward,
+             a.due_at + make_interval(hours => coalesce(o.extra_hours, 0)) as due_at
+      from assignments a
+      join courses c on c.id = a.course_id
+      left join assignment_overrides o on o.assignment_id = a.id and o.user_id = p.id
+      where is_live(a.status, a.release_at)
+        and c.active
+        -- the student's level, as the Homework page's own tab: O Level, or AS and A Level together
+        and (case when p.tier = 'O' then c.tier = 'O' else c.tier in ('AS', 'A') end)
+        and (p.subjects is null or cardinality(p.subjects) = 0 or subject_of(c.slug) = any(p.subjects))
+        and not coalesce(o.exempt, false)
+        and not exists (select 1 from submissions s where s.assignment_id = a.id and s.user_id = p.id)
+      order by a.due_at + make_interval(hours => coalesce(o.extra_hours, 0)) asc nulls last, a.title
+      limit 20
+    ) x), '[]'::jsonb));
+end $$;
+
+-- ================================================================ notes with their subject
+-- (a new parameter changes the signature: the old one goes first)
+drop function if exists game_notes(bigint, integer);
+create or replace function game_notes(p_roblox bigint, p_count int default 12, p_subject text default null) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare p profiles%rowtype; n int := least(greatest(coalesce(p_count, 12), 1), 20);
+begin
+  if p_subject is not null and p_subject !~ '^[a-z][a-z0-9-]{1,39}$' then raise exception 'bad subject'; end if;
+  select * into p from profiles where game_roblox_id = p_roblox and status = 'approved';
+  if not found then return jsonb_build_object('linked', false); end if;
+  return jsonb_build_object('linked', true, 'notes', coalesce((
+    select jsonb_agg(jsonb_build_object('id', x.id, 'topic', x.topic, 'text', x.body, 'from_tutor', x.from_tutor,
+                                        'subject', x.subject))
+    from (select s.id, coalesce(s.topic, regexp_replace(s.course, '^(AS \+ A|O|AS|A) Level ', '')) as topic, s.body,
+                 s.from_tutor, subject_of(c.slug) as subject
+          from notes_for(p.id) s left join courses c on c.id = s.course_id
+          where p_subject is null or subject_of(c.slug) = p_subject
+          order by random() limit n) x), '[]'::jsonb));
+end $$;
+
+-- version 8, unless a later update already set more (running this file again after a later version keeps a later version on)
+do $$ begin
+  if game_api_version() < 8 then
+    execute 'create or replace function game_api_version() returns int language sql immutable as $v$ select 8 $v$';
+  end if;
+end $$;
+
+-- ================================================================ who may call what
+do $$ declare f text; begin
+  foreach f in array array['game_homework(bigint)', 'game_notes(bigint,integer,text)'] loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+end $$;
+
+
 -- ===== 0051_curtin.sql =====
 -- 0051: Curtin study section (Fun's own BSc IT, Years 1 to 3). Private: only the tutor account (Fun) can
 -- read or write any curtin_ row, and tuition students never see the pages.
