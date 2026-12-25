@@ -43,6 +43,53 @@ insert into curtin_milestones(key, project_key, sort, unit_code, xp) values
   ('campus-4', 'campus', 4, 'CNCO3001', 120), ('campus-5', 'campus', 5, 'CNCO3001', 120)
 on conflict (key) do update set project_key = excluded.project_key, sort = excluded.sort, unit_code = excluded.unit_code, xp = excluded.xp;
 
+-- ================================================================ seed: Year 3 problems and projects
+insert into curtin_problems(key, unit_code, kind, xp, hints) values
+  ('cl-model', 'CNCO3003', 'answer', 15, 3), ('cl-nines', 'CNCO3003', 'answer', 25, 3), ('cl-build-docker', 'CNCO3003', 'build', 70, 3),
+  ('ds-lamport', 'CNCO3000', 'answer', 30, 3), ('ds-quorum', 'CNCO3000', 'answer', 25, 3), ('ds-raft', 'CNCO3000', 'answer', 15, 3),
+  ('ds-build-echo', 'CNCO3000', 'build', 70, 3),
+  ('cap-risk', 'ISAD3000', 'answer', 15, 3), ('cap-build-stories', 'ISAD3000', 'build', 50, 3),
+  ('ml-mse', 'COMP3010', 'answer', 25, 3), ('ml-step', 'COMP3010', 'answer', 35, 3), ('ml-sigmoid', 'COMP3010', 'answer', 15, 3),
+  ('ml-precision', 'COMP3010', 'answer', 25, 3), ('ml-recall', 'COMP3010', 'answer', 20, 3), ('ml-build-linreg', 'COMP3010', 'build', 70, 3),
+  ('cap-boundary', 'ISAD3001', 'answer', 20, 3), ('cap-build-tests', 'ISAD3001', 'build', 60, 3),
+  ('pm-pert', 'MGMT3000', 'answer', 20, 3), ('pm-critical', 'MGMT3000', 'answer', 30, 3), ('pm-float', 'MGMT3000', 'answer', 25, 3),
+  ('pm-build-plan', 'MGMT3000', 'build', 60, 3),
+  ('int-build-cv', 'COMM3003', 'build', 50, 3), ('int-build-star', 'COMM3003', 'build', 40, 3),
+  ('sh-password', 'ELEC1', 'answer', 15, 3), ('sh-root', 'ELEC1', 'answer', 15, 3), ('sh-build-harden', 'ELEC1', 'build', 70, 3)
+on conflict (key) do update set unit_code = excluded.unit_code, kind = excluded.kind, xp = excluded.xp, hints = excluded.hints;
+
+insert into curtin_problem_keys(problem_key, answers, num, tol) values
+  ('cl-model', '{paas,platformasaservice,platform}', null, 0),
+  ('cl-nines', '{}', 4.38, 0.006),
+  ('ds-lamport', '{}', 11, 0),
+  ('ds-quorum', '{}', 4, 0),
+  ('ds-raft', '{}', 4, 0),
+  ('cap-risk', '{}', 12, 0),
+  ('ml-mse', '{}', 1.25, 0.001),
+  ('ml-step', '{}', 3.8, 0.001),
+  ('ml-sigmoid', '{1/2}', 0.5, 0.001),
+  ('ml-precision', '{75%}', 0.75, 0.001),
+  ('ml-recall', '{60%}', 0.6, 0.001),
+  ('cap-boundary', '{}', 6, 0),
+  ('pm-pert', '{}', 6, 0.001),
+  ('pm-critical', '{}', 13, 0),
+  ('pm-float', '{}', 1, 0),
+  ('sh-password', '{passwordauthentication,passwordauthenticationno}', null, 0),
+  ('sh-root', '{permitrootlogin,permitrootloginno}', null, 0)
+on conflict (problem_key) do update set answers = excluded.answers, num = excluded.num, tol = excluded.tol;
+
+insert into curtin_milestones(key, project_key, sort, unit_code, xp) values
+  ('cloud-1', 'cloud', 1, 'CNCO3003', 80), ('cloud-2', 'cloud', 2, 'CNCO3003', 100), ('cloud-3', 'cloud', 3, 'CNCO3003', 120), ('cloud-4', 'cloud', 4, 'CNCO3003', 120),
+  ('kv-1', 'kvstore', 1, 'CNCO3000', 100), ('kv-2', 'kvstore', 2, 'CNCO3000', 100), ('kv-3', 'kvstore', 3, 'CNCO3000', 120),
+  ('kv-4', 'kvstore', 4, 'CNCO3000', 150), ('kv-5', 'kvstore', 5, 'CNCO3000', 150),
+  ('sprint-1', 'sprint', 1, 'ISAD3000', 80), ('sprint-2', 'sprint', 2, 'ISAD3000', 80), ('sprint-3', 'sprint', 3, 'ISAD3000', 120), ('sprint-4', 'sprint', 4, 'ISAD3000', 100),
+  ('ml-1', 'mlproj', 1, 'COMP3010', 80), ('ml-2', 'mlproj', 2, 'COMP3010', 120), ('ml-3', 'mlproj', 3, 'COMP3010', 120), ('ml-4', 'mlproj', 4, 'COMP3010', 120),
+  ('ship-1', 'ship', 1, 'ISAD3001', 100), ('ship-2', 'ship', 2, 'ISAD3001', 100), ('ship-3', 'ship', 3, 'ISAD3001', 100), ('ship-4', 'ship', 4, 'ISAD3001', 100),
+  ('rel-1', 'release', 1, 'MGMT3000', 80), ('rel-2', 'release', 2, 'MGMT3000', 100), ('rel-3', 'release', 3, 'MGMT3000', 100), ('rel-4', 'release', 4, 'MGMT3000', 120),
+  ('int-1', 'intern', 1, 'COMM3003', 80), ('int-2', 'intern', 2, 'COMM3003', 80), ('int-3', 'intern', 3, 'COMM3003', 100), ('int-4', 'intern', 4, 'COMM3003', 100),
+  ('hard-1', 'harden', 1, 'ELEC1', 80), ('hard-2', 'harden', 2, 'ELEC1', 100), ('hard-3', 'harden', 3, 'ELEC1', 100), ('hard-4', 'harden', 4, 'ELEC1', 120)
+on conflict (key) do update set project_key = excluded.project_key, sort = excluded.sort, unit_code = excluded.unit_code, xp = excluded.xp;
+
 revoke execute on function curtin_init(), curtin_set_start(date), curtin_complete_session(text, text),
   curtin_reveal_hint(text, int), curtin_check_answer(text, text), curtin_submit_build(text, text),
   curtin_complete_milestone(text, text, text), curtin_stats() from public, anon;

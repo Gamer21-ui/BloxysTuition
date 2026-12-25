@@ -296,6 +296,137 @@ export const HINTS: Record<string, string[]> = {
     "Start at 172.20.0.0 with the biggest block and allocate each next block right after the previous one.",
     "A /22 has 1024 addresses. Add up what you used to find what's left.",
   ],
+  // ---------------------------------------------------------------- Year 3
+  "cl-model": [
+    "You manage your code and data. Who manages the servers and the operating system?",
+    "IaaS gives you a machine to manage; SaaS gives you finished software.",
+    "The one in the middle: you bring the app, they run the platform.",
+  ],
+  "cl-nines": [
+    "Downtime fraction = 100% - 99.95% = 0.05% = 0.0005.",
+    "A year has 365 x 24 hours.",
+    "0.0005 x 8760.",
+  ],
+  "cl-build-docker": [
+    "Stage 1: FROM alpine AS build, RUN apk add --no-cache build-base, COPY, RUN gcc ...",
+    "Stage 2: FROM alpine, COPY --from=build /app/prog /prog, CMD [\"/prog\"].",
+    "Compile with -static in stage 1 if you want the final stage to be FROM scratch (even smaller).",
+  ],
+  "ds-lamport": [
+    "On receiving: C = max(local, message) + 1.",
+    "max(5, 9) + 1 gives the clock after the receive event.",
+    "A local event adds 1 more.",
+  ],
+  "ds-quorum": [
+    "Reads are guaranteed to see the latest write when R + W > N.",
+    "N = 7 and W = 4, so R + 4 must be more than 7.",
+    "The smallest whole number that works.",
+  ],
+  "ds-raft": [
+    "Raft commits an entry when a majority of servers have it.",
+    "A majority of 9 is 5.",
+    "How many can be missing while 5 are still up?",
+  ],
+  "ds-build-echo": [
+    "After accept, fork: the child closes the listening socket and serves the client; the parent closes the client socket and loops.",
+    "Reap children with a SIGCHLD handler that calls waitpid(-1, NULL, WNOHANG) in a loop, or ignore SIGCHLD with SA_NOCLDWAIT.",
+    "read returning 0 means the client closed the connection: close your end and exit the child.",
+  ],
+  "cap-risk": [
+    "Risk score = likelihood x impact.",
+    "Both are on a 1 to 5 scale.",
+    "3 x 4.",
+  ],
+  "cap-build-stories": [
+    "Start each story with As a (who): student, tutor, parent. Each wants something different.",
+    "Acceptance criteria: Given (the situation), When (they do something), Then (what they see). Make each testable.",
+    "If a story is 8 points or more, split it by step, by type of user, or by happy path vs errors.",
+  ],
+  "ml-mse": [
+    "Errors: true minus predicted, for each of the four.",
+    "Errors are -1, 0, 2 and 0. Square each.",
+    "Add the squares and divide by 4.",
+  ],
+  "ml-step": [
+    "Prediction first: y-hat = 2 x 3 + 0.",
+    "dLoss/dw = 2 x (y-hat - y) x x = 2 x (6 - 12) x 3.",
+    "w_new = w - learning rate x dLoss/dw. Subtracting a negative moves w up.",
+  ],
+  "ml-sigmoid": [
+    "e^0 is 1.",
+    "So the bottom is 1 + 1.",
+    "1 over that.",
+  ],
+  "ml-precision": [
+    "Precision asks: of everyone the model flagged, how many really were at risk?",
+    "Flagged = TP + FP.",
+    "30 / (30 + 10).",
+  ],
+  "ml-recall": [
+    "Recall asks: of everyone really at risk, how many did the model catch?",
+    "Really at risk = TP + FN.",
+    "30 / (30 + 20).",
+  ],
+  "ml-build-linreg": [
+    "Standardise x first (subtract the mean, divide by the standard deviation), or gradient descent will be slow or unstable.",
+    "Vectorised gradients: err = w * x + b - y; dw = 2 * mean(err * x); db = 2 * mean(err).",
+    "If the loss goes up or becomes nan, the learning rate is too big.",
+  ],
+  "cap-boundary": [
+    "There are two boundaries: 0 and 100.",
+    "At each boundary test just below, on, and just above it.",
+    "Three values per boundary.",
+  ],
+  "cap-build-tests": [
+    "xpForLevel(L) = 40 x L x (L - 1), so level 2 starts at 80 XP and level 3 at 240.",
+    "Test 79, 80, 81 for the level 2 boundary.",
+    "Run it with: npx esbuild yourtest.ts --bundle --platform=node --outfile=/tmp/t.js && node /tmp/t.js",
+  ],
+  "pm-pert": [
+    "E = (O + 4M + P) / 6.",
+    "O = 3, M = 5, P = 13.",
+    "(3 + 20 + 13) / 6.",
+  ],
+  "pm-critical": [
+    "List every path from start to finish: A-B-D-E and A-C-E.",
+    "Add up each path's days.",
+    "The longest path is the critical path, and its length is the shortest project duration.",
+  ],
+  "pm-float": [
+    "Float = how much an activity can slip without delaying the project.",
+    "B sits on path A-B-D-E. Compare its length with the critical path's.",
+    "The difference between the two paths is B's float.",
+  ],
+  "pm-build-plan": [
+    "WBS levels: phases (design, build, test, release), then work packages of 1 to 10 days.",
+    "Write dependencies as a table (activity, days, after) first, then find every path.",
+    "Risks: think people, technology, time, money and outside events (like a Roblox update breaking your game).",
+  ],
+  "int-build-cv": [
+    "Action verb + what + result: Built, Secured, Reduced, Led, Supported...",
+    "Numbers make results real: how many students, how many tests, how fast.",
+    "A README should say what the project is, a screenshot, how to run it, and what you learned.",
+  ],
+  "int-build-star": [
+    "Situation and Task in two sentences; most of the words go on Action.",
+    "Say I, not we, for what you did yourself.",
+    "End with a Result and what you'd do differently.",
+  ],
+  "sh-password": [
+    "The setting is about how users authenticate.",
+    "Its value can be yes or no, and it's about passwords.",
+    "Two words joined together: Password + Authentication.",
+  ],
+  "sh-root": [
+    "The setting decides whether a certain user may log in.",
+    "It starts with Permit.",
+    "Permit + the admin user's name + Login.",
+  ],
+  "sh-build-harden": [
+    "Use VirtualBox, GNOME Boxes or virt-manager with Ubuntu Server or Debian; give it a host-only or bridged network so you can SSH in.",
+    "Keep one SSH session open while you change sshd_config and test with a second one.",
+    "sudo journalctl -u ssh (or sshd) shows the refused password attempts; sudo fail2ban-client status sshd shows bans.",
+  ],
 };
 
 /** hints 1..n for a problem (n already checked by the database) */

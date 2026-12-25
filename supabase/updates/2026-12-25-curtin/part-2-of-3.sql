@@ -178,14 +178,14 @@ insert into curtin_units(code, title, year, sem, start_status, start_mark, depth
   ('ISYS2014', 'Database Systems', 2, 2, 'planned', null, 'deep', 14),
   ('COMP2005', 'Computing Topics', 2, 2, 'planned', null, 'deep', 15),
   ('CNCO3001', 'Network Systems Design', 2, 2, 'planned', null, 'deep', 16),
-  ('CNCO3003', 'Cloud Computing', 3, 1, 'planned', null, 'overview', 17),
-  ('CNCO3000', 'Distributed Networks', 3, 1, 'planned', null, 'overview', 18),
-  ('ISAD3000', 'Capstone Computing Project 1', 3, 1, 'planned', null, 'overview', 19),
-  ('COMP3010', 'Machine Learning', 3, 1, 'planned', null, 'overview', 20),
-  ('ISAD3001', 'Capstone Computing Project 2', 3, 2, 'planned', null, 'overview', 21),
-  ('MGMT3000', 'Engineering Management and Professional Practice', 3, 2, 'planned', null, 'overview', 22),
-  ('COMM3003', 'Business Internship', 3, 2, 'planned', null, 'overview', 23),
-  ('ELEC1', 'Elective (to choose)', 3, 2, 'planned', null, 'overview', 24)
+  ('CNCO3003', 'Cloud Computing', 3, 1, 'planned', null, 'deep', 17),
+  ('CNCO3000', 'Distributed Networks', 3, 1, 'planned', null, 'deep', 18),
+  ('ISAD3000', 'Capstone Computing Project 1', 3, 1, 'planned', null, 'deep', 19),
+  ('COMP3010', 'Machine Learning', 3, 1, 'planned', null, 'deep', 20),
+  ('ISAD3001', 'Capstone Computing Project 2', 3, 2, 'planned', null, 'deep', 21),
+  ('MGMT3000', 'Engineering Management and Professional Practice', 3, 2, 'planned', null, 'deep', 22),
+  ('COMM3003', 'Business Internship', 3, 2, 'planned', null, 'deep', 23),
+  ('ELEC1', 'Elective (to choose)', 3, 2, 'planned', null, 'deep', 24)
 on conflict (code) do update set title = excluded.title, year = excluded.year, sem = excluded.sem,
   start_status = excluded.start_status, start_mark = excluded.start_mark, depth = excluded.depth, sort = excluded.sort;
 

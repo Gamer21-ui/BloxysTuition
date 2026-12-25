@@ -486,6 +486,191 @@ Make a VLSM plan, largest first: VLAN number, name, subnet, prefix, gateway, usa
 
 In your note: which subnet was hardest to place and why.`,
   }),
+  // ---------------------------------------------------------------- CNCO3003 Cloud Computing
+  P({
+    key: "cl-model", unit: "CNCO3003", topic: "cl-models", kind: "answer", xp: 15, format: "IaaS, PaaS or SaaS",
+    title: "Which service model is Vercel?",
+    prompt: `Vercel builds and runs your Next.js site: you give it code, it handles servers, scaling and HTTPS. Which **service model** is that?`,
+  }),
+  P({
+    key: "cl-nines", unit: "CNCO3003", topic: "cl-scale", kind: "answer", xp: 25, format: "hours, 2 decimal places",
+    title: "What does 99.95% allow?",
+    prompt: `A provider promises **99.95%** availability. How many **hours** of downtime a year does that allow (365 days)? (2 decimal places.)`,
+  }),
+  P({
+    key: "cl-build-docker", unit: "CNCO3003", topic: "cl-virt", kind: "build", xp: 70,
+    title: "Containerise a C program",
+    prompt: `Take one of your C programs and write a **multi-stage** Dockerfile (or Containerfile for Podman): compile in a \`gcc\` or \`alpine\` + \`build-base\` stage, then copy only the binary into a small final image.
+
+Build it both ways (single stage and multi-stage) and compare the image sizes with \`podman images\`.
+
+In your note: both sizes and why the difference is so big.`,
+  }),
+
+  // ---------------------------------------------------------------- CNCO3000 Distributed Networks
+  P({
+    key: "ds-lamport", unit: "CNCO3000", topic: "ds-time", kind: "answer", xp: 30, format: "a number",
+    title: "Lamport clocks",
+    prompt: `Process P2's Lamport clock reads **5**. A message arrives stamped **9**. Then P2 does **one local event**. What is P2's clock after that local event?`,
+  }),
+  P({
+    key: "ds-quorum", unit: "CNCO3000", topic: "ds-replication", kind: "answer", xp: 25, format: "a number",
+    title: "Quorum reads",
+    prompt: `Data is stored on **N = 7** replicas and every write goes to **W = 4** of them. What's the **smallest R** (replicas read) that guarantees a read sees the latest write?`,
+  }),
+  P({
+    key: "ds-raft", unit: "CNCO3000", topic: "ds-replication", kind: "answer", xp: 15, format: "a number",
+    title: "How many failures can Raft survive?",
+    prompt: `A Raft cluster has **9** servers. How many can fail while the cluster still commits new entries?`,
+  }),
+  P({
+    key: "ds-build-echo", unit: "CNCO3000", topic: "ds-comm", kind: "build", xp: 70,
+    title: "A multi-client server",
+    prompt: `Extend the one-shot echo server from the notes into \`echod.c\` that serves **many clients at once**: \`fork\` a child per connection (and reap children so there are no zombies), or use \`poll\`.
+
+Write \`echo.c\`, a client that connects, sends lines from stdin and prints the replies. Test with 3 clients at the same time.
+
+In your note: how you avoided zombie processes, and what happens when a client disconnects mid-line.`,
+  }),
+
+  // ---------------------------------------------------------------- ISAD3000 Capstone 1
+  P({
+    key: "cap-risk", unit: "ISAD3000", topic: "cap-design", kind: "answer", xp: 15, format: "a number",
+    title: "Score a risk",
+    prompt: `A risk has a likelihood of **3** and an impact of **4** (both out of 5). What is its risk score?`,
+  }),
+  P({
+    key: "cap-build-stories", unit: "ISAD3000", topic: "cap-agile", kind: "build", xp: 50,
+    title: "Write a real backlog",
+    prompt: `Pick a feature you actually want on your Bloxy site. Write **8 user stories** for it, each with 2 or 3 acceptance criteria in Given / When / Then form, a story-point estimate, and a check against INVEST.
+
+Order them by value and draw the line where one 2-week sprint would end.
+
+In your note: one story you had to split because it wasn't Small, and how you split it.`,
+  }),
+
+  // ---------------------------------------------------------------- COMP3010 Machine Learning
+  P({
+    key: "ml-mse", unit: "COMP3010", topic: "ml-regression", kind: "answer", xp: 25, format: "a number",
+    title: "Mean squared error",
+    prompt: `True values: **4, 6, 8, 10**. Predictions: **5, 6, 6, 10**. What is the mean squared error?`,
+  }),
+  P({
+    key: "ml-step", unit: "COMP3010", topic: "ml-regression", kind: "answer", xp: 35, format: "a number",
+    title: "One gradient descent step",
+    prompt: `A model y-hat = w x + b is trained on **one** example, x = **3**, y = **12**, with loss (y-hat - y)^2. It starts at w = **2**, b = **0**, learning rate **0.05**.
+
+What is **w** after one gradient descent step?`,
+  }),
+  P({
+    key: "ml-sigmoid", unit: "COMP3010", topic: "ml-classify", kind: "answer", xp: 15, format: "a number",
+    title: "Sigmoid at zero",
+    prompt: `What is sigmoid(0), where sigmoid(z) = 1 / (1 + e^-z)?`,
+  }),
+  P({
+    key: "ml-precision", unit: "COMP3010", topic: "ml-classify", kind: "answer", xp: 25, format: "a decimal, e.g. 0.42",
+    title: "Precision",
+    prompt: `A model flags students at risk of failing. Results: **TP = 30, FP = 10, FN = 20, TN = 140**. What is its **precision**?`,
+  }),
+  P({
+    key: "ml-recall", unit: "COMP3010", topic: "ml-classify", kind: "answer", xp: 20, format: "a decimal",
+    title: "Recall",
+    prompt: `Same model: **TP = 30, FP = 10, FN = 20, TN = 140**. What is its **recall**?`,
+  }),
+  P({
+    key: "ml-build-linreg", unit: "COMP3010", topic: "ml-regression", kind: "build", xp: 70,
+    title: "Linear regression from scratch",
+    prompt: `In Python with NumPy (no scikit-learn for the model itself), fit y = w x + b to a small public dataset (for example study hours vs scores, or engine size vs fuel use) with **gradient descent**.
+
+Plot the loss over the iterations and the fitted line over the data. Then compare your w and b with \`np.polyfit(x, y, 1)\`.
+
+In your note: the learning rate you used, what happened when you made it 10 times bigger, and how close you got to polyfit.`,
+  }),
+
+  // ---------------------------------------------------------------- ISAD3001 Capstone 2
+  P({
+    key: "cap-boundary", unit: "ISAD3001", topic: "cap-test", kind: "answer", xp: 20, format: "a number",
+    title: "Boundary value analysis",
+    prompt: `A mark must be between **0 and 100**. Using boundary value analysis with the values just below, on and just above each boundary, how many test values do you get?`,
+  }),
+  P({
+    key: "cap-build-tests", unit: "ISAD3001", topic: "cap-test", kind: "build", xp: 60,
+    title: "Test a real function",
+    prompt: `Write unit tests for \`levelFromXp\` and \`levelProgress\` in your site's \`src/lib/xp.ts\` (a small script with \`node:assert\`, bundled with esbuild like \`scripts/dev/motivation-check.ts\`).
+
+Cover: 0 XP, exactly on a level boundary, one XP below and above it, a big number, and what a negative number does.
+
+In your note: whether any result surprised you, and whether the function should change.`,
+  }),
+
+  // ---------------------------------------------------------------- MGMT3000 Engineering Management
+  P({
+    key: "pm-pert", unit: "MGMT3000", topic: "pm-plan", kind: "answer", xp: 20, format: "days",
+    title: "A PERT estimate",
+    prompt: `A task's estimates: optimistic **3** days, most likely **5**, pessimistic **13**. What is its PERT expected time?`,
+  }),
+  P({
+    key: "pm-critical", unit: "MGMT3000", topic: "pm-plan", kind: "answer", xp: 30, format: "days",
+    title: "Find the critical path",
+    prompt: `| Activity | Days | After |
+|---|---|---|
+| A | 4 | (start) |
+| B | 3 | A |
+| C | 6 | A |
+| D | 2 | B |
+| E | 3 | C and D |
+
+What is the **shortest possible project duration**?`,
+  }),
+  P({
+    key: "pm-float", unit: "MGMT3000", topic: "pm-plan", kind: "answer", xp: 25, format: "days",
+    title: "Float",
+    prompt: `Using the same table as the critical path problem, how many days of **float** does activity **B** have?`,
+  }),
+  P({
+    key: "pm-build-plan", unit: "MGMT3000", topic: "pm-risk", kind: "build", xp: 60,
+    title: "Plan a release like a project manager",
+    prompt: `Plan the next real update of your tuition site or Roblox game: a WBS with work packages, a dependency list with durations (PERT where you're unsure), the critical path, a Gantt chart (a spreadsheet is fine) and a risk register with 6 risks and responses.
+
+In your note: the critical path, and the one risk you'd watch most closely.`,
+  }),
+
+  // ---------------------------------------------------------------- COMM3003 Business Internship
+  P({
+    key: "int-build-cv", unit: "COMM3003", topic: "int-find", kind: "build", xp: 50,
+    title: "An IT CV with results",
+    prompt: `Write a one-to-two page CV: education, your MGI support role, your business, and your projects (tuition platform, Roblox games, and Curtin projects as you finish them). Every point says what you did **and** what came of it. Add your GitHub link and pin your 3 best repositories with clear READMEs.
+
+In your note: the line you rewrote the most, before and after.`,
+  }),
+  P({
+    key: "int-build-star", unit: "COMM3003", topic: "int-find", kind: "build", xp: 40,
+    title: "Three STAR stories",
+    prompt: `Write three STAR stories (Situation, Task, Action, Result), each under 200 words: a hard technical problem you solved, a time you worked with others (a customer, students, a team), and a mistake you learned from. Say each one out loud with a 2-minute timer.
+
+In your note: which one was hardest to tell well, and why.`,
+  }),
+
+  // ---------------------------------------------------------------- Elective (Server Hardening, if chosen)
+  P({
+    key: "sh-password", unit: "ELEC1", topic: "sh-network", kind: "answer", xp: 15, format: "the setting's name",
+    title: "Turn off SSH passwords",
+    prompt: `Which **sshd_config** setting, set to \`no\`, stops SSH logins with a password?`,
+  }),
+  P({
+    key: "sh-root", unit: "ELEC1", topic: "sh-network", kind: "answer", xp: 15, format: "the setting's name",
+    title: "No root over SSH",
+    prompt: `Which **sshd_config** setting, set to \`no\`, stops anyone logging in directly as root over SSH?`,
+  }),
+  P({
+    key: "sh-build-harden", unit: "ELEC1", topic: "sh-basics", kind: "build", xp: 70,
+    title: "Harden a test server",
+    prompt: `In a **virtual machine** (so a mistake can't lock you out of your real PC), install a server Linux and record \`ss -tulpn\`, the users who can sudo, and pending updates.
+
+Then: update it, set up SSH keys and turn off password and root logins, enable a default-deny firewall that allows only SSH, and install fail2ban. Record \`ss -tulpn\` again and try a password login from another machine.
+
+In your note: what was open before and after, and what the failed password login looked like in the logs.`,
+  }),
 ];
 
 export const problemByKey = (k: string) => PROBLEMS.find((p) => p.key === k);

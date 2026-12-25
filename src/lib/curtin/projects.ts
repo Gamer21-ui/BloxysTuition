@@ -78,6 +78,87 @@ export const PROJECTS: Project[] = [
       { key: "campus-5", unit: "CNCO3001", xp: 120, title: "Security and a test report", detail: "ACLs so guests reach only the internet and students can't reach the staff servers. A table of tests: what you tried, what should happen, what did." },
     ],
   },
+  {
+    key: "cloud", title: "Containerise and deploy your own service", unit: "CNCO3003", emoji: "☁️", level: "Intermediate",
+    why: "Cloud units are about running real things. Taking one of your own programs from your PC to a public URL, with monitoring and a budget, covers the whole idea.",
+    milestones: [
+      { key: "cloud-1", unit: "CNCO3003", xp: 80, title: "Container image", detail: "A multi-stage Containerfile for one of your programs (the echo server is a good pick), small and running as a non-root user." },
+      { key: "cloud-2", unit: "CNCO3003", xp: 100, title: "Compose a small stack", detail: "A compose file that runs your service with a Postgres database next to it, with a volume so data survives a restart." },
+      { key: "cloud-3", unit: "CNCO3003", xp: 120, title: "Deploy it", detail: "Run it on a free cloud VM or free container host with HTTPS, and only the ports it needs open. Write down every step so you could redo it." },
+      { key: "cloud-4", unit: "CNCO3003", xp: 120, title: "Watch it and cap the cost", detail: "Uptime monitoring with an alert, a budget alert on the account, and a one-page note: architecture diagram, cost, and what would break first under load." },
+    ],
+  },
+  {
+    key: "kvstore", title: "A replicated key-value store in C", unit: "CNCO3000", emoji: "🔁", level: "Stretch",
+    why: "Distributed systems ideas (failures, replication, ordering) only click when you build them. Starting from your own socket code keeps it in C, where you're strong.",
+    milestones: [
+      { key: "kv-1", unit: "CNCO3000", xp: 100, title: "Multi-client TCP server", detail: "A server that handles several clients at once (fork or poll) with no zombie processes." },
+      { key: "kv-2", unit: "CNCO3000", xp: 100, title: "A protocol", detail: "Text commands SET key value, GET key, DEL key with clear replies and error messages; data in a hash table (from DSA)." },
+      { key: "kv-3", unit: "CNCO3000", xp: 120, title: "Client and tests", detail: "A client program and a test script that runs 3 clients at once and checks every reply." },
+      { key: "kv-4", unit: "CNCO3000", xp: 150, title: "Primary-backup replication", detail: "Every SET and DEL on the primary is forwarded to a backup server before the reply. Show the backup has the same data." },
+      { key: "kv-5", unit: "CNCO3000", xp: 150, title: "Failover (stretch)", detail: "When the primary dies, the client switches to the backup. Write down what can be lost or duplicated, and why." },
+    ],
+  },
+  {
+    key: "sprint", title: "Run a real sprint on a Bloxy feature", unit: "ISAD3000", emoji: "🏃", level: "Starter",
+    why: "The capstone marks process as much as code. Practising a full sprint on your own site means Scrum is familiar before you have a team depending on you.",
+    milestones: [
+      { key: "sprint-1", unit: "ISAD3000", xp: 80, title: "Backlog", detail: "User stories with acceptance criteria and estimates for one feature, ordered by value (the cap-build-stories problem is a good start)." },
+      { key: "sprint-2", unit: "ISAD3000", xp: 80, title: "Sprint plan and board", detail: "A GitHub Projects board (or similar) with the stories you'll finish in 2 weeks and a definition of done." },
+      { key: "sprint-3", unit: "ISAD3000", xp: 120, title: "Build it properly", detail: "Each story on a branch with a pull request, a test for the main logic, and a check that it can't be cheated." },
+      { key: "sprint-4", unit: "ISAD3000", xp: 100, title: "Review and retrospective", detail: "A demo to a student or friend, their feedback, and a written retrospective: keep, stop, start." },
+    ],
+  },
+  {
+    key: "mlproj", title: "Machine learning from scratch", unit: "COMP3010", emoji: "🤖", level: "Intermediate",
+    why: "Building the core algorithms by hand before using a library makes the ML unit's maths feel concrete, and the daily break-plan maths was building toward this.",
+    milestones: [
+      { key: "ml-1", unit: "COMP3010", xp: 80, title: "Explore a dataset", detail: "Load a public dataset with pandas, clean it, and make 4 plots that each tell you something. A short notebook or report." },
+      { key: "ml-2", unit: "COMP3010", xp: 120, title: "Regression by hand", detail: "Linear regression with gradient descent in NumPy, then the same with scikit-learn. Compare the results and the loss curves." },
+      { key: "ml-3", unit: "COMP3010", xp: 120, title: "A neural network for XOR", detail: "A 2-layer network with backpropagation written by hand in NumPy that learns XOR. Plot the loss falling." },
+      { key: "ml-4", unit: "COMP3010", xp: 120, title: "A real classifier", detail: "Train and compare two classifiers (say kNN and a decision tree) with cross-validation, a confusion matrix, precision and recall, and one paragraph on who a wrong prediction could hurt." },
+    ],
+  },
+  {
+    key: "ship", title: "Ship your site like a capstone team", unit: "ISAD3001", emoji: "🚀", level: "Intermediate",
+    why: "Capstone 2 is about finishing: tests, deployments, docs and a demo. Doing it for your own live site gives you a working example to point to.",
+    milestones: [
+      { key: "ship-1", unit: "ISAD3001", xp: 100, title: "Automatic checks", detail: "A GitHub Actions workflow that runs the typecheck and tests on every pull request to your repo." },
+      { key: "ship-2", unit: "ISAD3001", xp: 100, title: "A staging environment", detail: "A separate free Supabase project for testing, wired to Vercel preview deployments, so changes are tried before production." },
+      { key: "ship-3", unit: "ISAD3001", xp: 100, title: "Docs for two readers", detail: "A short user guide with screenshots for students, and an updated developer README." },
+      { key: "ship-4", unit: "ISAD3001", xp: 100, title: "A 5-minute demo", detail: "A recorded demo: the problem, a live walkthrough, the architecture, and one hard decision you made." },
+    ],
+  },
+  {
+    key: "release", title: "Manage a release properly", unit: "MGMT3000", emoji: "📋", level: "Starter",
+    why: "Project management feels abstract until you use it on something you care about. Your tuition site and game have real releases, real users and real risks.",
+    milestones: [
+      { key: "rel-1", unit: "MGMT3000", xp: 80, title: "Scope and WBS", detail: "What's in and out of the next release, and a work breakdown structure down to 1 to 10 day packages." },
+      { key: "rel-2", unit: "MGMT3000", xp: 100, title: "Schedule", detail: "Dependencies, PERT estimates, the critical path and a Gantt chart. Track it weekly against what really happens." },
+      { key: "rel-3", unit: "MGMT3000", xp: 100, title: "Risks and stakeholders", detail: "A risk register with responses and a stakeholder plan (students, parents, you)." },
+      { key: "rel-4", unit: "MGMT3000", xp: 120, title: "Ethics and privacy review", detail: "Review what personal data your site keeps about students (who are minors) against Mauritius's Data Protection Act 2017 and the ACS code, and list concrete fixes." },
+    ],
+  },
+  {
+    key: "intern", title: "Internship ready", unit: "COMM3003", emoji: "💼", level: "Starter",
+    why: "A good placement starts months early. You already have real experience and a live product; this turns it into applications that get answered.",
+    milestones: [
+      { key: "int-1", unit: "COMM3003", xp: 80, title: "CV", detail: "A results-based CV reviewed by the Curtin careers service." },
+      { key: "int-2", unit: "COMM3003", xp: 80, title: "Portfolio", detail: "Three pinned GitHub repositories with clear READMEs and screenshots, and a one-page portfolio site linking them." },
+      { key: "int-3", unit: "COMM3003", xp: 100, title: "Applications", detail: "Five tailored applications tracked in a sheet: company, role, date, contact, status, follow-up." },
+      { key: "int-4", unit: "COMM3003", xp: 100, title: "Mock interview", detail: "A practice interview (careers service or a friend) using your STAR stories and one technical question, with notes on what to improve." },
+    ],
+  },
+  {
+    key: "harden", title: "Harden a home server", unit: "ELEC1", emoji: "🛡️", level: "Intermediate",
+    why: "Your home server plans (Tailscale, Jellyfin, game streaming) need a safe base. Practising in a VM first means a mistake never locks you out of your real PC.",
+    milestones: [
+      { key: "hard-1", unit: "ELEC1", xp: 80, title: "Audit", detail: "In a VM: what's listening (ss -tulpn), who can sudo, pending updates, and SSH settings. Write down each risk you see." },
+      { key: "hard-2", unit: "ELEC1", xp: 100, title: "Lock the front door", detail: "SSH keys only, no root login, a default-deny firewall that allows just SSH, and all updates applied." },
+      { key: "hard-3", unit: "ELEC1", xp: 100, title: "Watch the door", detail: "fail2ban installed and tested with failed logins from another machine; show the ban and the log lines." },
+      { key: "hard-4", unit: "ELEC1", xp: 120, title: "Reach it safely from outside", detail: "Remote access through Tailscale (or WireGuard) with no ports forwarded on the router, then a before/after report." },
+    ],
+  },
 ];
 
 export const ALL_MILESTONES = PROJECTS.flatMap((p) => p.milestones.map((m) => ({ ...m, project: p.key })));

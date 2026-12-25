@@ -225,3 +225,29 @@ only person you'd cheat is you. The friction (a note, a link, a daily cap) is th
   meaning anything).
 
 For milestone hci-3 you could run a SUS questionnaire on *this* section with yourself and one friend.
+
+---
+
+## 8. What's in it now (and how sure it is)
+
+| Semester | Units with notes | Notes | Problems | Projects |
+|---|---|---|---|---|
+| Year 2 Sem 1 | OS, USP, Data Comms, HCI | 34 | 34 | shell (Intermediate), netlab (Starter), hcitest (Starter) |
+| Year 2 Sem 2 | Computer Systems, Database Systems, Computing Topics, Network Systems Design | 19 | 24 | cpu (Stretch), studydb (Starter to intermediate), perflab (Intermediate), campus (Intermediate) |
+| Year 3 Sem 1 | Cloud, Distributed Networks, Capstone 1, Machine Learning | 15 | 15 | cloud (Intermediate), kvstore (Stretch), sprint (Starter), mlproj (Intermediate) |
+| Year 3 Sem 2 | Capstone 2, Engineering Management, Internship, Elective (Server Hardening) | 9 | 11 | ship (Intermediate), release (Starter), intern (Starter), harden (Intermediate) |
+
+Year 1 units have a one-line summary only (you've passed them).
+
+**How sure is it?** Year 2 Semester 1 is written to match what those units always cover. Everything later is built
+from Curtin's 2020 handbook (the newest public one) and standard material for each subject, and every one of those unit
+pages says so in a yellow [!] line. When you get a unit's outline, compare it with the topics and change the notes:
+edit the `.md` files, add or remove topics in `units.ts`, run `npm run curtin:notes` and `bash scripts/dev/test.sh`.
+
+**Project levels.** Starter means you can finish it with what you already know. Intermediate needs that semester's
+notes. Stretch is bigger than the unit asks for: great for your portfolio, fine to leave half done.
+
+### Your turn
+1. Pick one Year 3 unit and write one new problem for it, all five steps from section 5.
+2. A project milestone has no real deadline. Would a due date (a new column) make you more likely to finish? Where would
+   it go in the schema, and what would the anti-cheat rule be?
