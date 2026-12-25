@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3, BookOpen, CalendarDays, ClipboardList, Gamepad2, GraduationCap, House, Medal, Megaphone, MessagesSquare, NotebookPen, Settings, ShoppingBag, UserPlus,
-  Joystick, Radio, Sparkles, Swords, Target, Trophy, UserRound, Users, Vote, type LucideIcon,
+  Joystick, Radio, Sparkles, Swords, Target, Trophy, University, UserRound, Users, Vote, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BRAND } from "@/lib/brand";
@@ -62,6 +62,8 @@ export const TUTOR: Item[] = [
   { href: "/tutor/announcements", label: "Announce", icon: Megaphone },
   { href: "/tutor/challenges", label: "Challenges", icon: Gamepad2 },
   { href: "/tutor/shop", label: "Shop", icon: ShoppingBag },
+  // Fun's own Curtin study area: in the tutor list, so only the tutor ever sees the link (the page checks too)
+  { href: "/curtin", label: "Curtin", icon: University },
 ];
 
 const MOBILE = ["/dashboard", "/courses", "/practice", "/battles", "/profile"];

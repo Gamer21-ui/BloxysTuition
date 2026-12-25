@@ -1,0 +1,227 @@
+# Learning file: how the Curtin study section is built
+
+This is the guide to the `/curtin` part of the site: what each piece does and **why** it's built that way, so you can
+change it yourself, reuse the ideas on the tuition side, and use it as a worked example for Database Systems (ISYS2014),
+Unix Systems Programming (COMP2002) and HCI (ICTE3002).
+
+Try to answer the "Your turn" questions at the end of each section before you look at the code.
+
+---
+
+## 1. The big picture
+
+```
+Browser (your phone or tablet)
+   |  clicks "Main block +40"
+   v
+Next.js server action  (src/app/(app)/curtin/actions.ts)
+   |  1. requireTutor(): only your account gets past
+   |  2. zod: is the input the right shape?
+   v
+Supabase: curtin_complete_session('w1d3', 'main')   (supabase/migrations/0051_curtin.sql)
+   |  3. curtin_guard(): only the tutor, checked again in the database
+   |  4. is that session's day today or earlier?
+   |  5. insert into curtin_session_done ... on conflict do nothing   (once only)
+   |  6. curtin_award(): the one function that writes XP
+   v
+curtin_xp_events  (+40)  and  curtin_days (today)  ->  curtin_stats() works out level and streak
+```
+
+Three layers check every action. If one has a bug, the next still stops a cheat. That's **defence in depth**, the same
+idea as docs/SECURITY.md for the tuition site.
+
+The rule behind everything: **the browser never says how much XP it gets**. It only says *what it did* ("I finished
+session w1d3"), and the database decides what that's worth.
+
+### Files
+
+| Where | What |
+|---|---|
+| `src/app/(app)/curtin/layout.tsx` | `requireTutor()` for every Curtin page, plus the tabs |
+| `src/app/(app)/curtin/page.tsx` | Home: level, streak, today's session, unit bars, next milestones |
+| `src/app/(app)/curtin/plan/` | the 8-week break plan with tick buttons and the start date |
+| `src/app/(app)/curtin/map/` | the course map: all 24 units, move them, status, marks, requisite warnings |
+| `src/app/(app)/curtin/units/[code]/` | a unit: notes, problems with hints, projects |
+| `src/app/(app)/curtin/projects/` | personal projects and their milestones |
+| `src/app/(app)/curtin/actions.ts` | every write goes through here (server actions) |
+| `src/lib/curtin/` | the content: `notes/*.md`, `problems.ts`, `hints.ts` (server only), `plan.ts`, `projects.ts`, `units.ts` |
+| `supabase/migrations/0051_curtin.sql` | tables, security, functions and the seed |
+| `supabase/tests/curtin.sql` | database tests: every cheat below is tried and must fail |
+| `scripts/dev/curtin-check.ts` | keeps the text and the database in step, compiles every C example |
+
+### Your turn
+1. Why check "only the tutor" in both `requireTutor()` and `curtin_guard()`? What would go wrong with only the first?
+2. Where would you add a new kind of XP (say, for reading a note)? Which three files change?
+
+---
+
+## 2. The database design (ISYS2014 practice)
+
+There are two kinds of table.
+
+**Catalogue tables** are the same for everyone and filled by the migration (the "seed"):
+
+| Table | One row is | Key |
+|---|---|---|
+| `curtin_units` | a unit (code, title, default year and semester) | `code` |
+| `curtin_requisites` | "unit X needs unit Y" | (`unit_code`, `needs_code`) |
+| `curtin_plan_sessions` | a day of the break plan | `key` like `w3d2` |
+| `curtin_problems` | a practice problem (kind, XP, number of hints) | `key` |
+| `curtin_problem_keys` | the accepted answers for a problem | `problem_key` |
+| `curtin_milestones` | a project milestone | `key` |
+
+**Per-user tables** all start with `user_id`, a foreign key to `profiles`:
+
+| Table | One row is | Key |
+|---|---|---|
+| `curtin_settings` | your plan start date | `user_id` |
+| `curtin_unit_state` | where a unit sits in **your** plan, its status and your mark | (`user_id`, `code`) |
+| `curtin_session_done` | a session part you ticked | (`user_id`, `session_key`, `part`) |
+| `curtin_problem_progress` | hints opened, wrong tries, solved | (`user_id`, `problem_key`) |
+| `curtin_milestone_done` | a milestone, with your proof link and note | (`user_id`, `milestone_key`) |
+| `curtin_xp_events` | one XP payment | `id`, and unique (`user_id`, `kind`, `ref`) |
+| `curtin_days` | a day you studied | (`user_id`, `day`) |
+
+### Design decisions worth noticing
+
+- **Requisites as rows, not a text column.** "CNCO3000 needs CMPE2000 **or** COMP2000" is two rows with the same
+  `grp` (group) number. A unit needs **every** group, and **any one** unit inside a group. A text column like
+  `"CMPE2000 or COMP2000"` would be impossible to check with SQL. This is first normal form: one fact per cell.
+- **Composite primary keys** like (`user_id`, `session_key`, `part`) make "tick the same thing twice" impossible
+  *by the shape of the table*, not by a check in code.
+- **The XP total isn't stored anywhere.** It's `sum(amount)` over `curtin_xp_events`. Storing a running total would be
+  a second copy of the same fact that could drift out of step (an update anomaly). The events are also a history you
+  can query: XP per unit, XP per day.
+- **The streak isn't stored either.** It's worked out from `curtin_days` in `curtin_stats()`, so changing the rule
+  (Sundays are rest days) needed no data change.
+- **CHECK constraints** (`mark between 0 and 100`, `status in (...)`) keep bad data out however it arrives.
+- **Defaults live in the catalogue** (`start_status`, `start_mark`); `curtin_init()` copies them into your own rows on
+  your first visit. Your rows can then change without touching the catalogue.
+
+### Your turn
+1. Draw the ER diagram of these 13 tables (this is project milestone db-1 practice).
+2. Why is `curtin_xp_events` unique on (`user_id`, `kind`, `ref`) and not just (`user_id`, `ref`)?
+3. Write the SQL for "XP earned per week of the break plan". (Hint: `date_trunc('week', created_at)`.)
+
+---
+
+## 3. Security: RLS, grants and SECURITY DEFINER
+
+Supabase lets the browser talk to the database directly with the public "anon" key. That's safe only because of
+**Row Level Security** (RLS) and **grants**.
+
+**Grants** say which *operations* a role may do on a table at all:
+
+```sql
+grant select on curtin_unit_state to authenticated;                                   -- read
+grant update (year, sem, status, mark, custom_title, updated_at) on curtin_unit_state to authenticated;  -- only these columns
+```
+
+So you can move a unit to another semester from the browser, but you can't change `user_id` or `code`, and there is no
+insert, update or delete grant at all on `curtin_xp_events`.
+
+**RLS policies** say which *rows*:
+
+```sql
+create policy curtin_unit_state_own on curtin_unit_state for select
+  using (user_id = auth.uid() and is_tutor());
+```
+
+`auth.uid()` is the signed-in user's id, taken from their login token (which the browser can't forge). A student who
+calls the API sees zero rows.
+
+**`curtin_problem_keys`** has RLS switched on and **no policy at all**, plus `revoke all`. Nobody can read the answers
+through the API, not even you. Only the database functions can.
+
+**SECURITY DEFINER functions** run with the rights of their owner, not the caller. That's how `curtin_check_answer` can
+read the answer keys and `curtin_award` can write XP, even though you can't do either directly. Each one starts with
+`curtin_guard()` and does its own checks. `curtin_award` has its `execute` revoked from everyone, so it can only be
+called from inside the other functions.
+
+`set search_path = public` on each function stops a trick where someone creates a fake table or function with the same
+name in another schema.
+
+### Your turn
+1. A student opens devtools and runs `supabase.from('curtin_xp_events').insert({...})`. Which line stops them?
+2. You run `select * from curtin_problem_keys` from the browser as the tutor. What happens, and why is that what we want?
+
+---
+
+## 4. Anti-cheat: every easy cheat, and what blocks it
+
+Your standing rule: check whether a feature can be cheated before calling it done. These are all tested in
+`supabase/tests/curtin.sql`.
+
+| Cheat | What blocks it |
+|---|---|
+| Send "give me 500 XP" | no XP amount is ever sent; no write grant on `curtin_xp_events`; `curtin_award` can't be called from the API |
+| Tick the same session again | primary key on `curtin_session_done`, and unique (`user_id`, `kind`, `ref`) on XP |
+| Tick next week's sessions now | `curtin_complete_session` refuses a session whose date is after today (Mauritius time) |
+| Move the start date back to unlock days | the start date locks once you've ticked anything |
+| Tick weeks late for full XP | more than 2 days late pays half |
+| Read the answer from the page's code | answers are only in `curtin_problem_keys`; the page never has them |
+| Read hints without them counting | hint text is server only (`hints.ts` imports `server-only`); the server action asks the database to record the hint **before** returning its text |
+| Guess numbers until one works | each wrong try costs 10%; at most 6 tries per problem per day |
+| Mark every build problem done in a minute | each needs a note of 40+ characters; at most 4 a day |
+| Skip to the last milestone | milestones go in order; each needs an https link and a note; at most 2 a day |
+| Double-click to pay twice | the row is locked (`for update`) or protected by a unique key, so the second call pays 0 |
+| A student finds `/curtin` | `requireTutor()` sends them away, and RLS shows them nothing anyway |
+
+What it **can't** stop: you writing a note for a build you didn't really do. On a private study tool that's fine: the
+only person you'd cheat is you. The friction (a note, a link, a daily cap) is there to make honesty the easy path.
+
+### Your turn
+1. Find a cheat this table misses. (There's at least one small one around the 2-day grace period. What is it?)
+2. How would you stop a student replaying a request that the server already accepted, if XP *were* sent?
+
+---
+
+## 5. The content pipeline
+
+- **Notes** are Markdown files: `src/lib/curtin/notes/<UNIT>/<topic>.md`. Code blocks use `~~~c` fences.
+  After editing one, run `npm run curtin:notes`; it writes `notes.generated.ts`, which the pages import.
+  (Vercel only ships files the code imports, so reading the `.md` files at runtime could break in production.)
+- **Which topics a unit has**, and their order, is in `units.ts`. Units without notes yet show "What to expect".
+- **Problems** are in `problems.ts` (text) and the seed in `0051_curtin.sql` (key, kind, XP, answers).
+  **Hints** are in `hints.ts`.
+- `bash scripts/dev/test.sh` runs `curtin-check.ts`, which fails if the text and the seed disagree (a problem in one but
+  not the other, different XP, a missing hint), and compiles every C example that has a `main()` with
+  `gcc -Wall -ansi -pedantic -Werror`. That's the guard against the C99 habits you've seen in AI-written notes.
+
+### Adding a problem (step by step)
+1. Add it to `PROBLEMS` in `problems.ts` with a new key, its unit, topic, kind, XP and prompt.
+2. Write exactly `hints` hints for it in `hints.ts`.
+3. Add a row to the `curtin_problems` insert in `0051_curtin.sql`, and for an answer problem a row in
+   `curtin_problem_keys` (normalised answers: lower case, no spaces, commas or hyphens; or a number with a tolerance).
+4. Run `bash scripts/dev/test.sh`.
+5. Run `node scripts/dev/update.mjs supabase/migrations/0051_curtin.sql curtin` and paste the new update into
+   Supabase. It's safe to run again: catalogue rows are upserted and your progress is never touched.
+
+---
+
+## 6. The pages (Next.js App Router)
+
+- **Server components** (`page.tsx`) read the database as you, with RLS, and render HTML. They can import
+  server-only things like `hints.ts`.
+- **Client components** (`"use client"`: `session-tick.tsx`, `problem-card.tsx`, `unit-editor.tsx`,
+  `milestone-form.tsx`) handle clicks and typing, then call **server actions** from `actions.ts`.
+- After a write, `revalidatePath("/curtin", "layout")` makes the next page load show fresh numbers.
+- Mobile first: cards stack in one column on a phone and become two columns from `sm:` (640 px). Tap targets are the
+  site's `.btn` (big enough for a thumb). Tabs scroll sideways instead of wrapping.
+
+### Your turn
+1. Why is `ProblemCard` a client component but the unit page a server component?
+2. What would break if `hints.ts` were imported by `problem-card.tsx`?
+
+---
+
+## 7. HCI notes on this design (ICTE3002 practice)
+
+- **Visibility of system status:** XP bar, streak, "+40 XP" right next to the button you pressed, a unit bar per unit.
+- **Error prevention:** future sessions show a lock and are disabled; the hand-in button stays disabled until the note
+  is long enough, with a live character count.
+- **Recognition over recall:** today's session is on the home page; you never have to remember where you were.
+- **Feedback for real wins only:** confetti for a finished project milestone, not for every tick (it would stop
+  meaning anything).
+
+For milestone hci-3 you could run a SUS questionnaire on *this* section with yourself and one friend.

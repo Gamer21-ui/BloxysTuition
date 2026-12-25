@@ -13,4 +13,7 @@ npx --yes esbuild scripts/dev/motivation-check.ts --bundle --platform=node --out
 # Roblox game API: real requests through src/lib/game-api.ts against the test database
 npx --yes esbuild scripts/dev/game-api-check.ts --bundle --platform=node --outfile=/tmp/game-api-check.js --log-level=error && ga=$(PGHOST=/tmp/pgt PGPORT=54329 PGUSER=postgres node /tmp/game-api-check.js) || { echo "GAME API CHECK FAILED"; echo "$ga" | grep -v "^ok:" | head; exit 1; }
 [ "$1" = "-v" ] && echo "$ga" | grep "^ok:"
-echo "all tests passed ($(( $(echo "$out" | grep -c 'ok:') + $(echo "$ga" | grep -c '^ok:') )) checks)"
+# Curtin study section: text and database seed in step, C examples compile like Curtin's (gcc -ansi -pedantic)
+npx --yes esbuild scripts/dev/curtin-check.ts --bundle --platform=node --conditions=react-server --outfile=/tmp/curtin-check.js --log-level=error && cc=$(PGHOST=/tmp/pgt PGPORT=54329 PGUSER=postgres node /tmp/curtin-check.js) || { echo "CURTIN CHECK FAILED"; echo "$cc" | grep -v "^ok:" | head; exit 1; }
+[ "$1" = "-v" ] && echo "$cc" | grep "^ok:"
+echo "all tests passed ($(( $(echo "$out" | grep -c 'ok:') + $(echo "$ga" | grep -c '^ok:') + $(echo "$cc" | grep -c '^ok:') )) checks)"
