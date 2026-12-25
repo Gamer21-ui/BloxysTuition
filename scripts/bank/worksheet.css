@@ -1,0 +1,9 @@
+body{font-family:"DejaVu Sans",Arial,sans-serif;font-size:10.5pt;line-height:1.45;margin:0 4mm;color:#111}
+h1{font-size:17pt;margin:0 0 2pt;color:#1e3a8a}
+h2{font-size:12pt;margin-top:16pt;border-bottom:1px solid #ccc}
+pre,code{font-family:"DejaVu Sans Mono",monospace;font-size:9pt}
+pre{background:#f3f4f6;padding:6pt;border:1px solid #ddd;white-space:pre-wrap}
+blockquote{border-left:3px solid #6b7280;margin:6pt 0;padding:4pt 8pt;background:#f9fafb}
+table{border-collapse:collapse;margin:6pt 0}td,th{border:1px solid #9ca3af;padding:3pt 6pt}
+.line{border-bottom:1px solid #9ca3af;height:20pt}
+hr{border:0;border-top:1px solid #ccc}

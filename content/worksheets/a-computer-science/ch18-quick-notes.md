@@ -1,6 +1,8 @@
-# a-computer-science chapter 18: quick notes
+# Quick notes
+**A Level Computer Science (9618) · Chapter 18: Artificial Intelligence (AI)**
 
 ## Must-know definitions
+
 - **Graph**: a set of **nodes (vertices)** joined by **edges**, which may have **weights** (cost, distance, time). Used in AI to represent states, maps or networks.
 - **Dijkstra's algorithm**: finds the **shortest path** from a start node to every other node by always visiting the unvisited node with the smallest known distance.
 - **A* algorithm**: like Dijkstra but chooses nodes by **f = g + h**, where g = cost from start so far and h = a **heuristic** estimate of the cost to the goal. Usually explores fewer nodes.
@@ -11,10 +13,12 @@
 - **Deep learning**: machine learning using ANNs with **many hidden layers**.
 
 ## Common mistakes
+
 - In Dijkstra, stopping when the goal first gets a distance. It is only final when the goal is **visited** (smallest unvisited).
 - Saying AI "thinks like a human". Use the technical description.
 - Mixing up classification (a category) and regression (a number).
 
 ## Exam technique
+
 - Dijkstra: keep a table of node, distance, previous node, visited. Show every update. Backtrack with the previous column to give the route.
 - For learning types, name the type, say what data it uses, then link to the scenario.
