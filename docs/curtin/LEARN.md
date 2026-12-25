@@ -256,6 +256,12 @@ notes. Stretch is bigger than the unit asks for: great for your portfolio, fine 
 
 ## 9. Practice tracks: mock assignments, exam prep, Red Hat labs (migration 0052)
 
+What's in it: **23 mock assignments** (10 for Y2S1, 13 across Y2S2 and Y3), **87 exam-style questions** (38 for Y2S1,
+49 for the later units) and **12 RHCSA-style labs**. The content lives in `src/lib/curtin/practice/` (one file per
+batch) and `npm run curtin:practice` writes it into the seed part of 0052, so the TypeScript and the database can't
+drift apart (curtin-check fails if they do). Later-unit assignments are built from the 2020 handbook and standard
+material, so check each one against the real unit outline once you have it.
+
 Three tracks share **one catalogue table and one progress table**:
 
 | Table | One row is |
