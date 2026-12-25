@@ -9,7 +9,7 @@ import { gameTheme } from "./theme-color";
  * The database (service role) does the real work and checks; this layer authenticates, validates and rate-limits.
  * Kept free of Next.js and Supabase imports so scripts/dev/game-api-check.ts can test it against the test database.
  */
-export const GAME_API_VERSION = 6;
+export const GAME_API_VERSION = 8;
 
 type RpcResult = { data: unknown; error: { message: string; code?: string } | null };
 export type GameDeps = {
@@ -25,12 +25,19 @@ const robloxId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const matchId = z.string().min(4).max(80);
 /** a mini-game's name, e.g. "quiz_battle" */
 const gameName = z.string().regex(/^[a-z0-9_]{1,30}$/);
+/** a subject key as the website stores it, e.g. "computer-science" (a course's slug without its level) */
+const subjectKey = z.string().regex(/^[a-z][a-z0-9-]{1,39}$/);
+/** v7: only questions in these subjects, or in these chapters ("12", "4.2" as on the chapter), still at the student's level */
+const questionScope = z.object({
+  subjects: z.array(subjectKey).max(8).default([]),
+  chapters: z.array(z.object({ subject: subjectKey, number: z.string().regex(/^[A-Za-z0-9.]{1,8}$/) })).max(320).default([]),
+});
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("ping") }),
   z.object({ action: z.literal("profile"), roblox_id: robloxId }),
   z.object({ action: z.literal("wallet"), roblox_id: robloxId }),
   z.object({ action: z.literal("link"), roblox_id: robloxId, code: z.string().trim().min(4).max(12) }),
-  z.object({ action: z.literal("questions"), roblox_id: robloxId, count: z.number().int().min(1).max(20).default(5) }),
+  z.object({ action: z.literal("questions"), roblox_id: robloxId, count: z.number().int().min(1).max(20).default(5), scope: questionScope.nullish() }),
   z.object({
     action: z.literal("result"), roblox_id: robloxId, match_id: matchId, mode: z.string().min(1).max(30), won: z.boolean(),
     answers: z.array(z.object({ question_id: z.string().uuid(), choice: z.number().int().min(0).max(9).nullable(), ms: z.number().int().min(0).max(600000).optional() })).max(30),
@@ -70,9 +77,11 @@ const body = z.discriminatedUnion("action", [
     })).length(2),
   }),
   z.object({ action: z.literal("milestone"), roblox_id: robloxId, milestone: z.enum(["tycoon_complete", "as_one_year"]), request_id: z.string().min(4).max(100).optional() }),
-  z.object({ action: z.literal("notes"), roblox_id: robloxId, count: z.number().int().min(1).max(20).default(12) }),
+  z.object({ action: z.literal("notes"), roblox_id: robloxId, count: z.number().int().min(1).max(20).default(12), subject: subjectKey.nullish() }),
   // tutor events from Tutor HQ for the whole game: exam week double XP and the live quiz (added in v6, no version bump)
   z.object({ action: z.literal("events") }),
+  // v8: the study desk's homework list (what the student still has to hand in)
+  z.object({ action: z.literal("homework"), roblox_id: robloxId }),
 ]);
 type Body = z.infer<typeof body>;
 
@@ -119,7 +128,8 @@ function dbCall(b: Body): [string, Record<string, unknown>] {
     case "profile": return ["game_profile", { p_roblox: b.roblox_id }];
     case "wallet": return ["game_wallet", { p_roblox: b.roblox_id }];
     case "link": return ["game_redeem_link", { p_code: b.code, p_roblox: b.roblox_id }];
-    case "questions": return ["game_questions", { p_roblox: b.roblox_id, p_count: b.count }];
+    // scope (v7) and subject (v8) are only sent when given, so calls without them work before and after the SQL update
+    case "questions": return ["game_questions", { p_roblox: b.roblox_id, p_count: b.count, ...(b.scope ? { p_scope: b.scope } : {}) }];
     case "result": return ["game_record", { p_roblox: b.roblox_id, p_match: b.match_id, p_mode: b.mode, p_won: b.won, p_answers: b.answers }];
     case "minigame_start": return ["minigame_start", { p_match: b.match_id, p_mode: b.mode, p_players: b.players }];
     case "minigame_finish": return ["minigame_finish", { p_match: b.match_id, p_winners: b.winners }];
@@ -131,7 +141,8 @@ function dbCall(b: Body): [string, Record<string, unknown>] {
     case "quiz_answers": return ["game_quiz_answers", { p_roblox: b.roblox_id, p_match: b.match_id, p_answers: b.answers, ...(b.game === undefined ? {} : { p_game: b.game }) }];
     case "duel_result": return ["game_duel_result", { p_match: b.match_id, p_players: b.players }];
     case "milestone": return ["game_milestone", { p_roblox: b.roblox_id, p_milestone: b.milestone }];
-    case "notes": return ["game_notes", { p_roblox: b.roblox_id, p_count: b.count }];
+    case "notes": return ["game_notes", { p_roblox: b.roblox_id, p_count: b.count, ...(b.subject ? { p_subject: b.subject } : {}) }];
+    case "homework": return ["game_homework", { p_roblox: b.roblox_id }];
     case "events": return ["game_events", {}];
     case "speedup_questions": return ["game_speedup_questions", { p_roblox: b.roblox_id, p_count: b.count }];
     case "speedup": return ["game_speedup", { p_roblox: b.roblox_id, p_build: b.build_id, p_build_seconds: b.build_seconds, p_answers: b.answers }];

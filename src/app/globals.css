@@ -258,3 +258,12 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: 0.
 .fb-tour-spot { outline: 3px solid rgb(var(--primary)); outline-offset: 4px; border-radius: 1rem; animation: fb-tour-pulse 1.4s ease-in-out infinite; }
 @keyframes fb-tour-pulse { 50% { outline-color: rgb(var(--primary) / 0.25); } }
 @media (prefers-reduced-motion: reduce) { .fb-tour-spot { animation: none; } }
+
+/* holiday snow (src/components/holiday-banner.tsx): soft blue flakes on light themes, white on dark ones */
+.snowflake { position: absolute; top: -12px; animation: fb-snow-fall 15s linear infinite; will-change: transform; }
+.snowflake > i { display: block; border-radius: 9999px; background: rgb(var(--snow, 168 200 232)); animation: fb-snow-sway 4s ease-in-out infinite alternate; }
+[data-mode="dark"], [data-theme="gamer"], [data-theme="retro"] { --snow: 255 255 255; }
+[data-theme="retro"]:not([data-mode="dark"]) .snowflake > i { box-shadow: 0 0 2px rgb(0 0 0 / 0.35); }
+@keyframes fb-snow-fall { to { transform: translate3d(0, calc(100vh + 24px), 0); } }
+@keyframes fb-snow-sway { from { transform: translateX(-10px); } to { transform: translateX(10px); } }
+@media (prefers-reduced-motion: reduce) { .snow { display: none; } }

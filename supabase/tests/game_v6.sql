@@ -17,6 +17,8 @@ exception when others then
 end $f$;
 -- phase9.sql re-ran 0044, so apply 0045 again, as Fun would: last
 \i supabase/migrations/0045_game_v6.sql
+-- 0050 (v8) gave game_notes a subject: back to 0045's own game_notes for these checks (study_desk.sql updates again)
+drop function if exists game_notes(bigint, integer, text);
 
 \set tutor '00000000-0000-0000-0000-000000000001'
 \set gus '00000000-0000-0000-0000-0000000000b1'
