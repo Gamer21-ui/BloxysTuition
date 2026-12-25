@@ -98,6 +98,14 @@ select pg_temp.check((curtin_check_answer('os-page-table', '2^20') ->> 'correct'
 select pg_temp.check((curtin_check_answer('net-nyquist', '12000bps') ->> 'correct')::boolean, 'curtin: a number with a unit is accepted');
 select pg_temp.check((curtin_check_answer('net-shannon', '29900') ->> 'correct')::boolean, 'curtin: a rounded answer inside the tolerance is accepted');
 select pg_temp.check((curtin_check_answer('hci-contrast', '4.5:1') ->> 'correct')::boolean, 'curtin: a ratio answer is accepted');
+-- every answer form the notes suggest is accepted (later units)
+select pg_temp.check((curtin_check_answer('cs-twos', '1111 1011') ->> 'correct')::boolean, 'curtin: bits with a space are accepted');
+select pg_temp.check((curtin_check_answer('cs-float', '0x40B80000') ->> 'correct')::boolean, 'curtin: hex answers ignore case');
+select pg_temp.check((curtin_check_answer('db-nf', '2NF') ->> 'correct')::boolean, 'curtin: 2NF accepted');
+select pg_temp.check((curtin_check_answer('nd-series', '99.0025%') ->> 'correct')::boolean, 'curtin: a percentage with % is accepted');
+select pg_temp.check((curtin_check_answer('nd-summary', '10.4.4.0/22') ->> 'correct')::boolean, 'curtin: a summary route is accepted');
+select pg_temp.check((curtin_check_answer('nd-acl', 'Denied.') ->> 'correct')::boolean, 'curtin: a full stop at the end is ignored');
+
 -- brute force: 6 tries a day
 select curtin_check_answer('os-lru', '1'); select curtin_check_answer('os-lru', '2'); select curtin_check_answer('os-lru', '3');
 select curtin_check_answer('os-lru', '4'); select curtin_check_answer('os-lru', '5'); select curtin_check_answer('os-lru', '6');

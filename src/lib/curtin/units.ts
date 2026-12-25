@@ -55,24 +55,40 @@ export const UNITS: Record<string, UnitContent> = {
   // ---------------------------------------------------------------- Year 2 Semester 2 (overviews for now)
   COMP2000: {
     code: "COMP2000",
-    summary: "What happens below C: binary and data representation, logic, how a CPU runs instructions, assembly, the memory hierarchy and caches.",
-    expect: ["Binary, hex, two's complement and floating point", "Logic gates and simple circuits", "Assembly language and how C becomes machine code", "Caches and the memory hierarchy (connects to OS paging)"],
+    summary: "What happens below C: how data is stored in bits, logic gates, how a CPU runs instructions, assembly, and the memory hierarchy with its caches.",
+    uncertain: "Notes built from standard computer systems material and the 2020 handbook. Curtin may use a specific instruction set (x86-64, ARM or MIPS); check the outline.",
+    project: "cpu",
+    topics: [
+      T("cs-data", "Binary, hex and two's complement"), T("cs-float", "Floating point"), T("cs-logic", "Logic gates and circuits"),
+      T("cs-cpu", "Inside the CPU"), T("cs-asm", "Reading assembly"), T("cs-memory", "Memory hierarchy and caches"),
+    ],
   },
   ISYS2014: {
     code: "ISYS2014",
-    summary: "Designing and querying relational databases: ER modelling, normalisation, SQL, transactions and a bit of how a database stores data.",
+    summary: "Designing and querying relational databases: keys and constraints, ER modelling, normalisation, SQL from basic to window functions, indexes, and transactions. Your Bloxy site's Supabase is a real example of all of it.",
+    uncertain: "Built from standard database material; the unit may use a different database (Oracle or MySQL instead of Postgres). The ideas carry over.",
     project: "studydb",
-    expect: ["ER diagrams and relational schemas", "Normalisation to 3NF (and BCNF)", "SQL: joins, grouping, subqueries, views", "Transactions, ACID and concurrency", "Your Bloxy site's Supabase is a real example of all of these"],
+    topics: [
+      T("db-relational", "The relational model and keys"), T("db-er", "ER diagrams"), T("db-normal", "Normalisation"),
+      T("db-sql", "SQL queries and joins"), T("db-advanced", "Subqueries, views, window functions and indexes"), T("db-tx", "Transactions and ACID"),
+    ],
   },
   COMP2005: {
     code: "COMP2005",
-    summary: "A unit of current computing topics that builds on Operating Systems (it lists COMP2006 as a requisite in the 2020 handbook). Check the unit outline when it's released.",
-    expect: ["Read the outline in Week 0 and add topics here", "Finish Operating Systems first: it's the requisite"],
+    summary: "A unit of current computing topics that builds on Operating Systems (COMP2006 is its requisite in the 2020 handbook). The notes here are a head start on the systems topics it most likely covers.",
+    uncertain: "Best guess: the handbook only shows the requisite, not the topics. Replace these notes with the real ones once you see the unit outline.",
+    project: "perflab",
+    topics: [T("ct-approach", "How to approach this unit"), T("ct-virt", "Virtual machines and containers"), T("ct-perf", "Measuring performance")],
   },
   CNCO3001: {
     code: "CNCO3001",
-    summary: "Designing networks that meet real requirements: topology, addressing plans, routing and switching design, redundancy and security. Builds on Data Communications.",
-    expect: ["Requirements to network design", "IP addressing plans and VLSM", "Routing protocols and switching design", "Redundancy and performance", "Needs CMPE2000, COMP1002 and COMP1000"],
+    summary: "Designing networks that meet real needs: requirements and availability, hierarchical design, VLANs and spanning tree, addressing plans with VLSM, routing design, security and QoS. Builds on Data Communications.",
+    uncertain: "Built from the 2020 handbook description and standard network design material. Check the outline for the tools used (often Cisco Packet Tracer).",
+    project: "campus",
+    topics: [
+      T("nd-process", "Requirements and availability"), T("nd-hierarchy", "Hierarchical design, VLANs and redundancy"),
+      T("nd-addressing", "Addressing plans and VLSM"), T("nd-routing", "Routing, security and QoS design"),
+    ],
   },
 
   // ---------------------------------------------------------------- Year 3 Semester 1

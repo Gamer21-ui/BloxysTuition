@@ -309,6 +309,183 @@ Go through Nielsen's 10 heuristics and find **at least 10 problems**. For each: 
 
 In your note: the worst problem you found and how you'd test that your fix works.`,
   }),
+  // ---------------------------------------------------------------- COMP2000 Computer Systems
+  P({
+    key: "cs-hex", unit: "COMP2000", topic: "cs-data", kind: "answer", xp: 15, format: "a decimal number",
+    title: "Hex to decimal",
+    prompt: `What is \`0x2F\` in decimal?`,
+  }),
+  P({
+    key: "cs-twos", unit: "COMP2000", topic: "cs-data", kind: "answer", xp: 20, format: "8 bits, e.g. 10010110",
+    title: "Two's complement",
+    prompt: `Write **-5** as an **8-bit two's complement** number.`,
+  }),
+  P({
+    key: "cs-float", unit: "COMP2000", topic: "cs-float", kind: "answer", xp: 35, format: "8 hex digits, e.g. 3F800000",
+    title: "Encode a float",
+    prompt: `Encode **5.75** as an IEEE 754 **single precision** float. Give the 32 bits as **8 hex digits**.`,
+  }),
+  P({
+    key: "cs-cache", unit: "COMP2000", topic: "cs-memory", kind: "answer", xp: 30, format: "a number of bits",
+    title: "Tag bits in a cache",
+    prompt: `A **64 KB direct-mapped** cache has **32-byte lines**. Addresses are **32 bits**. How many bits is the **tag**?`,
+  }),
+  P({
+    key: "cs-amat", unit: "COMP2000", topic: "cs-memory", kind: "answer", xp: 20, format: "nanoseconds",
+    title: "Average memory access time",
+    prompt: `A cache has a **1 ns** hit time, a **4%** miss rate and a **120 ns** miss penalty. What is the average memory access time in ns?`,
+  }),
+  P({
+    key: "cs-amdahl", unit: "COMP2000", topic: "cs-cpu", kind: "answer", xp: 25, format: "a number to 2 decimal places",
+    title: "Amdahl's law",
+    prompt: `**75%** of a program can run in parallel. What is the best possible speedup on **8 cores**? (2 decimal places.)`,
+  }),
+  P({
+    key: "cs-build-bits", unit: "COMP2000", topic: "cs-data", kind: "build", xp: 50,
+    title: "A bits explorer in C",
+    prompt: `Write \`bits.c\` (ANSI C) that reads an int from the command line and prints:
+
+- its 32 bits, in groups of 4, and its hex;
+- its negation worked out **only** with \`~x + 1\`, and checks it equals \`-x\`;
+- how many bits are set (without a library function);
+- whether adding 1 would overflow, checked **before** adding (signed overflow is undefined in C).
+
+Test it with 0, 1, -1, 5, -5 and \`INT_MAX\`.
+
+In your note: how you checked for overflow without causing it.`,
+  }),
+  P({
+    key: "cs-build-asm", unit: "COMP2000", topic: "cs-asm", kind: "build", xp: 50,
+    title: "Read your own assembly",
+    prompt: `Write a recursive \`factorial\` and a loop \`sum\` in C. Compile each with \`gcc -O0 -S\` and \`gcc -O1 -S\`.
+
+Annotate the \`.s\` files: where the arguments arrive, where the loop is, the compare and jump, the return value, and (for factorial at -O0) how the stack frame is set up and torn down. What changed at -O1?
+
+In your note: the most surprising thing -O1 did.`,
+  }),
+
+  // ---------------------------------------------------------------- ISYS2014 Database Systems
+  P({
+    key: "db-cross", unit: "ISYS2014", topic: "db-relational", kind: "answer", xp: 15, format: "a number",
+    title: "Size of a cross join",
+    prompt: `Table A has **6** rows and table B has **7**. How many rows does \`SELECT * FROM A CROSS JOIN B\` return?`,
+  }),
+  P({
+    key: "db-leftjoin", unit: "ISYS2014", topic: "db-sql", kind: "answer", xp: 30, format: "a number",
+    title: "Count the LEFT JOIN rows",
+    prompt: `\`units\` has **6** rows. \`enrolments\` has **10** rows, all for just **4** of those units (4, 3, 2 and 1 rows each).
+
+How many rows does this return?
+
+\`\`\`
+SELECT u.code, e.student_id
+FROM units u LEFT JOIN enrolments e ON e.unit_code = u.code;
+\`\`\``,
+  }),
+  P({
+    key: "db-avg-null", unit: "ISYS2014", topic: "db-sql", kind: "answer", xp: 20, format: "a number to 2 decimal places",
+    title: "avg() and NULL",
+    prompt: `A \`mark\` column holds: \`80, NULL, 65, NULL, 90\`. What does \`SELECT avg(mark)\` return? (2 decimal places.)`,
+  }),
+  P({
+    key: "db-nf", unit: "ISYS2014", topic: "db-normal", kind: "answer", xp: 25, format: "1NF, 2NF or 3NF",
+    title: "Which normal form breaks?",
+    prompt: `\`results(student_id, unit_code, student_name, mark)\` has the key (\`student_id\`, \`unit_code\`). Every cell holds one value.
+
+Which normal form does it break first?`,
+  }),
+  P({
+    key: "db-acid", unit: "ISYS2014", topic: "db-tx", kind: "answer", xp: 15, format: "one ACID word",
+    title: "Which ACID property?",
+    prompt: `Two purchases run at the same moment. Both read a balance of 100 coins, both spend 80, and the account ends at 20 instead of refusing the second. Which **ACID** property was missing?`,
+  }),
+  P({
+    key: "db-build-sql", unit: "ISYS2014", topic: "db-advanced", kind: "build", xp: 60,
+    title: "Five real queries",
+    prompt: `In a free Supabase project of your own (or Postgres on your Bazzite PC), make \`students\`, \`units\` and \`enrolments\` with keys and constraints, and add about 20 enrolments.
+
+Write and run:
+
+1. each unit's average mark, best first, only units with 3+ marks (\`GROUP BY\` + \`HAVING\`);
+2. units nobody is enrolled in (\`LEFT JOIN\` ... \`IS NULL\`);
+3. students above the overall average (a subquery);
+4. each student's rank in each unit (\`rank() OVER (PARTITION BY ...)\`);
+5. a view of your own choice.
+
+In your note: the one that gave a wrong answer first, and why.`,
+  }),
+  P({
+    key: "db-build-index", unit: "ISYS2014", topic: "db-advanced", kind: "build", xp: 50,
+    title: "See an index work",
+    prompt: `Make a table with **200 000** rows using \`generate_series\` (a user id and a random score). Run \`EXPLAIN ANALYZE\` on a query that finds one user's rows.
+
+Add an index on the user id column and run it again. Record both plans (Seq Scan vs Index Scan) and both times.
+
+In your note: the times, and one query the index would **not** help.`,
+  }),
+
+  // ---------------------------------------------------------------- COMP2005 Computing Topics (best guess)
+  P({
+    key: "ct-cgroups", unit: "COMP2005", topic: "ct-virt", kind: "answer", xp: 15, format: "the feature's name",
+    title: "Limit a container",
+    prompt: `Which **Linux kernel feature** limits how much memory and CPU a container can use?`,
+  }),
+  P({
+    key: "ct-build-container", unit: "COMP2005", topic: "ct-virt", kind: "build", xp: 60,
+    title: "Look inside a container",
+    prompt: `On your Bazzite PC, start \`podman run --rm -it alpine sh\`.
+
+- Inside, run \`ps aux\`, \`hostname\` and \`ip addr\`. Outside, find the same process with \`ps\`.
+- Compare \`ls -l /proc/self/ns\` inside and outside: which namespaces differ?
+- Start one with \`--memory 50m\` and run something that uses more (like \`yes | head -c 200M > /dev/null\` with a big buffer, or a small C program that mallocs in a loop). What happens?
+
+In your note: what you saw for each, and one sentence on why a container isn't a VM.`,
+  }),
+  P({
+    key: "ct-build-bench", unit: "COMP2005", topic: "ct-perf", kind: "build", xp: 60,
+    title: "Benchmark the cache",
+    prompt: `Write \`walk.c\`: fill a 4000 x 4000 int array, then sum it **row by row** and **column by column**, timing each with \`clock()\`.
+
+Run each 5 times at \`-O0\` and \`-O2\` and report the medians in a table.
+
+In your note: how much faster row order was, and the Computer Systems reason.`,
+  }),
+
+  // ---------------------------------------------------------------- CNCO3001 Network Systems Design
+  P({
+    key: "nd-vlsm", unit: "CNCO3001", topic: "nd-addressing", kind: "answer", xp: 15, format: "a prefix, e.g. /24",
+    title: "Smallest subnet for 50 hosts",
+    prompt: `What is the **longest prefix** (smallest subnet) that still fits **50 hosts**?`,
+  }),
+  P({
+    key: "nd-summary", unit: "CNCO3001", topic: "nd-addressing", kind: "answer", xp: 30, format: "network/prefix",
+    title: "Summarise four routes",
+    prompt: `Summarise **10.4.4.0/24, 10.4.5.0/24, 10.4.6.0/24 and 10.4.7.0/24** into one route.`,
+  }),
+  P({
+    key: "nd-series", unit: "CNCO3001", topic: "nd-process", kind: "answer", xp: 20, format: "a percentage, e.g. 98.5",
+    title: "Availability in series",
+    prompt: `Traffic must pass through **two** devices, each **99.5%** available. What is the availability of the path, as a percentage? (Up to 4 decimal places.)`,
+  }),
+  P({
+    key: "nd-parallel", unit: "CNCO3001", topic: "nd-process", kind: "answer", xp: 25, format: "a percentage",
+    title: "Availability in parallel",
+    prompt: `**Three** web servers sit behind a load balancer; any one can serve the site. Each is **95%** available. Ignoring the load balancer, what is the site's availability as a percentage?`,
+  }),
+  P({
+    key: "nd-acl", unit: "CNCO3001", topic: "nd-routing", kind: "answer", xp: 20, format: "allowed or denied",
+    title: "Read an ACL",
+    prompt: `An interface has an ACL with one line: \`permit tcp any any eq 443\`. Is an **SSH** connection (TCP port 22) through it allowed or denied?`,
+  }),
+  P({
+    key: "nd-build-plan", unit: "CNCO3001", topic: "nd-addressing", kind: "build", xp: 70,
+    title: "Address a school",
+    prompt: `A school gets **172.20.0.0/22**. It needs: students 400 devices, staff 120, Wi-Fi guests 200, servers 20, cameras 30, and 4 point-to-point router links.
+
+Make a VLSM plan, largest first: VLAN number, name, subnet, prefix, gateway, usable range and DHCP range. Then say how much space is left for growth.
+
+In your note: which subnet was hardest to place and why.`,
+  }),
 ];
 
 export const problemByKey = (k: string) => PROBLEMS.find((p) => p.key === k);

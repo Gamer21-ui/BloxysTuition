@@ -175,6 +175,127 @@ export const HINTS: Record<string, string[]> = {
     "Severity: 0 not a problem, 1 cosmetic, 2 minor, 3 major, 4 catastrophe. Rate how often it happens and how bad it is.",
     "Use a table: page | problem | heuristic | severity | fix. Screenshots on the phone make the report much stronger.",
   ],
+  // ---------------------------------------------------------------- Year 2 Semester 2
+  "cs-hex": [
+    "Each hex digit is worth 16 times the one to its right.",
+    "0x2F = 2 x 16 + F.",
+    "F is 15.",
+  ],
+  "cs-twos": [
+    "Start with +5 in 8 bits.",
+    "5 = 0000 0101. Now flip every bit.",
+    "After flipping, add 1.",
+  ],
+  "cs-float": [
+    "Write 5.75 in binary: 5 is 101, and .75 is .11 (1/2 + 1/4).",
+    "Normalise 101.11 to 1.0111 x 2^2. The stored exponent is 2 + 127.",
+    "Sign 0, exponent 129 in 8 bits, then the fraction bits after the 1. (0111 then zeros). Group all 32 bits in fours for hex.",
+  ],
+  "cs-cache": [
+    "Split the address into tag, index and offset.",
+    "Offset bits = log2(32). Number of lines = 64 KB / 32 B.",
+    "Index bits = log2(number of lines). Tag = 32 - index - offset.",
+  ],
+  "cs-amat": [
+    "AMAT = hit time + miss rate x miss penalty.",
+    "The miss rate as a decimal is 0.04.",
+    "1 + 0.04 x 120.",
+  ],
+  "cs-amdahl": [
+    "Speedup = 1 / ((1 - P) + P / N).",
+    "P = 0.75, so the serial part is 0.25.",
+    "P / N = 0.75 / 8. Add the serial part, then take 1 over the total.",
+  ],
+  "cs-build-bits": [
+    "Print bits with a loop from 31 down to 0 and (unsigned) x >> i & 1. Shift an unsigned value, not a negative int.",
+    "Counting set bits: while (u) { count += u & 1; u >>= 1; } on an unsigned copy, or the x & (x - 1) trick.",
+    "x + 1 overflows exactly when x == INT_MAX (from limits.h). Check that first.",
+  ],
+  "cs-build-asm": [
+    "gcc -O0 -S fact.c writes fact.s. Add -fno-asynchronous-unwind-tables to hide the .cfi lines and make it easier to read.",
+    "At -O0 look for push %rbp / mov %rsp,%rbp at the start and leave / ret at the end: that's the frame.",
+    "At -O1 the compiler may turn the recursion into a loop, or keep values in registers instead of the stack.",
+  ],
+  "db-cross": [
+    "A cross join pairs every row of A with every row of B.",
+    "Each of A's rows appears once for each row of B.",
+    "Multiply the row counts.",
+  ],
+  "db-leftjoin": [
+    "Each enrolment matches exactly one unit, so those give one row each.",
+    "A LEFT JOIN also keeps units with no match, with NULLs on the right.",
+    "6 units, 4 have enrolments. Add the matched rows and the unmatched units.",
+  ],
+  "db-avg-null": [
+    "avg skips NULLs: it doesn't treat them as 0.",
+    "So only 3 values count.",
+    "(80 + 65 + 90) / 3.",
+  ],
+  "db-nf": [
+    "It has one value per cell, so 1NF is fine.",
+    "2NF is about columns that depend on only part of a composite key.",
+    "Does student_name need unit_code to be known?",
+  ],
+  "db-acid": [
+    "Each purchase on its own was fine. The problem is the two running at once.",
+    "The property that stops transactions seeing each other's half-finished work.",
+    "A, C, I or D?",
+  ],
+  "db-build-sql": [
+    "Make the keys first: students(id), units(code), enrolments(student_id, unit_code) with both as foreign keys and as the primary key together.",
+    "For rank per unit: rank() OVER (PARTITION BY unit_code ORDER BY mark DESC).",
+    "Check every query's answer by hand on your small data before trusting it.",
+  ],
+  "db-build-index": [
+    "insert into t(user_id, score) select (random() * 5000)::int, random() * 100 from generate_series(1, 200000);",
+    "EXPLAIN ANALYZE select * from t where user_id = 42; then create index on t(user_id); then the same EXPLAIN ANALYZE.",
+    "An index on user_id doesn't help a query that filters on something else, or one that needs most of the table.",
+  ],
+  "ct-cgroups": [
+    "Namespaces control what a container can see. This is the other feature.",
+    "It groups processes and controls the resources the group gets.",
+    "Its name is short for control groups.",
+  ],
+  "ct-build-container": [
+    "podman ps on the host shows the running container; podman top <name> or ps -ef --forest shows its process.",
+    "ls -l /proc/self/ns shows a number for each namespace. Different numbers inside and outside mean different namespaces.",
+    "With --memory, a process that goes over the limit is killed by the kernel's OOM killer (check the exit code: 137 = 128 + SIGKILL).",
+  ],
+  "ct-build-bench": [
+    "A 4000 x 4000 int array is 64 MB: make it static or malloc it, not a local (the stack is only about 8 MB).",
+    "Row order: for i, for j, a[i][j]. Column order: for j, for i, a[i][j].",
+    "Print the sum too, or -O2 may delete the loop because its result is never used.",
+  ],
+  "nd-vlsm": [
+    "A subnet needs hosts + 2 addresses (network and broadcast).",
+    "52 addresses fit in the next power of two up.",
+    "64 addresses = 2^6 host bits, so the prefix is 32 - 6.",
+  ],
+  "nd-summary": [
+    "Write the third byte of each network in binary: 4, 5, 6 and 7.",
+    "4 = 000001 00 and 7 = 000001 11. The first 6 bits of the third byte are the same.",
+    "16 bits (first two bytes) + 6 bits = the prefix length. The network is the lowest of the four.",
+  ],
+  "nd-series": [
+    "In series, every device must work: multiply the availabilities.",
+    "0.995 x 0.995.",
+    "Turn the decimal into a percentage.",
+  ],
+  "nd-parallel": [
+    "In parallel, the site is down only if all three are down at once.",
+    "Each is down 5% of the time: 0.05. All three: 0.05 cubed.",
+    "Availability = 1 - (0.05 x 0.05 x 0.05), as a percentage.",
+  ],
+  "nd-acl": [
+    "ACL lines are checked in order, first match wins.",
+    "SSH is TCP port 22, so the only line doesn't match.",
+    "Every ACL ends with an invisible line. What does it do?",
+  ],
+  "nd-build-plan": [
+    "Hosts + 2, rounded up to a power of two: 400 needs 512 (/23), 120 needs 128 (/25), and so on.",
+    "Start at 172.20.0.0 with the biggest block and allocate each next block right after the previous one.",
+    "A /22 has 1024 addresses. Add up what you used to find what's left.",
+  ],
 };
 
 /** hints 1..n for a problem (n already checked by the database) */
