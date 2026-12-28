@@ -1,4 +1,4 @@
--- curtin-practice (2026-12-25). Paste into Supabase > SQL Editor > Run. Safe to run more than once.
+-- curtin-practice (2026-12-28). Paste into Supabase > SQL Editor > Run. Safe to run more than once.
 -- Part 1 of 2: run the parts in order.
 
 -- 0052: Curtin practice: mock assignments, exam question banks and the Red Hat (RHCSA-style) lab track.

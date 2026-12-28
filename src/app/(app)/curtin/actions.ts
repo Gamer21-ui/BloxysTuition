@@ -89,7 +89,7 @@ const unitSchema = z.object({
   code: z.string().regex(/^[A-Z]{4}[0-9]{1,4}$/),
   year: z.number().int().min(1).max(4),
   sem: z.number().int().min(1).max(2),
-  status: z.enum(["planned", "enrolled", "passed", "failed", "exempt"]),
+  status: z.enum(["planned", "enrolled", "passed", "failed", "exempt", "not_on_plan"]),
   mark: z.number().int().min(0).max(100).nullable(),
   custom_title: z.string().trim().max(80).nullable(),
 });

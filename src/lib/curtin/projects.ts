@@ -150,13 +150,13 @@ export const PROJECTS: Project[] = [
     ],
   },
   {
-    key: "harden", title: "Harden a home server", unit: "ELEC1", emoji: "🛡️", level: "Intermediate",
+    key: "harden", title: "Harden a home server", unit: "ISEC2002", emoji: "🛡️", level: "Intermediate",
     why: "Your home server plans (Tailscale, Jellyfin, game streaming) need a safe base. Practising in a VM first means a mistake never locks you out of your real PC.",
     milestones: [
-      { key: "hard-1", unit: "ELEC1", xp: 80, title: "Audit", detail: "In a VM: what's listening (ss -tulpn), who can sudo, pending updates, and SSH settings. Write down each risk you see." },
-      { key: "hard-2", unit: "ELEC1", xp: 100, title: "Lock the front door", detail: "SSH keys only, no root login, a default-deny firewall that allows just SSH, and all updates applied." },
-      { key: "hard-3", unit: "ELEC1", xp: 100, title: "Watch the door", detail: "fail2ban installed and tested with failed logins from another machine; show the ban and the log lines." },
-      { key: "hard-4", unit: "ELEC1", xp: 120, title: "Reach it safely from outside", detail: "Remote access through Tailscale (or WireGuard) with no ports forwarded on the router, then a before/after report." },
+      { key: "hard-1", unit: "ISEC2002", xp: 80, title: "Audit", detail: "In a VM: what's listening (ss -tulpn), who can sudo, pending updates, and SSH settings. Write down each risk you see." },
+      { key: "hard-2", unit: "ISEC2002", xp: 100, title: "Lock the front door", detail: "SSH keys only, no root login, a default-deny firewall that allows just SSH, and all updates applied." },
+      { key: "hard-3", unit: "ISEC2002", xp: 100, title: "Watch the door", detail: "fail2ban installed and tested with failed logins from another machine; show the ban and the log lines." },
+      { key: "hard-4", unit: "ISEC2002", xp: 120, title: "Reach it safely from outside", detail: "Remote access through Tailscale (or WireGuard) with no ports forwarded on the router, then a before/after report." },
     ],
   },
 ];

@@ -1,4 +1,4 @@
--- curtin (2026-12-25). Paste into Supabase > SQL Editor > Run. Safe to run more than once.
+-- curtin (2026-12-28). Paste into Supabase > SQL Editor > Run. Safe to run more than once.
 -- Part 1 of 3: run the parts in order.
 
 -- 0051: Curtin study section (Fun's own BSc IT, Years 1 to 3). Private: only the tutor account (Fun) can
@@ -93,7 +93,7 @@ create table if not exists curtin_unit_state (
   code text not null references curtin_units(code) on delete cascade,
   year int not null check (year between 1 and 4),
   sem int not null check (sem between 1 and 2),
-  status text not null default 'planned' check (status in ('planned', 'enrolled', 'passed', 'failed', 'exempt')),
+  status text not null default 'planned' check (status in ('planned', 'enrolled', 'passed', 'failed', 'exempt', 'not_on_plan')),
   mark int check (mark between 0 and 100),
   custom_title text check (char_length(custom_title) <= 80),
   updated_at timestamptz not null default now(),

@@ -654,17 +654,17 @@ In your note: which one was hardest to tell well, and why.`,
 
   // ---------------------------------------------------------------- Elective (Server Hardening, if chosen)
   P({
-    key: "sh-password", unit: "ELEC1", topic: "sh-network", kind: "answer", xp: 15, format: "the setting's name",
+    key: "sh-password", unit: "ISEC2002", topic: "sh-network", kind: "answer", xp: 15, format: "the setting's name",
     title: "Turn off SSH passwords",
     prompt: `Which **sshd_config** setting, set to \`no\`, stops SSH logins with a password?`,
   }),
   P({
-    key: "sh-root", unit: "ELEC1", topic: "sh-network", kind: "answer", xp: 15, format: "the setting's name",
+    key: "sh-root", unit: "ISEC2002", topic: "sh-network", kind: "answer", xp: 15, format: "the setting's name",
     title: "No root over SSH",
     prompt: `Which **sshd_config** setting, set to \`no\`, stops anyone logging in directly as root over SSH?`,
   }),
   P({
-    key: "sh-build-harden", unit: "ELEC1", topic: "sh-basics", kind: "build", xp: 70,
+    key: "sh-build-harden", unit: "ISEC2002", topic: "sh-basics", kind: "build", xp: 70,
     title: "Harden a test server",
     prompt: `In a **virtual machine** (so a mistake can't lock you out of your real PC), install a server Linux and record \`ss -tulpn\`, the users who can sudo, and pending updates.
 

@@ -23,7 +23,7 @@ export default async function MapPage() {
     for (const opts of groups.values()) {
       const ok = opts.some((c) => {
         const s = state(c);
-        return s && (s.status === "passed" || s.status === "exempt" || (s.status !== "failed" && order(s.year, s.sem) < order(me.year, me.sem)));
+        return s && s.status !== "not_on_plan" && (s.status === "passed" || s.status === "exempt" || (s.status !== "failed" && order(s.year, s.sem) < order(me.year, me.sem)));
       });
       if (!ok) out.push(opts.join(" or "));
     }
@@ -39,7 +39,9 @@ export default async function MapPage() {
       missing: missing(u.code), xp: stats.unit_xp[u.code] || 0, max: stats.unit_max[u.code] || 0,
     };
   });
-  const used = SEMS.filter(([y, s]) => y <= 3 || rows.some((r) => r.year === y && r.sem === s));
+  const off = rows.filter((r) => r.status === "not_on_plan");
+  const onPlan = rows.filter((r) => r.status !== "not_on_plan");
+  const used = SEMS.filter(([y, s]) => y <= 3 || onPlan.some((r) => r.year === y && r.sem === s));
   const passed = rows.filter((r) => r.status === "passed");
   const marked = passed.filter((r) => r.mark !== null);
   const avg = marked.length ? Math.round(marked.reduce((n, r) => n + (r.mark || 0), 0) / marked.length) : null;
@@ -49,13 +51,13 @@ export default async function MapPage() {
       <Card className="space-y-1">
         <h1 className="text-2xl">Course map</h1>
         <p className="text-sm text-muted">
-          All {rows.length} units of your BSc IT. {passed.length} passed{avg !== null ? `, average mark ${avg} over the ${marked.length} with a mark` : ""}.
+          All {onPlan.length} units on your BSc IT study plan (the registrar&apos;s plan from December 2026). {passed.length} passed{avg !== null ? `, average mark ${avg} over the ${marked.length} with a mark` : ""}.
           Tap a unit to move it, change its status or add your mark. Requisites come from Curtin&apos;s 2020 archive handbook,
           so confirm them with student services before you enrol.
         </p>
       </Card>
       {used.map(([y, s]) => {
-        const here = rows.filter((r) => r.year === y && r.sem === s);
+        const here = onPlan.filter((r) => r.year === y && r.sem === s);
         return (
           <section key={`${y}-${s}`} aria-label={`Year ${y} semester ${s}`}>
             <h2 className="mb-2 text-lg">Year {y} · Semester {s} <span className="text-sm text-muted">({here.length} unit{here.length === 1 ? "" : "s"})</span></h2>
@@ -67,6 +69,14 @@ export default async function MapPage() {
           </section>
         );
       })}
+      {off.length > 0 && (
+        <section aria-label="Not on your plan">
+          <h2 className="mb-2 text-lg">Not on your plan <span className="text-sm text-muted">(kept for reference)</span></h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {off.map((r) => <UnitEditor key={r.code} u={r} titleOf={Object.fromEntries(r.needs.map((c) => [c, title(c)]))} />)}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

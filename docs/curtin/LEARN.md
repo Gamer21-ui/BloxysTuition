@@ -337,3 +337,33 @@ exist, Postgres refuses the whole query before running it. So it runs the inner 
 1. Why does 0053 not need to touch `curtin_plan_sessions` at all?
 2. Change the design so negative answers work. Which one function would you change, and what could break?
 3. Write week 2's problems file yourself (structs and files). What's the smallest set of files you'd touch?
+
+---
+
+## 11. Following the official study plan (migration 0054)
+
+In December 2026 the registrar gave you your official plan, so the course map now follows it instead of the 2020
+handbook guess: Cloud Computing moved to S1 2027, Server Hardening (ISEC2002), Engineering Management and Computer
+Systems to S2 2027, HCI to S1 2028, Network Systems Design to S2 2028. COMP2005 isn't on your plan, so it has a new
+status, **not_on_plan**: it's kept with its notes and shown under "Not on your plan", not deleted. The plan says
+"Select one elective" twice, so there's a second, unconfirmed elective slot (ELEC2). Week 8's last two days are now
+Cloud Computing prep instead of an HCI preview.
+
+### Changing data that's already in use
+
+Two kinds of change needed two different tools:
+
+- **The catalogue** (default year and semester, new units) lives in 0051's seed, which is safe to run again because it
+  upserts. So it was edited in place.
+- **Your own course map** (`curtin_unit_state`) was copied from the catalogue the first time you visited, so editing
+  the catalogue doesn't move it. 0054 updates only rows still marked `planned`, so anything you changed yourself stays
+  as you set it. It also has to replace a CHECK constraint, because `create table if not exists` never changes a table
+  that already exists.
+
+The Server Hardening notes used to sit under the elective code ELEC1. Moving them to ISEC2002 meant moving every row
+that points at that unit (problems, milestones, practice items, XP events) in the same migration, so no XP is lost.
+
+### Your turn
+1. Why does 0054 only touch rows with status `planned`? What would go wrong if it updated every row?
+2. Why can't `alter table ... add constraint` run before the old constraint is dropped?
+3. If you find out you need only one elective, what would you change: the catalogue, your course map, or both?

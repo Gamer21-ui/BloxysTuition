@@ -60,3 +60,19 @@ select pg_temp.check((curtin_check_answer('c1-trace', '22') ->> 'xp')::int = 0, 
 reset role;
 \i supabase/migrations/0053_curtin_week1.sql
 select pg_temp.check((select solved_at is not null from curtin_problem_progress where user_id = :'tutor' and problem_key = 'm1-solve'), 'week1: running the update again keeps progress');
+
+-- ---------------------------------------------------------------- 0054: the official study plan
+reset role;
+-- pretend the course map was made before the plan changed: COMP2005 planned, server hardening XP on ELEC1
+update curtin_unit_state set status = 'planned', year = 2, sem = 1 where user_id = :'tutor' and code in ('COMP2005', 'CNCO3003');
+update curtin_unit_state set status = 'passed' where user_id = :'tutor' and code = 'ICTE3002';
+insert into curtin_xp_events(user_id, kind, ref, amount, unit_code) values (:'tutor', 'problem', 'zz-old-elec', 5, 'ELEC1');
+\i supabase/migrations/0054_curtin_official_plan.sql
+\i supabase/migrations/0054_curtin_official_plan.sql
+select pg_temp.check((select status from curtin_unit_state where user_id = :'tutor' and code = 'COMP2005') = 'not_on_plan', 'plan: COMP2005 is marked not on the plan, not deleted');
+select pg_temp.check((select (year, sem) = (2, 1) from curtin_unit_state where user_id = :'tutor' and code = 'CNCO3003'), 'plan: Cloud Computing is in S1 2027');
+select pg_temp.check((select status from curtin_unit_state where user_id = :'tutor' and code = 'ICTE3002') = 'passed', 'plan: a unit you changed yourself is left alone');
+select pg_temp.check(exists(select 1 from curtin_unit_state where user_id = :'tutor' and code = 'ISEC2002' and year = 2 and sem = 2), 'plan: Server Hardening (ISEC2002) is on the map in S2 2027');
+select pg_temp.check(exists(select 1 from curtin_unit_state where user_id = :'tutor' and code = 'ELEC2'), 'plan: the second elective is on the map');
+select pg_temp.check(not exists(select 1 from curtin_xp_events where unit_code = 'ELEC1') and not exists(select 1 from curtin_problems where unit_code = 'ELEC1'), 'plan: server hardening XP and problems moved to ISEC2002');
+select pg_temp.check((select unit_code from curtin_plan_sessions where key = 'w8d5') = 'CNCO3003', 'plan: week 8 ends with Cloud Computing prep');

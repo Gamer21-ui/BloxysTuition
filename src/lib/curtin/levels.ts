@@ -15,4 +15,5 @@ export const STATUS: Record<string, { label: string; cls: string }> = {
   planned: { label: "Planned", cls: "text-muted" },
   failed: { label: "Failed", cls: "text-bad" },
   exempt: { label: "Exempt", cls: "text-warn" },
+  not_on_plan: { label: "Not on my plan", cls: "text-muted" },
 };

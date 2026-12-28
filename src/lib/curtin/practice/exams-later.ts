@@ -118,13 +118,13 @@ export const EXAMS_LATER: ExamQuestion[] = [
   Q({ key: "intx-gibbs", unit: "COMM3003", kind: "written", xp: 15, marks: 4,
     question: "Write a short reflection on a mistake you made at work or in a project, using all six stages of **Gibbs' cycle**.", hint: "Description, feelings, evaluation, analysis, conclusion, action plan." }),
 
-  // ELEC1 (Server Hardening)
-  Q({ key: "shx-keyperm", unit: "ELEC1", kind: "check", xp: 10, marks: 1, format: "octal mode",
+  // ISEC2002 (Server Hardening)
+  Q({ key: "shx-keyperm", unit: "ISEC2002", kind: "check", xp: 10, marks: 1, format: "octal mode",
     question: "What octal permission mode should a private SSH key file have?", hint: "Only the owner may read and write it." }),
-  Q({ key: "shx-sshport", unit: "ELEC1", kind: "check", xp: 5, marks: 1, format: "a port number",
+  Q({ key: "shx-sshport", unit: "ISEC2002", kind: "check", xp: 5, marks: 1, format: "a port number",
     question: "Which TCP port does SSH use by default?", hint: "It's in the well-known range, just after Telnet's neighbour FTP." }),
-  Q({ key: "shx-depth", unit: "ELEC1", kind: "written", xp: 15, marks: 4,
+  Q({ key: "shx-depth", unit: "ISEC2002", kind: "written", xp: 15, marks: 4,
     question: "Explain **defence in depth** with three layers you'd use to protect a small company's web server.", hint: "Network, host, application." }),
-  Q({ key: "shx-vpn", unit: "ELEC1", kind: "written", xp: 15, marks: 4,
+  Q({ key: "shx-vpn", unit: "ISEC2002", kind: "written", xp: 15, marks: 4,
     question: "Why is reaching a home server through a VPN (like Tailscale or WireGuard) safer than forwarding its ports on the router?", hint: "Who can even attempt to connect?" }),
 ];

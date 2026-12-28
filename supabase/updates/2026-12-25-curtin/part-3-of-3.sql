@@ -1,4 +1,4 @@
--- curtin (2026-12-25). Paste into Supabase > SQL Editor > Run. Safe to run more than once.
+-- curtin (2026-12-28). Paste into Supabase > SQL Editor > Run. Safe to run more than once.
 -- Part 3 of 3: run the parts in order.
 
 -- ================================================================ seed: Year 2 Semester 2 problems and projects
@@ -55,7 +55,7 @@ insert into curtin_problems(key, unit_code, kind, xp, hints) values
   ('pm-pert', 'MGMT3000', 'answer', 20, 3), ('pm-critical', 'MGMT3000', 'answer', 30, 3), ('pm-float', 'MGMT3000', 'answer', 25, 3),
   ('pm-build-plan', 'MGMT3000', 'build', 60, 3),
   ('int-build-cv', 'COMM3003', 'build', 50, 3), ('int-build-star', 'COMM3003', 'build', 40, 3),
-  ('sh-password', 'ELEC1', 'answer', 15, 3), ('sh-root', 'ELEC1', 'answer', 15, 3), ('sh-build-harden', 'ELEC1', 'build', 70, 3)
+  ('sh-password', 'ISEC2002', 'answer', 15, 3), ('sh-root', 'ISEC2002', 'answer', 15, 3), ('sh-build-harden', 'ISEC2002', 'build', 70, 3)
 on conflict (key) do update set unit_code = excluded.unit_code, kind = excluded.kind, xp = excluded.xp, hints = excluded.hints;
 
 insert into curtin_problem_keys(problem_key, answers, num, tol) values
@@ -87,7 +87,7 @@ insert into curtin_milestones(key, project_key, sort, unit_code, xp) values
   ('ship-1', 'ship', 1, 'ISAD3001', 100), ('ship-2', 'ship', 2, 'ISAD3001', 100), ('ship-3', 'ship', 3, 'ISAD3001', 100), ('ship-4', 'ship', 4, 'ISAD3001', 100),
   ('rel-1', 'release', 1, 'MGMT3000', 80), ('rel-2', 'release', 2, 'MGMT3000', 100), ('rel-3', 'release', 3, 'MGMT3000', 100), ('rel-4', 'release', 4, 'MGMT3000', 120),
   ('int-1', 'intern', 1, 'COMM3003', 80), ('int-2', 'intern', 2, 'COMM3003', 80), ('int-3', 'intern', 3, 'COMM3003', 100), ('int-4', 'intern', 4, 'COMM3003', 100),
-  ('hard-1', 'harden', 1, 'ELEC1', 80), ('hard-2', 'harden', 2, 'ELEC1', 100), ('hard-3', 'harden', 3, 'ELEC1', 100), ('hard-4', 'harden', 4, 'ELEC1', 120)
+  ('hard-1', 'harden', 1, 'ISEC2002', 80), ('hard-2', 'harden', 2, 'ISEC2002', 100), ('hard-3', 'harden', 3, 'ISEC2002', 100), ('hard-4', 'harden', 4, 'ISEC2002', 120)
 on conflict (key) do update set project_key = excluded.project_key, sort = excluded.sort, unit_code = excluded.unit_code, xp = excluded.xp;
 
 revoke execute on function curtin_init(), curtin_set_start(date), curtin_complete_session(text, text),

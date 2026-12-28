@@ -283,7 +283,7 @@ with a budget you set.
     ],
   },
   {
-    key: "sh-a1", unit: "ELEC1", title: "Server hardening audit and report", hours: 12, minHours: 5, xp: 220,
+    key: "sh-a1", unit: "ISEC2002", title: "Server hardening audit and report", hours: 12, minHours: 5, xp: 220,
     brief: `## Scenario
 A small company runs one Linux server for its website and files. Audit and harden a copy of it (a VM you build to look
 like it: web server, Samba or SFTP, SSH with passwords on, an old package or two).

@@ -77,14 +77,14 @@ export const WEEKS: Week[] = [
       { title: "Subnetting practice + home network map", tasks: ["Do the broadcast problem, then 5 more subnetting questions of your own", "Map your home network: router, PCs, phones, their IPs", "Hand in home lab milestone 1"], maths: "Maximum and minimum points: set the derivative to 0.", problems: ["net-bcast"], milestone: "lab-1" },
       { title: "Networking review", tasks: ["Subnet a /24 into 4 equal subnets and list every range", "Explain to yourself what happens when you type a URL (up to the IP packet)", "Redo the problems you used hints on"], maths: "Week review: why gradient descent goes downhill (the idea only)." },
     ]),
-  week(8, "Networking: transport, apps, management + HCI preview", "CMPE2000", "Statistics: mean, variance, the normal curve",
-    "Read real traffic in Wireshark, then get a head start on HCI.", [
+  week(8, "Networking: transport, apps, management + Cloud prep", "CMPE2000", "Statistics: mean, variance, the normal curve",
+    "Read real traffic in Wireshark, then get a head start on Cloud Computing, your fourth S1 unit.", [
       { title: "TCP and UDP", tasks: ["Read 'Transport: TCP and UDP'", "Run ss -tun and find a TCP and a UDP connection", "Do the handshake problem"], maths: "Mean, median and mode of a data set.", problems: ["net-handshake"] },
       { title: "DNS and HTTP in Wireshark", tasks: ["Read 'Applications: DNS and HTTP'", "Capture a web visit", "Hand in the capture build"], maths: "Variance and standard deviation by hand.", problems: ["net-build-capture"] },
       { title: "Routing, ping and traceroute", tasks: ["Read 'Routing and ICMP'", "traceroute to google.com and read each hop", "Check your routing table with ip route"], maths: "The normal distribution and the 68-95-99.7 rule." },
       { title: "Network management + home lab captures", tasks: ["Read 'Network management'", "Capture ARP, DNS and the TCP handshake on your home network and label them", "Hand in home lab milestone 2"], maths: "z-scores: how unusual is a mark of 85 if the mean is 70 and the SD is 10?", milestone: "lab-2" },
-      { title: "HCI preview: heuristics and Fitts", tasks: ["Read 'Usability and Nielsen's heuristics' and 'Fitts's law'", "Do the Fitts and contrast problems", "Pick the 3 Bloxy pages you'll evaluate"], maths: "Correlation: what r = 0.9 and r = -0.2 mean.", problems: ["hci-fitts", "hci-contrast"], unit: "ICTE3002" },
-      { title: "HCI preview: evaluation + plan semester 1", tasks: ["Read 'Evaluating a design'", "Do the SUS problem", "Plan your first two weeks of Semester 1 in the course map"], maths: "Break review: 10 mixed maths questions from all 8 weeks.", problems: ["hci-sus"], unit: "ICTE3002" },
+      { title: "Cloud prep: service models", tasks: ["Read 'Service and deployment models' in Cloud Computing", "Do the service model problem", "Write down which parts of your Bloxy site are IaaS, PaaS and SaaS (Vercel, Supabase, GitHub)"], maths: "Correlation: what r = 0.9 and r = -0.2 mean.", problems: ["cl-model"], unit: "CNCO3003" },
+      { title: "Cloud prep: containers + plan semester 1", tasks: ["Read 'Containers in practice' and 'Scaling, availability and cost'", "Do the availability problem, then start the Docker build if you have time", "Check your four S1 units in the course map and plan your first two weeks"], maths: "Break review: 10 mixed maths questions from all 8 weeks.", problems: ["cl-nines", "cl-build-docker"], unit: "CNCO3003" },
     ]),
 ];
 

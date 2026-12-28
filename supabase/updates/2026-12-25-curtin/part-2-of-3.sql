@@ -1,4 +1,4 @@
--- curtin (2026-12-25). Paste into Supabase > SQL Editor > Run. Safe to run more than once.
+-- curtin (2026-12-28). Paste into Supabase > SQL Editor > Run. Safe to run more than once.
 -- Part 2 of 3: run the parts in order.
 
 -- check an answer problem. Wrong tries cost XP; 6 tries per problem per day.
@@ -170,22 +170,26 @@ insert into curtin_units(code, title, year, sem, start_status, start_mark, depth
   ('CMPE2002', 'Requirements Engineering', 1, 2, 'passed', null, 'overview', 6),
   ('MATH1019', 'Linear Algebra and Statistics', 1, 2, 'passed', null, 'overview', 7),
   ('NPSC1003', 'Integrating Indigenous Science and STEM', 1, 2, 'passed', null, 'overview', 8),
-  ('COMP2006', 'Operating Systems', 2, 1, 'planned', null, 'deep', 9),
+  -- official study plan from the registrar (Dec 2026); graduates S1 2029
+  ('CMPE2000', 'Data Communications and Network Management', 2, 1, 'planned', null, 'deep', 9),
   ('COMP2002', 'Unix Systems Programming', 2, 1, 'planned', null, 'deep', 10),
-  ('CMPE2000', 'Data Communications and Network Management', 2, 1, 'planned', null, 'deep', 11),
-  ('ICTE3002', 'Human Computer Interface', 2, 1, 'planned', null, 'deep', 12),
-  ('COMP2000', 'Computer Systems', 2, 2, 'planned', null, 'deep', 13),
-  ('ISYS2014', 'Database Systems', 2, 2, 'planned', null, 'deep', 14),
-  ('COMP2005', 'Computing Topics', 2, 2, 'planned', null, 'deep', 15),
-  ('CNCO3001', 'Network Systems Design', 2, 2, 'planned', null, 'deep', 16),
-  ('CNCO3003', 'Cloud Computing', 3, 1, 'planned', null, 'deep', 17),
+  ('COMP2006', 'Operating Systems', 2, 1, 'planned', null, 'deep', 11),
+  ('CNCO3003', 'Cloud Computing', 2, 1, 'planned', null, 'deep', 12),
+  ('ISYS2014', 'Database Systems', 2, 2, 'planned', null, 'deep', 13),
+  ('ISEC2002', 'Server Hardening', 2, 2, 'planned', null, 'deep', 14),
+  ('MGMT3000', 'Engineering Management and Professional Practice', 2, 2, 'planned', null, 'deep', 15),
+  ('COMP2000', 'Computer Systems', 2, 2, 'planned', null, 'deep', 16),
+  ('ICTE3002', 'Human Computer Interface', 3, 1, 'planned', null, 'deep', 17),
   ('CNCO3000', 'Distributed Networks', 3, 1, 'planned', null, 'deep', 18),
-  ('ISAD3000', 'Capstone Computing Project 1', 3, 1, 'planned', null, 'deep', 19),
-  ('COMP3010', 'Machine Learning', 3, 1, 'planned', null, 'deep', 20),
-  ('ISAD3001', 'Capstone Computing Project 2', 3, 2, 'planned', null, 'deep', 21),
-  ('MGMT3000', 'Engineering Management and Professional Practice', 3, 2, 'planned', null, 'deep', 22),
+  ('COMP3010', 'Machine Learning', 3, 1, 'planned', null, 'deep', 19),
+  ('ISAD3000', 'Capstone Computing Project 1', 3, 1, 'planned', null, 'deep', 20),
+  ('CNCO3001', 'Network Systems Design', 3, 2, 'planned', null, 'deep', 21),
+  ('ISAD3001', 'Capstone Computing Project 2', 3, 2, 'planned', null, 'deep', 22),
   ('COMM3003', 'Business Internship', 3, 2, 'planned', null, 'deep', 23),
-  ('ELEC1', 'Elective (to choose)', 3, 2, 'planned', null, 'deep', 24)
+  ('ELEC1', 'Elective (to choose)', 3, 2, 'planned', null, 'overview', 24),
+  ('ELEC2', 'Second elective (unconfirmed)', 3, 2, 'planned', null, 'overview', 25),
+  -- not on the official plan: kept, not deleted, so its notes and any XP stay
+  ('COMP2005', 'Computing Topics', 2, 2, 'not_on_plan', null, 'deep', 26)
 on conflict (code) do update set title = excluded.title, year = excluded.year, sem = excluded.sem,
   start_status = excluded.start_status, start_mark = excluded.start_mark, depth = excluded.depth, sort = excluded.sort;
 
@@ -208,8 +212,8 @@ from generate_series(1, 8) w, generate_series(1, 6) d
 on conflict (key) do update set unit_code = excluded.unit_code, maths_unit = excluded.maths_unit,
   xp_main = excluded.xp_main, xp_maths = excluded.xp_maths;
 
--- week 8 days 5-6 are an HCI preview
-update curtin_plan_sessions set unit_code = 'ICTE3002' where key in ('w8d5', 'w8d6');
+-- week 8 days 5-6 are Cloud Computing prep (CNCO3003 is in S1 2027 on the official plan)
+update curtin_plan_sessions set unit_code = 'CNCO3003' where key in ('w8d5', 'w8d6');
 
 -- ================================================================ seed: practice problems (text lives in src/lib/curtin)
 insert into curtin_problems(key, unit_code, kind, xp, hints) values

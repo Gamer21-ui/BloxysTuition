@@ -90,7 +90,7 @@ create table if not exists curtin_unit_state (
   code text not null references curtin_units(code) on delete cascade,
   year int not null check (year between 1 and 4),
   sem int not null check (sem between 1 and 2),
-  status text not null default 'planned' check (status in ('planned', 'enrolled', 'passed', 'failed', 'exempt')),
+  status text not null default 'planned' check (status in ('planned', 'enrolled', 'passed', 'failed', 'exempt', 'not_on_plan')),
   mark int check (mark between 0 and 100),
   custom_title text check (char_length(custom_title) <= 80),
   updated_at timestamptz not null default now(),
@@ -489,22 +489,26 @@ insert into curtin_units(code, title, year, sem, start_status, start_mark, depth
   ('CMPE2002', 'Requirements Engineering', 1, 2, 'passed', null, 'overview', 6),
   ('MATH1019', 'Linear Algebra and Statistics', 1, 2, 'passed', null, 'overview', 7),
   ('NPSC1003', 'Integrating Indigenous Science and STEM', 1, 2, 'passed', null, 'overview', 8),
-  ('COMP2006', 'Operating Systems', 2, 1, 'planned', null, 'deep', 9),
+  -- official study plan from the registrar (Dec 2026); graduates S1 2029
+  ('CMPE2000', 'Data Communications and Network Management', 2, 1, 'planned', null, 'deep', 9),
   ('COMP2002', 'Unix Systems Programming', 2, 1, 'planned', null, 'deep', 10),
-  ('CMPE2000', 'Data Communications and Network Management', 2, 1, 'planned', null, 'deep', 11),
-  ('ICTE3002', 'Human Computer Interface', 2, 1, 'planned', null, 'deep', 12),
-  ('COMP2000', 'Computer Systems', 2, 2, 'planned', null, 'deep', 13),
-  ('ISYS2014', 'Database Systems', 2, 2, 'planned', null, 'deep', 14),
-  ('COMP2005', 'Computing Topics', 2, 2, 'planned', null, 'deep', 15),
-  ('CNCO3001', 'Network Systems Design', 2, 2, 'planned', null, 'deep', 16),
-  ('CNCO3003', 'Cloud Computing', 3, 1, 'planned', null, 'deep', 17),
+  ('COMP2006', 'Operating Systems', 2, 1, 'planned', null, 'deep', 11),
+  ('CNCO3003', 'Cloud Computing', 2, 1, 'planned', null, 'deep', 12),
+  ('ISYS2014', 'Database Systems', 2, 2, 'planned', null, 'deep', 13),
+  ('ISEC2002', 'Server Hardening', 2, 2, 'planned', null, 'deep', 14),
+  ('MGMT3000', 'Engineering Management and Professional Practice', 2, 2, 'planned', null, 'deep', 15),
+  ('COMP2000', 'Computer Systems', 2, 2, 'planned', null, 'deep', 16),
+  ('ICTE3002', 'Human Computer Interface', 3, 1, 'planned', null, 'deep', 17),
   ('CNCO3000', 'Distributed Networks', 3, 1, 'planned', null, 'deep', 18),
-  ('ISAD3000', 'Capstone Computing Project 1', 3, 1, 'planned', null, 'deep', 19),
-  ('COMP3010', 'Machine Learning', 3, 1, 'planned', null, 'deep', 20),
-  ('ISAD3001', 'Capstone Computing Project 2', 3, 2, 'planned', null, 'deep', 21),
-  ('MGMT3000', 'Engineering Management and Professional Practice', 3, 2, 'planned', null, 'deep', 22),
+  ('COMP3010', 'Machine Learning', 3, 1, 'planned', null, 'deep', 19),
+  ('ISAD3000', 'Capstone Computing Project 1', 3, 1, 'planned', null, 'deep', 20),
+  ('CNCO3001', 'Network Systems Design', 3, 2, 'planned', null, 'deep', 21),
+  ('ISAD3001', 'Capstone Computing Project 2', 3, 2, 'planned', null, 'deep', 22),
   ('COMM3003', 'Business Internship', 3, 2, 'planned', null, 'deep', 23),
-  ('ELEC1', 'Elective (to choose)', 3, 2, 'planned', null, 'deep', 24)
+  ('ELEC1', 'Elective (to choose)', 3, 2, 'planned', null, 'overview', 24),
+  ('ELEC2', 'Second elective (unconfirmed)', 3, 2, 'planned', null, 'overview', 25),
+  -- not on the official plan: kept, not deleted, so its notes and any XP stay
+  ('COMP2005', 'Computing Topics', 2, 2, 'not_on_plan', null, 'deep', 26)
 on conflict (code) do update set title = excluded.title, year = excluded.year, sem = excluded.sem,
   start_status = excluded.start_status, start_mark = excluded.start_mark, depth = excluded.depth, sort = excluded.sort;
 
@@ -526,8 +530,8 @@ select 'w' || w || 'd' || d, w, d,
 from generate_series(1, 8) w, generate_series(1, 6) d
 on conflict (key) do update set unit_code = excluded.unit_code, maths_unit = excluded.maths_unit,
   xp_main = excluded.xp_main, xp_maths = excluded.xp_maths;
--- week 8 days 5-6 are an HCI preview
-update curtin_plan_sessions set unit_code = 'ICTE3002' where key in ('w8d5', 'w8d6');
+-- week 8 days 5-6 are Cloud Computing prep (CNCO3003 is in S1 2027 on the official plan)
+update curtin_plan_sessions set unit_code = 'CNCO3003' where key in ('w8d5', 'w8d6');
 
 -- ================================================================ seed: practice problems (text lives in src/lib/curtin)
 insert into curtin_problems(key, unit_code, kind, xp, hints) values
@@ -640,7 +644,7 @@ insert into curtin_problems(key, unit_code, kind, xp, hints) values
   ('pm-pert', 'MGMT3000', 'answer', 20, 3), ('pm-critical', 'MGMT3000', 'answer', 30, 3), ('pm-float', 'MGMT3000', 'answer', 25, 3),
   ('pm-build-plan', 'MGMT3000', 'build', 60, 3),
   ('int-build-cv', 'COMM3003', 'build', 50, 3), ('int-build-star', 'COMM3003', 'build', 40, 3),
-  ('sh-password', 'ELEC1', 'answer', 15, 3), ('sh-root', 'ELEC1', 'answer', 15, 3), ('sh-build-harden', 'ELEC1', 'build', 70, 3)
+  ('sh-password', 'ISEC2002', 'answer', 15, 3), ('sh-root', 'ISEC2002', 'answer', 15, 3), ('sh-build-harden', 'ISEC2002', 'build', 70, 3)
 on conflict (key) do update set unit_code = excluded.unit_code, kind = excluded.kind, xp = excluded.xp, hints = excluded.hints;
 
 insert into curtin_problem_keys(problem_key, answers, num, tol) values
@@ -672,7 +676,7 @@ insert into curtin_milestones(key, project_key, sort, unit_code, xp) values
   ('ship-1', 'ship', 1, 'ISAD3001', 100), ('ship-2', 'ship', 2, 'ISAD3001', 100), ('ship-3', 'ship', 3, 'ISAD3001', 100), ('ship-4', 'ship', 4, 'ISAD3001', 100),
   ('rel-1', 'release', 1, 'MGMT3000', 80), ('rel-2', 'release', 2, 'MGMT3000', 100), ('rel-3', 'release', 3, 'MGMT3000', 100), ('rel-4', 'release', 4, 'MGMT3000', 120),
   ('int-1', 'intern', 1, 'COMM3003', 80), ('int-2', 'intern', 2, 'COMM3003', 80), ('int-3', 'intern', 3, 'COMM3003', 100), ('int-4', 'intern', 4, 'COMM3003', 100),
-  ('hard-1', 'harden', 1, 'ELEC1', 80), ('hard-2', 'harden', 2, 'ELEC1', 100), ('hard-3', 'harden', 3, 'ELEC1', 100), ('hard-4', 'harden', 4, 'ELEC1', 120)
+  ('hard-1', 'harden', 1, 'ISEC2002', 80), ('hard-2', 'harden', 2, 'ISEC2002', 100), ('hard-3', 'harden', 3, 'ISEC2002', 100), ('hard-4', 'harden', 4, 'ISEC2002', 120)
 on conflict (key) do update set project_key = excluded.project_key, sort = excluded.sort, unit_code = excluded.unit_code, xp = excluded.xp;
 
 revoke execute on function curtin_init(), curtin_set_start(date), curtin_complete_session(text, text),

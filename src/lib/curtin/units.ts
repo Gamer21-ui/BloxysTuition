@@ -76,7 +76,7 @@ export const UNITS: Record<string, UnitContent> = {
   COMP2005: {
     code: "COMP2005",
     summary: "A unit of current computing topics that builds on Operating Systems (COMP2006 is its requisite in the 2020 handbook). The notes here are a head start on the systems topics it most likely covers.",
-    uncertain: "Best guess: the handbook only shows the requisite, not the topics. Replace these notes with the real ones once you see the unit outline.",
+    uncertain: "Not on your official study plan (Dec 2026). Kept as extra reading on VMs, containers and performance, which help in Cloud Computing.",
     project: "perflab",
     topics: [T("ct-approach", "How to approach this unit"), T("ct-virt", "Virtual machines and containers"), T("ct-perf", "Measuring performance")],
   },
@@ -143,12 +143,24 @@ export const UNITS: Record<string, UnitContent> = {
     project: "intern",
     topics: [T("int-find", "Finding a placement"), T("int-reflect", "During the placement and reflective writing")],
   },
-  ELEC1: {
-    code: "ELEC1",
-    summary: "Your free elective slot. Rename it in the course map once you choose. The notes are a head start on Server Hardening (ISEC2002), which the 2026 factsheet lists as an option and which fits your home server plans.",
-    uncertain: "Your elective isn't chosen yet. If you pick something other than Server Hardening, these notes can be replaced.",
+  ISEC2002: {
+    code: "ISEC2002",
+    summary: "Making a server hard to break into: least privilege, patching, SSH and firewalls, logging and safe remote access. On your official plan for S2 2027, and it fits your home server plans.",
+    uncertain: "Built from standard hardening material; check the unit outline for the OS and tools it uses.",
     project: "harden",
     topics: [T("sh-basics", "Hardening principles"), T("sh-network", "SSH, firewalls and remote access")],
+  },
+  ELEC1: {
+    code: "ELEC1",
+    summary: "Your elective slot in S2 2028. Rename it in the course map once you choose.",
+    uncertain: "Your study plan says \"Select one elective\" twice, so it's not clear yet whether you take one elective or two. Confirm with student services.",
+    expect: ["Pick from the electives Curtin Mauritius offers that year", "Check its requisites against what you'll have passed by S2 2028"],
+  },
+  ELEC2: {
+    code: "ELEC2",
+    summary: "A possible second elective in S2 2028. Unconfirmed: if you only need one elective, set this to Not on my plan.",
+    uncertain: "Unconfirmed: your study plan says \"Select one elective\" twice. Ask student services whether that means one or two.",
+    expect: ["Confirm with student services whether you need it"],
   },
 
   // ---------------------------------------------------------------- Year 1 (done)

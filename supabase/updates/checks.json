@@ -23,5 +23,6 @@
   "2026-12-25-christmas-present": "exists (select 1 from token_ledger where request_id = 'tutor-grant:christmas-present-2026')",
   "2026-12-25-curtin": "to_regclass('public.curtin_xp_events') is not null and exists(select 1 from pg_proc where proname = 'curtin_stats')",
   "2026-12-25-curtin-practice": "to_regclass('public.curtin_practice') is not null and to_regprocedure('curtin_assignment_submit(text,text,text,integer[])') is not null",
-  "2026-12-25-curtin-week1": "case when to_regclass('public.curtin_problem_keys') is null then false else (xpath('/row/n/text()', query_to_xml('select count(*) as n from curtin_problem_keys where problem_key = ''m1-solve''', false, true, '')))[1]::text = '1' end"
+  "2026-12-25-curtin-week1": "case when to_regclass('public.curtin_problem_keys') is null then false else (xpath('/row/n/text()', query_to_xml('select count(*) as n from curtin_problem_keys where problem_key = ''m1-solve''', false, true, '')))[1]::text = '1' end",
+  "2026-12-28-curtin-official-plan": "case when to_regclass('public.curtin_units') is null then false else (xpath('/row/n/text()', query_to_xml('select count(*) as n from curtin_units where code = ''ELEC2''', false, true, '')))[1]::text = '1' and pg_get_constraintdef((select oid from pg_constraint where conname = 'curtin_unit_state_status_check')) like '%not_on_plan%' end"
 }

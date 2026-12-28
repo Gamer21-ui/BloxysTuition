@@ -1,4 +1,4 @@
--- curtin-practice (2026-12-25). Paste into Supabase > SQL Editor > Run. Safe to run more than once.
+-- curtin-practice (2026-12-28). Paste into Supabase > SQL Editor > Run. Safe to run more than once.
 -- Part 2 of 2: run the parts in order.
 
 -- 0052: curtin_stats again, with assignments and exam questions counted in each unit's XP available.
@@ -92,7 +92,7 @@ insert into curtin_practice(key, track, kind, unit_code, xp, min_hours, weights)
   ('ml-a1', 'assignment', 'assignment', 'COMP3010', 300, 7, '{20,25,25,15,15}'),
   ('cap-a2', 'assignment', 'assignment', 'ISAD3001', 220, 5, '{20,30,15,20,15}'),
   ('pm-a1', 'assignment', 'assignment', 'MGMT3000', 220, 5, '{15,25,20,10,30}'),
-  ('sh-a1', 'assignment', 'assignment', 'ELEC1', 220, 5, '{25,30,20,15,10}'),
+  ('sh-a1', 'assignment', 'assignment', 'ISEC2002', 220, 5, '{25,30,20,15,10}'),
   ('osx-srtf', 'exam', 'check', 'COMP2006', 25, 0, '{}'),
   ('osx-prio', 'exam', 'check', 'COMP2006', 20, 0, '{}'),
   ('osx-opt', 'exam', 'check', 'COMP2006', 25, 0, '{}'),
@@ -176,10 +176,10 @@ insert into curtin_practice(key, track, kind, unit_code, xp, min_hours, weights)
   ('pmx-triple', 'exam', 'written', 'MGMT3000', 15, 0, '{}'),
   ('intx-star', 'exam', 'written', 'COMM3003', 15, 0, '{}'),
   ('intx-gibbs', 'exam', 'written', 'COMM3003', 15, 0, '{}'),
-  ('shx-keyperm', 'exam', 'check', 'ELEC1', 10, 0, '{}'),
-  ('shx-sshport', 'exam', 'check', 'ELEC1', 5, 0, '{}'),
-  ('shx-depth', 'exam', 'written', 'ELEC1', 15, 0, '{}'),
-  ('shx-vpn', 'exam', 'written', 'ELEC1', 15, 0, '{}'),
+  ('shx-keyperm', 'exam', 'check', 'ISEC2002', 10, 0, '{}'),
+  ('shx-sshport', 'exam', 'check', 'ISEC2002', 5, 0, '{}'),
+  ('shx-depth', 'exam', 'written', 'ISEC2002', 15, 0, '{}'),
+  ('shx-vpn', 'exam', 'written', 'ISEC2002', 15, 0, '{}'),
   ('rh-setup', 'lab', 'lab', null, 40, 0, '{}'),
   ('rh-tools', 'lab', 'lab', null, 50, 0, '{}'),
   ('rh-software', 'lab', 'lab', null, 50, 0, '{}'),

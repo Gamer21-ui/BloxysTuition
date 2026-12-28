@@ -25,7 +25,7 @@ update profiles set status = 'approved', tier = 'O' where id = :'stu';
 
 -- ---------------------------------------------------------------- the update runs twice and keeps progress
 \i supabase/migrations/0051_curtin.sql
-select pg_temp.check((select count(*) from curtin_units) = 24, 'curtin: 24 units in the catalogue');
+select pg_temp.check((select count(*) from curtin_units) = 26, 'curtin: 26 units in the catalogue');
 select pg_temp.check((select count(*) from curtin_plan_sessions) = 48, 'curtin: 48 plan sessions (8 weeks x 6 days)');
 select pg_temp.check(not exists(select 1 from curtin_problems p where p.kind = 'answer'
   and not exists(select 1 from curtin_problem_keys k where k.problem_key = p.key)), 'curtin: every answer problem has a key');
@@ -43,7 +43,7 @@ reset role;
 set role authenticated; select pg_temp.as_user(:'tutor');
 select curtin_init();
 select curtin_init();
-select pg_temp.check((select count(*) from curtin_unit_state) = 24, 'curtin: init makes one course map row per unit, once');
+select pg_temp.check((select count(*) from curtin_unit_state) = 26, 'curtin: init makes one course map row per unit, once');
 select pg_temp.check((select mark from curtin_unit_state where code = 'COMP1005') = 99, 'curtin: Year 1 marks start filled in');
 select pg_temp.check(pg_temp.fails('select * from curtin_problem_keys', 'permission denied'), 'curtin: the answer keys are hidden even from the owner through the API');
 select pg_temp.check(pg_temp.fails($$insert into curtin_xp_events(user_id, amount, kind, ref) values ('00000000-0000-0000-0000-000000000001', 9999, 'session', 'x')$$, 'permission denied'),
@@ -162,4 +162,4 @@ reset role;
 select pg_temp.cxp(:'tutor') as xp_before \gset
 \i supabase/migrations/0051_curtin.sql
 select pg_temp.check(pg_temp.cxp(:'tutor') = :xp_before, 'curtin: running the update again keeps XP');
-select pg_temp.check((select count(*) from curtin_unit_state where user_id = :'tutor') = 24, 'curtin: running the update again keeps the course map');
+select pg_temp.check((select count(*) from curtin_unit_state where user_id = :'tutor') = 26, 'curtin: running the update again keeps the course map');
